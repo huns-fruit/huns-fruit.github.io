@@ -261,18 +261,35 @@ function coreGradeChip(key, small){
 /* ── 주문을 공용 DB에 올리기 ──
    손님 화면은 status: o.status || "received", 사장님 화면은 oStatus(o) 로 서로 달랐다.
    oStatus(o) 는 status 가 없으면 "received" 이므로 두 경우를 한 벌로 덮는다. */
+/* 새 주문 올리기 — 성공하면 true, 끝내 못 올리면 false 로 끝난다 (실패를 삼키지 않는다).
+   통신이 잠깐 끊겨도 주문이 사라지지 않도록 최대 3번(0초·1.5초·4초 뒤) 보낸다.
+   이미 들어간 주문을 다시 보내면 같은 주문번호(id)라 409 가 나는데, 그건 '이미 접수됨'이라 성공으로 본다. */
+var ORDER_RETRY_WAIT = [0, 1500, 4000];
 function pushOrder(o){
-  if (!sbOn()) return Promise.resolve();
+  if (!sbOn()) return Promise.resolve(true);
   /* 새 주문은 '넣기'만 한다 — 손님(anon)은 이 테이블에 INSERT 만 되고 조회는 안 된다 */
-  return sbCall("retail_orders", {
-    method: "POST",
-    headers: { "Prefer": "return=minimal" },
-    body: JSON.stringify([{
-      id: o.no, data: o, status: oStatus(o),
-      created_at: isoAt(o.at),
-      updated_at: isoAt()
-    }])
-  }).catch(function(){});
+  function once(){
+    return sbCall("retail_orders", {
+      method: "POST",
+      headers: { "Prefer": "return=minimal" },
+      body: JSON.stringify([{
+        id: o.no, data: o, status: oStatus(o),
+        created_at: isoAt(o.at),
+        updated_at: isoAt()
+      }])
+    }).then(function(){ return true; }, function(e){
+      if (e && e.status === 409) return true;
+      throw e;
+    });
+  }
+  function attempt(i){
+    return new Promise(function(r){ setTimeout(r, ORDER_RETRY_WAIT[i]); })
+      .then(once)
+      .catch(function(){
+        return i + 1 < ORDER_RETRY_WAIT.length ? attempt(i + 1) : false;
+      });
+  }
+  return attempt(0);
 }
 
 /* ── 공용 DB에서 지워진 주문 정리 ──

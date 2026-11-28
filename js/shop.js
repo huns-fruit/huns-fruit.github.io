@@ -1779,9 +1779,16 @@ function renderCheckout(){
 }
 
 var checkingStock = false;
+var sendingOrder = false;   /* 주문을 공용 DB로 보내는 중 (두 번 눌러 중복 주문되지 않게) */
+var failedOrder = null;     /* 전송에 실패한 주문 {key, no} — 같은 내용으로 다시 누르면 번호를 그대로 쓴다 */
 
 function updatePayBtn(){
   var btn = $("#payBtn");
+  if (sendingOrder){
+    btn.disabled = true;
+    btn.textContent = "주문 접수 중…";
+    return;
+  }
   if (checkingStock){
     btn.disabled = true;
     btn.textContent = "딸기 재고 확인 중…";
@@ -1838,7 +1845,7 @@ function bindCheckout(){
 }
 
 async function pay(){
-  if (checkingStock || state.view !== "checkout") return;
+  if (checkingStock || sendingOrder || state.view !== "checkout") return;
   if (!state.cart.length){ toast("장바구니가 비어 있어요"); return; }
   if (orderPaused()){ toast(orderPauseMsg()); updatePayBtn(); return; }
   if (state.mode === "delivery" && deliveryPaused()){ toast(delivPauseMsg()); updatePayBtn(); return; }
@@ -1898,8 +1905,12 @@ async function pay(){
 
   var slot = curSlot();
   var now = new Date();
-  var no = "HN" + now.getFullYear() + String(now.getMonth()+1).padStart(2,"0") + String(now.getDate()).padStart(2,"0")
-         + "-" + String(Math.floor(Math.random()*900000)+100000);
+  /* 방금 전송에 실패한 주문을 내용 그대로 다시 누르면 같은 주문번호로 보낸다.
+     (실패로 보였지만 실제로는 들어간 경우에도 주문이 두 번 생기지 않는다) */
+  var sendKey = JSON.stringify([state.cart, state.mode, state.zone, f, payable()]);
+  var no = (failedOrder && failedOrder.key === sendKey) ? failedOrder.no
+         : "HN" + now.getFullYear() + String(now.getMonth()+1).padStart(2,"0") + String(now.getDate()).padStart(2,"0")
+           + "-" + String(Math.floor(Math.random()*900000)+100000);
   var items = state.cart.map(function(l){
     var p = byId(l.pid), o = optOf(p, l.oi);
     return {pid: p.id, oi: l.oi, qty: l.qty, name: p.name, unit: p.unit,
@@ -1921,12 +1932,23 @@ async function pay(){
     memo: f.memo || "", items: items,
     status: "received", statusAt: now.getTime()
   };
+  /* 공용 DB에 먼저 올리고, 들어간 것을 확인한 뒤에만 '접수됐어요' 화면을 보여 준다.
+     끝내 못 올리면 주문을 접수된 것처럼 보이지 않게 하고 다시 누르거나 전화하도록 알린다. */
+  sendingOrder = true;
+  var sent = await pushOrder(ord);
+  sendingOrder = false;
+  if (!sent){
+    failedOrder = { key: sendKey, no: no };
+    if (state.view === "checkout") updatePayBtn();
+    alert("주문이 아직 가게로 전달되지 않았어요.\n인터넷 연결을 확인하고 '주문하기'를 다시 눌러 주세요.\n계속 안 되면 가게로 전화 주세요: " + STORE.tel);
+    return;
+  }
+  failedOrder = null;
   state.order = ord;
   state.orders.unshift(ord);
   rememberMyOrder(ord.no);
   saveOrders();
-  pushOrder(ord);          /* 공용 DB에 올려 사장님 화면에 바로 보이게 */
-  pushNewOrderAlert(ord);  /* 사장님 폰으로 새 주문 푸시 (실패해도 주문은 그대로) */
+  pushNewOrderAlert(ord);  /* 사장님 폰으로 새 주문 푸시 — DB에 들어간 뒤에만 보낸다 */
   saveRecent();
   decStock();
   showDone(ord);
