@@ -850,7 +850,9 @@ function orderCardHtml(o){
     + '<span>' + esc(o.pay || "결제") + (o.pay ? '' : '') + '</span>'
     + '<b class="tot">결제 ' + money(o.total) + '원</b></div>';
   /* 이 주문만 영수증 한 장 인쇄 */
-  h += '<div class="orcpt"><button type="button" data-rcpt="' + esc(o.no) + '" title="이 주문 영수증 인쇄">🖨️ 영수증</button></div>';
+  h += '<div class="orcpt">'
+    + '<button type="button" class="shopprint" data-shopprint="' + esc(o.no) + '" title="가게 영수증 프린터로 인쇄 (포스 PC 자동인쇄 프로그램이 켜져 있어야 해요)">🧾 가게 프린터로</button>'
+    + '<button type="button" data-rcpt="' + esc(o.no) + '" title="이 주문 영수증 인쇄">🖨️ 영수증</button></div>';
   if (st === "canceled"){
     h += '<div class="ocx"><b>❌ 취소된 주문</b>'
       + '<span>사유: ' + esc(o.cancelReason || "기타") + (hhmm(o.cancelAt) ? ' · ' + esc(hhmm(o.cancelAt)) : '') + '</span></div>';
@@ -1135,6 +1137,36 @@ function printOrderReceipt(no){
   for (var i = 0; i < list.length; i++) if (list[i] && list[i].no === no){ found = list[i]; break; }
   if (!found){ toast("주문을 찾지 못했어요 · 새로고침해 주세요"); return; }
   openReceiptWindow([found]);
+}
+/* ── 가게 프린터로 다시 인쇄 ──
+   폰에서 누르면 공용 DB의 주문 data 에 printReq(누른 시각)를 적는다.
+   포스 PC 의 '훈이네 영수증 자동인쇄기'가 5초마다 보고, 처음 보는 printReq 면 세우테크 프린터로 한 장 뽑는다.
+   (같은 printReq 는 다시 뽑지 않으므로 상태 변경 때 함께 올라가도 중복 인쇄되지 않는다) */
+var shopPrintBusy = {};
+function sendShopPrint(no){
+  if (!sbOn()){ toast("인터넷 연결을 확인해 주세요"); return; }
+  if (shopPrintBusy[no]) return;
+  var list = readOrders(), found = null;
+  for (var i = 0; i < list.length; i++) if (list[i] && list[i].no === no){ found = list[i]; break; }
+  if (!found){ toast("주문을 찾지 못했어요 · 새로고침해 주세요"); return; }
+  found.printReq = Date.now();
+  writeOrders(list);
+  shopPrintBusy[no] = true;
+  function send(left){
+    return sbCall("retail_orders", {
+      method: "POST",
+      headers: { "Prefer": "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify([{ id: no, data: found, status: oStatus(found), created_at: isoAt(found.at), updated_at: isoAt() }])
+    }).then(function(){ return true; }).catch(function(){
+      if (left <= 0) return false;
+      return new Promise(function(r){ setTimeout(r, 1200); }).then(function(){ return send(left - 1); });
+    });
+  }
+  send(1).then(function(ok){
+    shopPrintBusy[no] = false;
+    toast(ok ? "🧾 가게 프린터로 보냈어요 · 5~10초 안에 나와요 (포스 PC 프로그램이 켜져 있어야 해요)"
+             : "보내지 못했어요 · 인터넷 연결을 확인하고 다시 눌러 주세요");
+  });
 }
 /* 목록 위 일괄 인쇄 — 지금 필터에 보이는 주문 중 취소된 주문만 뺀다 */
 function printAllReceipts(){
@@ -1442,6 +1474,8 @@ function bind(){
     if (e.target.closest("#orphanDrop")) dropOrphans();
   });
   $("#orderList").addEventListener("click", function(e){
+    var sp = e.target.closest("[data-shopprint]");
+    if (sp){ sendShopPrint(sp.getAttribute("data-shopprint")); return; }
     var rp = e.target.closest("[data-rcpt]");
     if (rp){ printOrderReceipt(rp.getAttribute("data-rcpt")); return; }
     var cx = e.target.closest("[data-cancel]");
