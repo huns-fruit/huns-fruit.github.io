@@ -736,6 +736,10 @@ function readCatalog(){
 }
 /* 상품 한 개 고치기 — patch 는 {price: 1000} 같은 값(undefined = 지우기)이거나 function(it){…} */
 function patchItem(pid, patch){
+  if (typeof patch !== "function"){
+    if (Object.prototype.hasOwnProperty.call(patch, "price") || Object.prototype.hasOwnProperty.call(patch, "opts")) patch.priceRevision = PRICE_REVISION;
+    if (Object.prototype.hasOwnProperty.call(patch, "stock") || Object.prototype.hasOwnProperty.call(patch, "soldout")) patch.stockRevision = PRICE_REVISION;
+  }
   var doc = readCatalog();
   doc.items = doc.items || {};
   applyItemPatch(doc.items, pid, patch);
@@ -771,17 +775,11 @@ function flashSync(){
 
 function effPrice(p, oi){
   var o = ov(p.id);
-  if (p.opts){
-    var a = o.opts || [], v = a[oi];
-    return (typeof v === "number" && v > 0) ? v : p.opts[oi].price;
-  }
+  if (p.opts) return optionPrice(p, o, oi);
   return singlePrice(p, o);      /* 채팅으로 바꾼 가격 규칙까지 손님 화면과 똑같이 (catalog.js) */
 }
 function effStock(p){
-  var o = ov(p.id);
-  if (typeof o.stock === "number") return o.stock;
-  if (typeof p.stock === "number") return p.stock;
-  return null;
+  return catalogStock(p, ov(p.id));
 }
 function isSold(p){ return coreIsSold(p, effStock); }
 
@@ -1649,8 +1647,9 @@ function bind(){
         /* 품절 해제 — 남은 수량이 0이면 살 수 없으므로 1로 올려 준다 (한 번에 저장) */
         patchItem(soldPid, function(it){
           delete it.soldout;
-          var stock = (typeof it.stock === "number") ? it.stock : (soldP && typeof soldP.stock === "number" ? soldP.stock : null);
+          var stock = soldP ? catalogStock(soldP, it) : null;
           if (stock !== null && stock <= 0) it.stock = 1;
+          it.stockRevision = PRICE_REVISION;
         });
       } else patchItem(soldPid, {soldout: true});
       deferRender();

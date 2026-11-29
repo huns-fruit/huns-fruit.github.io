@@ -261,7 +261,7 @@ function priceOf(p, oi){
   var cl = clearanceOf(p.id);
   if (cl && !p.opts) return cl.price;
   var o = ov(p.id);
-  if (p.opts){ var a = o.opts || [], v = a[oi]; return (typeof v === "number" && v > 0) ? v : p.opts[oi].price; }
+  if (p.opts) return optionPrice(p, o, oi);
   return singlePrice(p, o);
 }
 function basePrice(p){ return priceOf(p, 0); }
@@ -281,10 +281,7 @@ function linePrice(l){ var p=byId(l.pid); return priceOf(p, l.oi); }
 function lineKey(l){ return l.pid + "|" + l.oi; }
 
 function stockOf(p){
-  var o = ov(p.id);
-  if (typeof o.stock === "number") return o.stock;
-  if (typeof p.stock === "number") return p.stock;
-  return null;
+  return catalogStock(p, ov(p.id));
 }
 /* 딸기 전체 품절 — 2026-11-27 밤 사장님: "내일 오전부터 딸기 주문 일단 완전 품절" (반곡점 납품 물량 부족)
    다시 팔 때는 STRAWBERRY_OFF_FROM 을 "" 로 비우면 됩니다. */
@@ -1176,7 +1173,7 @@ function cartStockIssue(){
   for (var i=0;i<state.cart.length;i++){
     var line = state.cart[i], p = byId(line.pid);
     if (!orderableOption(p, line.oi) || isSold(p)) return p.name + " 판매 종료 또는 품절 · 장바구니에서 빼 주세요";
-    var issue = stockLimitIssue(p, 0);
+    var issue = stockLimitIssue(p, 0) || maxQtyIssue(p, 0);
     if (issue) return issue;
   }
   return "";

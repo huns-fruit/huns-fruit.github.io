@@ -68,10 +68,21 @@ var PRICE_SUPERSEDE = {
   "daepa":   {was:2000, price:1000}
 };
 /* 옵션 없는 상품의 한 개 가격 — o = 사장님이 고친 값(공용 DB) */
+/* 11/29 저녁 확정 가격표: 기존 DB 가격만 초기화하고 이후 관리자 수정은 그대로 적용한다. */
+var PRICE_REVISION = "20261129-retail2";
 function singlePrice(p, o){
-  var sp = PRICE_SUPERSEDE[p.id];
-  if (sp && o.price === sp.was) return sp.price;
-  return (typeof o.price === "number" && o.price > 0) ? o.price : p.price;
+  return (o.priceRevision === PRICE_REVISION && typeof o.price === "number" && o.price > 0) ? o.price : p.price;
+}
+function optionPrice(p, o, oi){
+  var v = (o.opts || [])[oi];
+  return (o.priceRevision === PRICE_REVISION && typeof v === "number" && v > 0) ? v : p.opts[oi].price;
+}
+/* 블루베리만 기존 재고값 대신 품절 적용. 관리자에서 품절 해제/재고 수정 가능. */
+function catalogStock(p, o){
+  if (p.id === "blueberry" && o.stockRevision !== PRICE_REVISION) return 0;
+  if (typeof o.stock === "number") return o.stock;
+  if (typeof p.stock === "number") return p.stock;
+  return null;
 }
 
 function productAvailable(p){
@@ -92,33 +103,36 @@ var PRODUCTS = [
      '오늘의 행사'와 상품 목록 맨 위에 노출한다. 남은 수량은 사장님이 직접 고치므로 여기서 잡지 않는다.
      양배추·고구마는 assets/img 에 맞는 사진이 아직 없어 사진 없이 올린다(사진이 들어오면 img 를 채우면 된다). */
   P({id:"emperor", name:"중문 황제귤", unit:"5kg · M", cats:["fruit"], img:"tangerine", grade:"A",
-     badges:[["프리미엄","gift"]], origin:"제주 중문", desc:"중문 명품 귤 M 사이즈", price:30000, tags:["귤 감귤"]}),
+     badges:[["프리미엄","gift"]], origin:"제주 중문", desc:"중문 명품 귤 M 사이즈", price:35000, tags:["귤 감귤"]}),
   P({id:"tangerine-home-2l", name:"행사용 귤", unit:"5kg · 2L", cats:["deal","fruit"], img:"tangerine",
-     grade:"B", origin:"제주산", price:5000, badges:[["특가","hot"]], tags:["귤 감귤"]}),
+     grade:"B", origin:"제주산", price:7900, badges:[["특가","hot"]], tags:["귤 감귤"]}),
   P({id:"tangerine-seogwipo-m", name:"서귀포 감귤 B급", unit:"5kg · M", cats:["fruit"], img:"tangerine",
-     grade:"B", origin:"제주 서귀포", price:9900, startsOnSale:true}),
-  P({id:"apple-15", name:"안동 부사사과", unit:"20알", cats:["fruit"], img:"apple", grade:"normal",
-     origin:"안동", desc:"가정용 20알", price:7900, tip:"흐르는 물에 씻어 껍질째 드세요", tags:["사과 부사"]}),
+     grade:"B", origin:"제주 서귀포", price:12800, startsOnSale:true}),
+  P({id:"tangerine-wimi-m", name:"위미 감귤", unit:"5kg · M", cats:["fruit"], img:"tangerine", origin:"제주 위미", price:16800, tags:["귤 감귤"]}),
+  P({id:"tangerine-seogwipo-s", name:"서귀포 감귤 B급", unit:"5kg · S", cats:["fruit"], img:"tangerine", grade:"B", origin:"제주 서귀포", price:16800, tags:["귤 감귤"]}),
+  P({id:"apple-15", name:"안동 부사사과", unit:"15알", cats:["fruit"], img:"apple", grade:"normal",
+     origin:"안동", desc:"가정용 15알", price:7900, tip:"흐르는 물에 씻어 껍질째 드세요", tags:["사과 부사"]}),
   P({id:"persimmon", name:"부유 단감", unit:"20알", cats:["fruit"], img:"persimmon", grade:"home",
-     badges:[["정품","fresh"]], origin:"국내산", desc:"아삭한 부유 단감 20알", price:5000, tags:["감 부유"]}),
+     badges:[["정품","fresh"]], origin:"국내산", desc:"아삭한 부유 단감 20알", price:7900, tags:["감 부유"]}),
   P({id:"banana-deal", name:"바나나", unit:"1송이", cats:["deal"], img:"banana", grade:"normal",
-     badges:[["행사","hot"]], origin:"베트남/필리핀산", desc:"일반 바나나 · 1송이 500원 · 오늘만 이 가격", price:500, stock:8,
+     badges:[["행사","hot"]], origin:"베트남/필리핀산", desc:"일반 바나나 · 1송이 1,000원", price:1000, stock:8,
      tip:"노랗게 익으면 냉장 보관하세요", tags:["일반 바나나 행사"]}),
+  P({id:"banana-brand", name:"돌/델몬트 바나나", unit:"1송이", cats:["fruit"], img:"banana", price:3980, tags:["바나나 돌 델몬트"]}),
   P({id:"pineapple-deal", name:"감숙왕 파인애플", unit:"4개", cats:["deal"], img:"pineapple", grade:"home",
-     badges:[["행사","hot"]], origin:"필리핀산", desc:"달콤한 감숙왕 4개 · 행사가", price:5000, tags:["파인애플"],
+     badges:[["행사","hot"]], origin:"필리핀산", desc:"달콤한 감숙왕 4개 · 행사가", price:9900, tags:["파인애플"],
      tip:"뒤집어 하루 두면 더 달아져요"}),
   P({id:"dragonfruit-white-4-1127", name:"화이트 용과", unit:"4개", cats:["deal","fruit"],
-     badges:[["특가","hot"]], origin:"베트남산", price:6900, tags:["용과 드래곤후르츠"]}),
+     badges:[["특가","hot"]], origin:"베트남산", price:9900, tags:["용과 드래곤후르츠"]}),
   P({id:"newstein", name:"윤홍희 뉴스틴 포도", unit:"2kg", cats:["fruit"], img:"shine", grade:"A",
      badges:[], origin:"국내산", desc:"샤인머스켓과 비슷한 포도 · 망고스틴 맛과 식감", price:5000, tags:["포도 샤인 뉴스틴"],
      tip:"망고스틴을 연상시키는 맛과 식감! 샤인머스켓과 비슷한 포도 · 당도 자신!"}),
   P({id:"shine-3kg-7", name:"샤인머스켓", unit:"3kg · 6수", cats:["deal","fruit"], img:"shine",
-     badges:[["특가","hot"]], price:7900, tags:["포도 샤인머스켓"]}),
+     badges:[["특가","hot"]], price:9900, tags:["포도 샤인머스켓"]}),
   P({id:"bansee-25-deal-1127", name:"반시", unit:"2.5kg · S", cats:["deal","fruit"], img:"persimmon",
-     badges:[["특가","hot"]], origin:"국내산", price:3900, tags:["감 홍시"]}),
+     badges:[["특가","hot"]], origin:"국내산", price:5000, tags:["감 홍시"]}),
   P({id:"cabbage-yang-1", name:"양배추", unit:"1망", cats:["veg","deal"],
      badges:[["행사","hot"]], origin:"국내산", price:5000, tags:["양배추"]}),
-  P({id:"sweetpotato-kkulbam-10kg", name:"고구마 (꿀밤)", unit:"소 · 10kg", cats:["veg","deal"],
+  P({id:"sweetpotato-kkulbam-10kg", endsOnSale:true, name:"고구마 (꿀밤)", unit:"소 · 10kg", cats:["veg","deal"],
      badges:[["행사","hot"]], origin:"국내산", price:7900, tags:["고구마","꿀밤고구마"]}),
 
   /* ── 11/28 가격 (2026-11-27 밤 사장님) ── 흑토마토, 샤인머스켓 2kg 3수.
@@ -130,7 +144,7 @@ var PRODUCTS = [
      badges:[["행사","hot"]], origin:"국내산", desc:"3×4 크기 A급 딸기 1팩", price:14800,
      tip:"냉장 2시간 뒤 드시면 더 달아요", tags:["딸기","3x4"]}),
   P({id:"tomato-black-2kg", name:"흑토마토", unit:"2kg", cats:["deal","fruit"], img:"tomato",
-     badges:[["특가","hot"]], origin:"국내산", desc:"흑토마토 2kg", price:5900, tags:["토마토 흑토마토"]}),
+     badges:[["11/30 행사","hot"]], origin:"국내산", desc:"흑토마토 2kg", price:4900, tags:["토마토 흑토마토"]}),
   P({id:"shine-2kg-3", name:"샤인머스켓", unit:"2kg · 3수", cats:["deal","fruit"], img:"shine",
      badges:[["오후 입고","fresh"]], origin:"국내산", desc:"2kg · 3수 · 오후 입고 예정", price:9000,
      tip:"오후에 들어와요 · 입고되는 대로 순서대로 준비해 드려요", tags:["포도 샤인머스켓"]}),
@@ -179,11 +193,11 @@ var PRODUCTS = [
 
   /* ── 다른 행사 ── */
 
-  P({id:"daebong-15", name:"대봉감 가정용", unit:"15알", cats:["deal"], img:"daebong", grade:"C",
+  P({id:"daebong-15", endsOnSale:true, name:"대봉감 가정용", unit:"15알", cats:["deal"], img:"daebong", grade:"C",
      badges:[["행사","hot"]], origin:"국내산", desc:"15알 행사 · 익혀 드세요", price:9900, tags:["감"]}),
 
   P({id:"blueberry", name:"블루베리", unit:"3팩", cats:["deal"], img:"blueberry", grade:"home",
-     badges:[["행사","hot"]], origin:"칠레산", desc:"3팩 묶음 특가", price:9900, stock:30, tags:["베리"]}),
+     badges:[["행사","hot"]], origin:"칠레산", desc:"3팩 묶음 특가", price:9900, stock:0, tags:["베리"]}),
 
   /* ── 과일 ── */
   /* ── 딸기 7종 — 2026-11-29 밤 사장님 확정 가격표 (500g 1팩 · 1kg 스치) ──
@@ -203,7 +217,7 @@ var PRODUCTS = [
      origin:"국내산", desc:"3×4 크기 2단 · 500g 한 팩", price:13800,
      tip:"냉장 2시간 뒤 드시면 더 달아요", tags:["딸기","3x4","2단"]}),
   P({id:"strawberry-3x4-n", name:"딸기 3×3 2단", unit:"500g · 1팩", cats:["fruit"], img:"strawberry", grade:"normal",
-     origin:"국내산", desc:"3×3 크기 2단 · 500g 한 팩", price:9900,
+     origin:"국내산", desc:"3×3 크기 2단 · 500g 한 팩", price:9900, maxQty:2, badges:[["1인 2팩 제한","hot"]],
      tip:"냉장 2시간 뒤 드시면 더 달아요", tags:["딸기","3x3","2단"]}),
   P({id:"strawberry-3x5", name:"딸기 3×5 2단", unit:"500g · 1팩", cats:["fruit"], img:"strawberry", grade:"normal",
      origin:"국내산", desc:"3×5 크기 2단 · 500g 한 팩", price:11800,
@@ -292,13 +306,13 @@ var PRODUCTS = [
      tip:"상온에서 하루 두면 더 익어요"}),
 
   /* ── 신선 채소 ── */
-  P({id:"cabbage", name:"배추", unit:"1망 · 55사이즈 정품", cats:["veg"], img:"cabbage",
+  P({id:"cabbage", endsOnSale:true, name:"배추", unit:"1망 · 55사이즈 정품", cats:["veg"], img:"cabbage",
      badges:[], origin:"국내산", desc:"김장 배추 1망", price:7900, tags:["배추 김장"],
      tip:"김장 배추는 4일 전 예약하세요"}),
   P({id:"cabbage-retail-deal", name:"행사용 배추", unit:"1망", cats:["veg","deal"], img:"cabbage",
      badges:[["행사","hot"]], price:5000, tags:["배추 김장"]}),
   /* 알타리 C급 — 떨이·당일소진이라 배달하지 않고 매장 포장만 받는다 (2026-11-27 사장님 지시) */
-  P({id:"altari", name:"알타리", unit:"5단", cats:["veg"], img:"altari", origin:"국내산", grade:"C",
+  P({id:"altari", endsOnSale:true, name:"알타리", unit:"5단", cats:["veg"], img:"altari", origin:"국내산", grade:"C",
      desc:"5단 묶음 · C급 당일소진", badges:[["떨이","hot"]], price:9900, tags:["무 총각김치"]}),
   P({id:"cheonggat", name:"청갓", unit:"1단", cats:["veg"], img:"cheonggat", badges:[], origin:"국내산", desc:"1단", price:3000, tags:["청갓 갓 겉절이 김장"]}),
   P({id:"jjokpa", name:"흙쪽파", unit:"1단", cats:["veg"], img:"daepa", badges:[], origin:"국내산", desc:"흙 묻은 쪽파 1단", price:2000, tags:["쪽파 파 김장"]}),
