@@ -913,6 +913,56 @@ function regularBadgeHtml(o){
   }
   return "";
 }
+/* ── 반곡점 도매몰 권하기 ──
+   식당·카페로 보이는 손님에게 사장님이 직접 버튼을 눌러서만 안내 문자를 보냅니다 (자동 발송 없음).
+   휴대폰에서는 문자 앱이 내용이 채워진 채로 열리고, PC에서는 내용을 복사해 카톡·문자에 붙여 넣습니다.
+   보낸 기록은 이 기기에만 남겨 같은 번호에 또 보내지 않게 표시합니다. */
+var B2B_URL = "https://hhh3350-lab.github.io/hoonie-b2b/";
+var B2B_SENT_KEY = "hoonie_b2b_invite_sent_v1";
+function b2bPhoneKey(p){ return String(p || "").replace(/[^0-9]/g, ""); }
+function b2bSentMap(){ try { return JSON.parse(localStorage.getItem(B2B_SENT_KEY) || "{}") || {}; } catch (e) { return {}; } }
+function b2bInviteText(o){
+  var nm = String(o && o.name || "").trim();
+  return "[훈이네과일야채] " + (nm ? nm + "님, " : "") + "주문 감사합니다.\n"
+    + "카페·식당을 운영하시면 도매가로 받으실 수 있는 반곡점 납품몰도 있어요.\n"
+    + "· 딸기·과일·야채·계란·두부 도매가\n· 5만 원 이상 원주 시내 무료배달 · 오늘 주문 → 내일 배달\n"
+    + "· 상호와 사업자등록번호를 넣으시면 확인 후 도매가를 열어 드려요\n"
+    + B2B_URL;
+}
+function b2bInviteBtnHtml(o){
+  var k = b2bPhoneKey(o && o.phone);
+  if (k.length < 9) return "";
+  var at = b2bSentMap()[k];
+  var when = at ? new Date(Number(at) + 9 * 3600000).toISOString().slice(5, 10).replace("-", "/") : "";
+  return '<button type="button" data-b2b="' + esc(o.no) + '" title="이 손님에게 반곡점 도매몰 안내 문자 보내기 (직접 눌러야만 보냅니다)">'
+    + (at ? '🏪 도매몰 안내함 ' + when : '🏪 도매몰 권하기') + '</button>';
+}
+function b2bCopy(text){
+  if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).then(function(){ return true; }, function(){ return b2bCopyOld(text); });
+  return Promise.resolve(b2bCopyOld(text));
+}
+function b2bCopyOld(text){
+  try { var ta = document.createElement("textarea"); ta.value = text; ta.style.cssText = "position:fixed;left:-9999px"; document.body.appendChild(ta); ta.select(); var ok = document.execCommand("copy"); ta.remove(); return ok; } catch (e) { return false; }
+}
+function sendB2bInvite(no){
+  var o = null;
+  (state.orders || []).forEach(function(x){ if (x && String(x.no) === String(no)) o = x; });
+  if (!o) return;
+  var k = b2bPhoneKey(o.phone);
+  if (k.length < 9){ toast("전화번호가 없어 보낼 수 없어요"); return; }
+  var map = b2bSentMap();
+  if (map[k] && !confirm("이 번호에는 이미 도매몰 안내를 보냈어요. 한 번 더 보낼까요?")) return;
+  var text = b2bInviteText(o);
+  var mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+  map[k] = Date.now();
+  try { localStorage.setItem(B2B_SENT_KEY, JSON.stringify(map)); } catch (e) {}
+  if (mobile){
+    location.href = "sms:" + k + "?&body=" + encodeURIComponent(text);   /* 문자 앱이 열리면 사장님이 보내기를 누릅니다 */
+  } else {
+    b2bCopy(text).then(function(ok){ toast(ok ? "안내 문구를 복사했어요 · " + o.phone + " 에 카톡·문자로 붙여 넣어 주세요" : "복사가 안 됐어요 · 휴대폰에서 눌러 주세요"); });
+  }
+  renderOrders();
+}
 function orderCardHtml(o){
   var st = oStatus(o);
   var h = '<article class="ocard st-' + st + (alarm.pending[o.no] ? ' isnew' : '') + '" data-no="' + esc(o.no) + '">';
@@ -945,7 +995,9 @@ function orderCardHtml(o){
   /* 이 주문만 영수증 한 장 인쇄 */
   h += '<div class="orcpt">'
     + '<button type="button" class="shopprint" data-shopprint="' + esc(o.no) + '" title="가게 영수증 프린터로 인쇄 (포스 PC 자동인쇄 프로그램이 켜져 있어야 해요)">🧾 가게 프린터로</button>'
-    + '<button type="button" data-rcpt="' + esc(o.no) + '" title="이 주문 영수증 인쇄">🖨️ 영수증</button></div>';
+    + '<button type="button" data-rcpt="' + esc(o.no) + '" title="이 주문 영수증 인쇄">🖨️ 영수증</button>'
+    + (isStaff() ? '' : b2bInviteBtnHtml(o))
+    + '</div>';
   if (st === "canceled"){
     h += '<div class="ocx"><b>❌ 취소된 주문</b>'
       + '<span>사유: ' + esc(o.cancelReason || "기타") + (hhmm(o.cancelAt) ? ' · ' + esc(hhmm(o.cancelAt)) : '') + '</span></div>';
@@ -1573,6 +1625,8 @@ function bind(){
     if (sp){ sendShopPrint(sp.getAttribute("data-shopprint")); return; }
     var rp = e.target.closest("[data-rcpt]");
     if (rp){ printOrderReceipt(rp.getAttribute("data-rcpt")); return; }
+    var bb = e.target.closest("[data-b2b]");
+    if (bb){ sendB2bInvite(bb.getAttribute("data-b2b")); return; }
     var cx = e.target.closest("[data-cancel]");
     if (cx){ openCancel(cx.getAttribute("data-cancel")); return; }
     var b = e.target.closest("[data-act]");
