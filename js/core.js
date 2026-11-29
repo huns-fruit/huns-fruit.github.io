@@ -19,6 +19,9 @@ var STORE = {
   mailorder: "제 2026-강원원주-02474 호"
 };
 
+/* 무통장입금 계좌 (사장님 확인) — 손님 화면과 사장님 영수증이 같이 쓴다 */
+var BANK = { bank: "NH농협은행", no: "302-1803-5017-81", holder: "황관훈" };
+
 /* 소매몰 ↔ 사장님 페이지가 함께 쓰는 저장소 키 */
 var CATALOG_KEY  = "hoonie_retail_catalog_v1";   // 사장님이 고친 가격·품목·남은 수량·코멘트·등급
 var ORDERS_KEY   = "hoonie_retail_orders_v1";    // 접수된 주문 (사장님 페이지가 상태 변경)

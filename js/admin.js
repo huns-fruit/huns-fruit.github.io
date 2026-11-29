@@ -6,19 +6,93 @@ function statusLabel(o){ return coreStatusLabel(o, true); }
 function gradeChipHtml(p){ return coreGradeChip(adminGrade(p)); }
 
 /* ── 상품 정보 ── */
-function pushCatalog(doc){
-  if (!sbOn()) return;
-  var d = doc || readCatalog();
-  if (!d.updatedAt) d.updatedAt = Date.now();
-  sbCall("app_state", {
-    method: "POST",
-    headers: { "Prefer": "resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify([{ key: SB_CATALOG, value: {items: d.items || {}, updatedAt: d.updatedAt}, updated_at: isoAt() }])
-  }).catch(function(){});
+/* ── 상품 정보(가격·품절·수량·등급·코멘트) 저장 ──
+   예전에는 이 기기에 있던 상품 문서 '전체'를 그대로 올렸다. 그러면 마지막으로 받아 온 뒤(최대 5초)
+   손님 주문으로 줄어든 남은 수량을 예전 숫자로 되돌려 덮을 수 있었고(초과 판매),
+   올리기가 실패해도 화면엔 '✅ 반영됐어요'가 떠서 사장님이 알 수 없었다.
+   이제는 ① 이 기기 화면에 바로 반영하고 ② 올리기 직전에 공용 DB 최신본을 받아 '고친 항목만' 얹어 올린다.
+   ③ 실패하면 3번까지 다시 보내고, 그래도 안 되면 빨간 안내를 띄운 채 5초마다 자동으로 다시 시도한다. */
+var catSave = { pending: [], busy: false, failed: false };
+var CAT_RETRY_WAIT = [0, 1500, 4000];
+function applyItemPatch(items, pid, patch){
+  var it = items[pid] ? JSON.parse(JSON.stringify(items[pid])) : {};
+  if (typeof patch === "function") patch(it);
+  else for (var k in patch){
+    if (patch[k] === undefined) delete it[k];
+    else it[k] = patch[k];
+  }
+  if (!Object.keys(it).length) delete items[pid];
+  else items[pid] = it;
+}
+function saveLocalCatalog(doc){
+  try { localStorage.setItem(CATALOG_KEY, JSON.stringify(doc)); } catch(e){}
+  state.catalog = doc.items || {};
+}
+function setSaveState(kind){
+  var el = $("#syncbar");
+  catSave.failed = kind === "fail";
+  if (!el) return;
+  clearTimeout(syncTimer);
+  el.classList.toggle("fail", kind === "fail");
+  if (kind === "saving"){ el.classList.remove("flash"); el.innerHTML = '⏳ <b>저장 중…</b>'; return; }
+  if (kind === "fail"){
+    el.classList.remove("flash");
+    el.innerHTML = '⚠️ <b>아직 손님 화면에 반영 안 됐어요</b> · 인터넷 연결을 확인해 주세요 (자동으로 다시 보내는 중)';
+    return;
+  }
+  flashSync();
+}
+/* 고친 내용을 줄에 세워 차례로 올린다 (동시에 두 번 올려 서로 덮지 않게) */
+function queueCatalogSave(mutate){
+  catSave.pending.push(mutate);
+  if (!sbOn()){ flashSync(); return; }
+  setSaveState("saving");
+  runCatalogSave();
+}
+function runCatalogSave(){
+  if (catSave.busy || !catSave.pending.length) return;
+  catSave.busy = true;
+  var batch = catSave.pending.slice();
+  function attempt(i){
+    return new Promise(function(r){ setTimeout(r, CAT_RETRY_WAIT[i]); }).then(function(){
+      return corePullCatalogValue();
+    }).then(function(v){
+      /* 공용 DB 문서를 못 읽었으면(비어 있음) 이 기기 문서를 바탕으로 쓴다 — 빈 문서에 한 칸만 올려 전체를 지우지 않게 */
+      var base = v ? v : readCatalog();
+      var doc = { items: JSON.parse(JSON.stringify(base.items || {})), updatedAt: 0 };
+      batch.forEach(function(fn){ fn(doc); });
+      doc.updatedAt = Math.max(Date.now(), Number(base.updatedAt || 0) + 1, Number(readCatalog().updatedAt || 0));
+      return sbCall("app_state", {
+        method: "POST",
+        headers: { "Prefer": "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify([{ key: SB_CATALOG, value: {items: doc.items, updatedAt: doc.updatedAt}, updated_at: isoAt() }])
+      }).then(function(){ return doc; });
+    }).catch(function(e){
+      if (i + 1 < CAT_RETRY_WAIT.length) return attempt(i + 1);
+      throw e;
+    });
+  }
+  attempt(0).then(function(doc){
+    catSave.pending.splice(0, batch.length);
+    catSave.busy = false;
+    /* 그사이 또 고친 게 있으면 그 내용도 얹어 둔다 */
+    var local = { items: JSON.parse(JSON.stringify(doc.items)), updatedAt: doc.updatedAt };
+    catSave.pending.forEach(function(fn){ fn(local); });
+    saveLocalCatalog(local);
+    if (catSave.pending.length) runCatalogSave();
+    else setSaveState("ok");
+  }, function(){
+    catSave.busy = false;
+    if (!catSave.failed) toast("⚠️ 저장이 안 됐어요 · 인터넷을 확인해 주세요 (자동으로 다시 보내요)");
+    setSaveState("fail");
+  });
 }
 function pullCatalog(){
   if (!sbOn()) return Promise.resolve();
+  /* 아직 못 올린 수정이 있으면 받아 오지 않고 먼저 다시 올린다 (화면의 고친 값이 되돌아가지 않게) */
+  if (catSave.pending.length){ runCatalogSave(); return Promise.resolve(); }
   return corePullCatalogValue().then(function(v){
+    if (catSave.pending.length) return;
     if (!v) return;
     var local = readCatalog();
     if (Number(v.updatedAt || 0) <= Number(local.updatedAt || 0)) return;
@@ -82,8 +156,23 @@ function restoreOrphans(){
   renderOrphanBar();
   toast("주문 " + list.length + "건을 목록으로 되돌렸어요");
 }
+var ordersSig = null, ordersFullAt = 0, ORDERS_FULL_EVERY = 60 * 1000, ordersPulling = 0;
 function pullOrders(){
-  if (!sbOn()) return Promise.resolve();
+  /* 앞 조회가 아직 안 끝났으면 겹쳐 보내지 않는다 — 단, 20초 넘게 응답이 없으면 막힌 것으로 보고 새로 보낸다 */
+  if (!sbOn() || (ordersPulling && Date.now() - ordersPulling < 20000)) return Promise.resolve();
+  var mine = ordersPulling = Date.now();
+  var force = Date.now() - ordersFullAt > ORDERS_FULL_EVERY;
+  return sbCall("retail_orders?select=id,status,updated_at&order=created_at.desc&limit=" + ORDERS_PULL_LIMIT)
+    .then(function(rows){ return JSON.stringify(rows || []); }, function(){ return null; })
+    .then(function(sig){
+      if (!force && sig !== null && sig === ordersSig) return;      /* 바뀐 주문 없음 */
+      return pullOrdersFull().then(function(ok){
+        if (ok){ ordersSig = sig; ordersFullAt = Date.now(); }
+      });
+    })
+    .then(function(){ if (ordersPulling === mine) ordersPulling = 0; }, function(){ if (ordersPulling === mine) ordersPulling = 0; });
+}
+function pullOrdersFull(){
   return sbCall("retail_orders?select=id,status,data&order=created_at.desc&limit=" + ORDERS_PULL_LIMIT).then(function(rows){
     rows = rows || [];
     var local = readOrders();
@@ -100,7 +189,7 @@ function pullOrders(){
         byNo[no] = d; changed = true;
       } else {
         var nx = r.status ? normStatus(r.status, cur.mode) : "";
-        if (nx && nx !== oStatus(cur)){
+        if (nx && nx !== oStatus(cur) && !statusInFlight[no]){
           cur.status = nx; cur.statusAt = cur.statusAt || Date.now();
           /* 사장님이 취소한 경우 사유도 같이 받아 온다 */
           if (d.cancelReason) cur.cancelReason = d.cancelReason;
@@ -123,21 +212,31 @@ function pullOrders(){
       gone.forEach(function(no){ delete byNo[no]; delete alarm.pending[no]; });
       changed = true;
     }
-    if (!changed) return;
+    if (!changed) return true;
     var list = Object.keys(byNo).map(function(k){ return byNo[k]; });
     list.sort(function(a, b){ return (b.at || 0) - (a.at || 0); });
     writeOrders(list);
     renderOrders();
     checkNewOrders(list);
     renderOrphanBar();
-  }).catch(function(){});
+    return true;
+  }).catch(function(){ return false; });
 }
+/* 상태를 공용 DB로 보내는 중인 주문 — 그동안 5초 조회가 화면을 예전 상태로 잠깐 되돌리지 않게 한다 */
+var statusInFlight = {};
 function pushOrderStatus(no, next){
   if (!sbOn()) return Promise.resolve(false);
   var list = readOrders(), found = null;
   for (var i=0;i<list.length;i++) if (list[i].no === no){ found = list[i]; break; }
   if (!found) return Promise.resolve(false);
   found.status = next;
+  statusInFlight[no] = (statusInFlight[no] || 0) + 1;
+  function done(ok){
+    statusInFlight[no]--;
+    if (statusInFlight[no] <= 0) delete statusInFlight[no];
+    if (!ok) ordersSig = null;      /* 못 올렸으면 다음 조회(5초)에서 전체를 받아 화면을 실제 상태로 되돌린다 */
+    return ok;
+  }
   function send(left){
     return sbCall("retail_orders", {
       method: "POST",
@@ -149,7 +248,11 @@ function pushOrderStatus(no, next){
       return new Promise(function(r){ setTimeout(r, 1200); }).then(function(){ return send(left - 1); });
     });
   }
-  return send(1);
+  return send(2).then(done);
+}
+/* 저장 실패는 토스트(1.8초)로는 놓치기 쉬워 창으로 알린다 */
+function warnSaveFail(msg){
+  try { window.alert("⚠️ " + msg + "\n인터넷 연결을 확인하고 다시 눌러 주세요."); } catch(e){ toast("⚠️ " + msg); }
 }
 
 /* ── 사진 접수 ── */
@@ -190,7 +293,9 @@ function pushClaimStatus(no, next){
     method: "POST",
     headers: { "Prefer": "resolution=merge-duplicates,return=minimal" },
     body: JSON.stringify([{ id: no, data: found, status: next, created_at: isoAt(found.at) }])
-  }).catch(function(){});
+  }).catch(function(){
+    warnSaveFail(no + " 사진 접수 처리 결과를 저장하지 못했어요.");
+  });
 }
 
 /* ── 새 주문 알림음 · 화면 알림 (배민 사장님앱 스타일) ─────────
@@ -629,24 +734,14 @@ function readCatalog(){
     return (d && d.items) ? d : {items:{}, updatedAt: 0};
   } catch(e){ return {items:{}, updatedAt: 0}; }
 }
-function writeCatalog(doc){
-  doc.updatedAt = Date.now();
-  try { localStorage.setItem(CATALOG_KEY, JSON.stringify(doc)); } catch(e){}
-  state.catalog = doc.items || {};
-  flashSync();
-  pushCatalog(doc);      /* 공용 DB에 올려 손님 화면에도 바로 반영 */
-}
+/* 상품 한 개 고치기 — patch 는 {price: 1000} 같은 값(undefined = 지우기)이거나 function(it){…} */
 function patchItem(pid, patch){
   var doc = readCatalog();
   doc.items = doc.items || {};
-  var it = doc.items[pid] || {};
-  for (var k in patch){
-    if (patch[k] === undefined) delete it[k];
-    else it[k] = patch[k];
-  }
-  if (!Object.keys(it).length) delete doc.items[pid];
-  else doc.items[pid] = it;
-  writeCatalog(doc);
+  applyItemPatch(doc.items, pid, patch);
+  doc.updatedAt = Date.now();
+  saveLocalCatalog(doc);                                   /* ① 이 기기 화면에 바로 */
+  queueCatalogSave(function(d){ applyItemPatch(d.items, pid, patch); });   /* ② 공용 DB 최신본 위에 */
 }
 function readOrders(){
   try {
@@ -669,7 +764,7 @@ function flashSync(){
   clearTimeout(syncTimer);
   syncTimer = setTimeout(function(){
     el.classList.remove("flash");
-    el.innerHTML = summaryHtml;
+    if (!catSave.failed) el.innerHTML = summaryHtml;
   }, 2600);
 }
 
@@ -680,7 +775,7 @@ function effPrice(p, oi){
     var a = o.opts || [], v = a[oi];
     return (typeof v === "number" && v > 0) ? v : p.opts[oi].price;
   }
-  return (typeof o.price === "number" && o.price > 0) ? o.price : p.price;
+  return singlePrice(p, o);      /* 채팅으로 바꾼 가격 규칙까지 손님 화면과 똑같이 (catalog.js) */
 }
 function effStock(p){
   var o = ov(p.id);
@@ -1008,7 +1103,7 @@ function receiptInnerHtml(o){
   var pay = String(o.pay || "무통장입금");
   h += '<div class="rpay"><span>결제수단</span><b>' + esc(pay) + '</b></div>';
   if (pay.indexOf("무통장") > -1)
-    h += '<div class="rpay sub"><span></span><i>NH농협은행 302-1803-5017-81 (예금주 황관훈)</i></div>';
+    h += '<div class="rpay sub"><span></span><i>' + esc(BANK.bank + ' ' + BANK.no + ' (예금주 ' + BANK.holder + ')') + '</i></div>';
   h += '<div class="rpay"><span>입금자명</span><b>' + esc(o.depositor || "—") + '</b></div>';
   h += '<div class="rpay"><span>현금영수증</span><b>'
     + (o.receiptNo && o.receiptType && o.receiptType !== "none" ? esc(rcptLabel(o)) + ' ' + esc(o.receiptNo) : '미신청')
@@ -1202,7 +1297,9 @@ function setStatus(no, next){
     }
   }
   writeOrders(list);
-  pushOrderStatus(no, next);
+  pushOrderStatus(no, next).then(function(ok){
+    if (!ok && sbOn()) warnSaveFail(no + " 주문 상태를 공용 DB에 저장하지 못했어요. 손님 화면에는 아직 이전 상태로 보여요.");
+  });
   renderOrders();
   renderBanner(); refreshAlarmUI(); ensureRinging();
   toast(TOAST[next] || "상태를 바꿨어요");
@@ -1227,7 +1324,7 @@ function cancelOrder(no, reason){
   writeOrders(list);
   markAck(no);                 /* 새 주문 알림이 울리던 중이면 취소와 함께 멈춘다 */
   pushOrderStatus(no, "canceled").then(function(ok){
-    if (!ok) toast("⚠️ 공용 DB에 취소를 못 올렸어요 · 손님 화면에 안 보이면 다시 취소해 주세요");
+    if (!ok && sbOn()) warnSaveFail(no + " 주문 취소를 공용 DB에 올리지 못했어요. 손님 화면에는 아직 취소로 안 보여요.");
   });
   closeCancel();
   renderOrders();
@@ -1430,7 +1527,7 @@ function renderProducts(){
   summaryHtml = (state.q ? list.length + '종 찾음 · ' : '')
     + (soldN ? '품절 ' + soldN + '종 · ' : '') + (lowN ? '임박 ' + lowN + '종 · ' : '')
     + base;
-  $("#syncbar").innerHTML = summaryHtml;
+  if (!catSave.failed && !catSave.busy) $("#syncbar").innerHTML = summaryHtml;   /* 저장 실패·저장 중 안내는 지우지 않는다 */
 }
 
 /* ── 탭 ────────────────────────────────── */
@@ -1520,11 +1617,13 @@ function bind(){
   });
   $("#resetAll").addEventListener("click", function(){
     if (isStaff()){ toast("직원 계정은 전체 초기화를 할 수 없어요"); return; }
-    try { localStorage.removeItem(CATALOG_KEY); } catch(e){}
-    state.catalog = {};
-    pushCatalog({items:{}, updatedAt: Date.now()});
+    /* 실수로 한 번 눌러도 오늘 가격·품절·남은 수량이 전부 지워지지 않게 두 번 확인한다 */
+    if (!window.confirm("정말 전체 초기화할까요?\n\n오늘 고친 가격·품절·남은 수량·코멘트·등급이 모두 지워지고\n손님 화면이 처음 가격으로 바로 바뀝니다.")) return;
+    if (!window.confirm("되돌릴 수 없어요. 그래도 초기화할까요?")) return;
+    catSave.pending = [];
+    saveLocalCatalog({items:{}, updatedAt: Date.now()});
+    queueCatalogSave(function(d){ d.items = {}; });
     renderProducts();
-    flashSync();
     toast("원래 가격·판매 상태로 되돌렸어요");
   });
 
@@ -1546,45 +1645,66 @@ function bind(){
       var soldPid = so.getAttribute("data-sold");
       var soldP = byId(soldPid);
       var cur = isSold(soldP);
-      patchItem(soldPid, {soldout: cur ? undefined : true});
-      // 품절 해제 시 수량이 0이면 살 수 없으므로 1로 올려 준다
       if (cur){
-        var doc = readCatalog();
-        var it = doc.items[soldPid] || {};
-        var stock = (typeof it.stock === "number") ? it.stock : (soldP && typeof soldP.stock === "number" ? soldP.stock : null);
-        if (stock !== null && stock <= 0) it.stock = 1;
-        if (Object.keys(it).length) doc.items[soldPid] = it;
-        writeCatalog(doc);
-      }
+        /* 품절 해제 — 남은 수량이 0이면 살 수 없으므로 1로 올려 준다 (한 번에 저장) */
+        patchItem(soldPid, function(it){
+          delete it.soldout;
+          var stock = (typeof it.stock === "number") ? it.stock : (soldP && typeof soldP.stock === "number" ? soldP.stock : null);
+          if (stock !== null && stock <= 0) it.stock = 1;
+        });
+      } else patchItem(soldPid, {soldout: true});
       deferRender();
       toast(cur ? (soldP ? soldP.name : "상품") + " 품절을 풀었어요" : (soldP ? soldP.name : "상품") + "을(를) 품절로 바꿨어요");
       return;
     }
   });
 
-  var timers = {};
-  function debounced(el, key, fn){
+  var timers = {}, timerFns = {};
+  function debounced(el, key, fn, wait){
     clearTimeout(timers[key]);
-    timers[key] = setTimeout(fn, 320);
+    timerFns[key] = fn;
+    timers[key] = setTimeout(function(){ delete timers[key]; delete timerFns[key]; fn(); }, wait || 320);
+  }
+  /* 칸을 벗어나면(change) 기다리던 저장을 바로 한다 */
+  function flushDebounced(key){
+    if (!timerFns[key]) return;
+    clearTimeout(timers[key]);
+    var fn = timerFns[key];
+    delete timers[key]; delete timerFns[key];
+    fn();
+  }
+  /* 가격은 치는 도중 값(1 → 12 → 120 …)이 손님 화면에 잠깐씩 나가지 않게 1.5초 기다린다.
+     100원 미만이거나 지금 가격의 절반 아래로 확 내려가면 자동 저장하지 않고, 칸을 벗어날 때 확인을 받는다. */
+  var PRICE_WAIT = 1500, PRICE_MIN = 100;
+  function priceLooksOk(oldV, v){ return v >= PRICE_MIN && !(oldV && v < oldV * 0.5); }
+  function priceConfirm(name, oldV, v){
+    if (v < PRICE_MIN){ toast("가격은 " + money(PRICE_MIN) + "원 이상으로 넣어 주세요"); return false; }
+    if (oldV && v < oldV * 0.5) return window.confirm(name + " 가격을 " + money(oldV) + "원 → " + money(v) + "원으로 크게 내릴까요?");
+    return true;
   }
   $("#prodList").addEventListener("input", function(e){
     var t = e.target;
     if (isStaff() && (t.matches("[data-price]") || t.matches("[data-opt]") || t.matches("[data-comment]"))) return;
     if (t.matches("[data-price]")){
       var pid = t.getAttribute("data-price"), v = parseInt(t.value, 10);
-      if (!v || v <= 0) return;
-      debounced(t, "p" + pid, function(){ patchItem(pid, {price: v}); });
+      if (!v || v <= 0){ clearTimeout(timers["p" + pid]); delete timerFns["p" + pid]; return; }
+      var pp = byId(pid), old = pp ? effPrice(pp, 0) : 0;
+      if (!priceLooksOk(old, v)){ clearTimeout(timers["p" + pid]); delete timerFns["p" + pid]; return; }
+      debounced(t, "p" + pid, function(){ patchItem(pid, {price: v}); }, PRICE_WAIT);
       return;
     }
     if (t.matches("[data-opt]")){
       var pid2 = t.getAttribute("data-opt"), oi = parseInt(t.getAttribute("data-oi"), 10), v2 = parseInt(t.value, 10);
-      if (!v2 || v2 <= 0) return;
-      debounced(t, "o" + pid2, function(){
+      var okey = "o" + pid2 + "_" + oi;
+      if (!v2 || v2 <= 0){ clearTimeout(timers[okey]); delete timerFns[okey]; return; }
+      var po = byId(pid2), oldo = po ? effPrice(po, oi) : 0;
+      if (!priceLooksOk(oldo, v2)){ clearTimeout(timers[okey]); delete timerFns[okey]; return; }
+      debounced(t, okey, function(){
         var p = byId(pid2), arr = [];
         for (var i=0;i<p.opts.length;i++) arr[i] = effPrice(p, i);
         arr[oi] = v2;
         patchItem(pid2, {opts: arr});
-      });
+      }, PRICE_WAIT);
       return;
     }
     if (t.matches("[data-stock]")){
@@ -1618,7 +1738,29 @@ function bind(){
       toast((pg ? pg.name : "상품") + " 등급을 바꿨어요");
       return;
     }
-    if (e.target.matches("[data-stock]") || e.target.matches("[data-price]") || e.target.matches("[data-opt]")) deferRender();
+    var t = e.target;
+    if (!isStaff() && t.matches("[data-price]")){
+      var pid = t.getAttribute("data-price"), p = byId(pid), v = parseInt(t.value, 10), old = p ? effPrice(p, 0) : 0;
+      if (timerFns["p" + pid]) flushDebounced("p" + pid);
+      else if (v > 0 && v !== old){
+        if (priceConfirm(p ? p.name : "상품", old, v)) patchItem(pid, {price: v});
+        else t.value = old;
+      }
+    } else if (!isStaff() && t.matches("[data-opt]")){
+      var pid2 = t.getAttribute("data-opt"), oi = parseInt(t.getAttribute("data-oi"), 10), p2 = byId(pid2);
+      var v2 = parseInt(t.value, 10), old2 = p2 ? effPrice(p2, oi) : 0, okey = "o" + pid2 + "_" + oi;
+      if (timerFns[okey]) flushDebounced(okey);
+      else if (p2 && v2 > 0 && v2 !== old2){
+        if (priceConfirm(p2.name + " " + p2.opts[oi].label, old2, v2)){
+          var arr = [];
+          for (var i=0;i<p2.opts.length;i++) arr[i] = effPrice(p2, i);
+          arr[oi] = v2;
+          patchItem(pid2, {opts: arr});
+        } else t.value = old2;
+      }
+    } else if (t.matches("[data-stock]")) flushDebounced("s" + t.getAttribute("data-stock"));
+    else if (!isStaff() && t.matches("[data-comment]")) flushDebounced("c" + t.getAttribute("data-comment"));
+    if (t.matches("[data-stock]") || t.matches("[data-price]") || t.matches("[data-opt]")) deferRender();
   });
 
   /* 손님 화면에서 주문이 들어오면 바로 새로고침 */

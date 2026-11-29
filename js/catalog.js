@@ -56,6 +56,24 @@ function koreanDateKey(date){
 
 function saleStarted(){ return koreanDateKey() >= SALE_DATE; }
 
+/* ── 사장님이 채팅으로 바꾼 가격 (손님·사장님 화면 공용) ──
+   공용 DB에 예전 가격(was)이 그대로 남아 있으면 새 가격으로 보여 준다.
+   사장님 페이지에서 다른 값으로 고치면 그 값이 이긴다.
+   (2026-11-27 밤 사장님: 애호박 1,500 · 무 2,500 · 흙쪽파 2,000 · 대파 1,000)
+   ※ 예전엔 손님 화면에만 있어서 사장님 화면 가격(무 2,000·흙쪽파 3,000)과 손님이 내는 가격이 달랐다. */
+var PRICE_SUPERSEDE = {
+  "aehobak": {was:1000, price:1500},
+  "mu":      {was:2000, price:2500},
+  "jjokpa":  {was:3000, price:2000},
+  "daepa":   {was:2000, price:1000}
+};
+/* 옵션 없는 상품의 한 개 가격 — o = 사장님이 고친 값(공용 DB) */
+function singlePrice(p, o){
+  var sp = PRICE_SUPERSEDE[p.id];
+  if (sp && o.price === sp.was) return sp.price;
+  return (typeof o.price === "number" && o.price > 0) ? o.price : p.price;
+}
+
 function productAvailable(p){
   var started = saleStarted();
   var today = koreanDateKey();

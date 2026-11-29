@@ -4,8 +4,6 @@
 function statusLabel(o){ return coreStatusLabel(o, false); }
 function gradeChipHtml(p, oi, small){ return coreGradeChip(gradeOf(p, oi), small); }
 
-/* 무통장입금 계좌 (사장님 확인) — 예금주까지 표시 */
-var BANK = { bank: "NH농협은행", no: "302-1803-5017-81", holder: "황관훈" };
 /* 새 주문을 사장님 폰으로 푸시 (ntfy 앱으로 이 주제를 구독) — 실패해도 주문 흐름은 그대로 */
 var NTFY_URL = "https://ntfy.sh/hoonie-dangu-order-914288";
 
@@ -77,9 +75,19 @@ function pullCatalog(){
 
 /* 내 기기에 있는 주문의 상태만 사장님 화면에서 바뀐 값으로 맞춘다.
    (다른 손님 주문은 이 화면으로 끌어오지 않는다) */
+/* 끝난 주문(완료·취소)은 더 바뀌지 않으므로 묻지 않는다 — 진행 중인 주문이 없으면 요청 자체를 하지 않는다.
+   (취소된 주문을 사장님이 되돌리는 일은 드물고, 그때는 화면을 다시 열면 맞춰진다) */
+var ORDER_POLL_MAX_AGE = 3 * 24 * 3600 * 1000;
+function pollOrderIds(){
+  var now = Date.now();
+  return state.orders.slice(0, 20).filter(function(o){
+    return o && o.no && isLiveStatus(oStatus(o)) && (now - Number(o.at || 0)) < ORDER_POLL_MAX_AGE;
+  }).map(function(o){ return o.no; });
+}
 function pullOrderStatus(){
   if (!sbOn() || !state.orders.length) return Promise.resolve();
-  var ids = state.orders.slice(0, 20).map(function(o){ return o.no; });
+  var ids = pollOrderIds();
+  if (!ids.length) return Promise.resolve();
   /* 로그인 없이: 내 주문번호의 상태·취소사유만 돌려주는 DB 함수 */
   return sbRpc("get_customer_order_statuses", { order_ids: ids }).then(function(rows){
     rows = rows || [];
@@ -128,7 +136,10 @@ function pushClaim(c){
 function pullClaimStatus(){
   var list = loadClaims();
   if (!sbOn() || !list.length) return Promise.resolve();
-  var ids = list.slice(0, 12).map(function(c){ return c.no; });
+  /* 보상 완료·확인 완료된 접수는 더 묻지 않는다 */
+  var ids = list.slice(0, 12).filter(function(c){ return c.status !== "done" && c.status !== "rejected"; })
+                .map(function(c){ return c.no; });
+  if (!ids.length) return Promise.resolve();
   /* 로그인 없이: 내가 올린 접수번호의 처리 상태만 돌려주는 DB 함수 */
   return sbRpc("get_customer_claim_statuses", { claim_ids: ids }).then(function(rows){
     if (!rows || !rows.length) return;
@@ -233,11 +244,9 @@ function loadCatalog(){ state.catalog = catItems(); }
 
 /* ── 시간 정해 둔 떨이 ── 정한 시간(한국 시간) 동안만 가격·등급을 바꾼다. 사장님 페이지에서 고친 값보다 우선한다.
    grade:"C" 이면 기존 C급 규칙대로 '매장 포장만(배달 불가)'이 된다. 시간이 지나면 저절로 원래대로 돌아간다. */
-var CLEARANCE = {
-  /* 2026-11-27 사장님: "오늘 3시부터 딸기 3x4 상태가 조금 안 좋아져서 떨이 9,900원 · 픽업만" — 오늘 픽업 접수가 끝나는 20시까지 */
-  "strawberry-3x4": {from:"2026-11-27 15:00", to:"2026-11-27 20:00", price:9900, grade:"C",
-                     comment:"상태가 조금 아쉬워 오늘만 떨이 가격이에요 · 매장 포장만 가능"}
-};
+/* 쓰는 법: "상품id": {from:"2026-11-27 15:00", to:"2026-11-27 20:00", price:9900, grade:"C", comment:"…"}
+   (지난 떨이는 끝나면 지운다 — 11/27 딸기 3×4 떨이 정리함) */
+var CLEARANCE = {};
 function kstStamp(){ var d = kstDate(); return d.getFullYear() + "-" + pad2(d.getMonth()+1) + "-" + pad2(d.getDate()) + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()); }
 function clearanceOf(id){
   var c = CLEARANCE[id];
@@ -247,23 +256,13 @@ function clearanceOf(id){
 }
 function clearanceKey(){ return Object.keys(CLEARANCE).filter(clearanceOf).join(","); }
 
-/* ── 사장님이 채팅으로 바꾼 가격 ──
-   사장님 페이지에 예전 가격이 남아 있으면(was 와 같으면) 새 가격으로 보여 준다.
-   사장님 페이지에서 다른 값으로 다시 고치면 그 값이 이긴다. (2026-11-27 밤 사장님: 애호박 1,500 · 무 2,500 · 흙쪽파 2,000 · 대파 1,000) */
-var PRICE_SUPERSEDE = {
-  "aehobak": {was:1000, price:1500},
-  "mu":      {was:2000, price:2500},
-  "jjokpa":  {was:3000, price:2000},
-  "daepa":   {was:2000, price:1000}
-};
+/* 채팅으로 바꾼 가격(PRICE_SUPERSEDE)은 catalog.js 의 singlePrice() 가 사장님 화면과 똑같이 계산한다 */
 function priceOf(p, oi){
   var cl = clearanceOf(p.id);
   if (cl && !p.opts) return cl.price;
   var o = ov(p.id);
-  var sp = PRICE_SUPERSEDE[p.id];
-  if (sp && !p.opts && o.price === sp.was) return sp.price;
   if (p.opts){ var a = o.opts || [], v = a[oi]; return (typeof v === "number" && v > 0) ? v : p.opts[oi].price; }
-  return (typeof o.price === "number" && o.price > 0) ? o.price : p.price;
+  return singlePrice(p, o);
 }
 function basePrice(p){ return priceOf(p, 0); }
 /* '부터' 가격 — 팔 수 있는 옵션 중 가장 싼 값 (옵션 1번이 항상 싼 것은 아니다) */
@@ -350,11 +349,10 @@ function kstDate(){
 function deliveryClosed(){ return kstDate().getHours() >= 12; }
 /* 오후 8시~9시(한국 시간)는 사장님이 내일 팔 상품 가격을 고치는 시간 — 배달·포장 모두 주문을 받지 않는다 (2026-11-27 사장님 지시).
    9시가 되면 바뀐 가격으로 다시 주문을 받는다.
-   2026-11-27 하루만 연장: 사장님이 일이 늦어 가격 수정을 못 해 9시 30분까지 주문을 막는다 (사장님 지시 "9시 30분까지로 늘려줘 발주 안 되게").
-   다음 날(11/28)부터는 위 기본 시각(21:00)으로 자동 복귀한다. */
+   하루만 9시 30분까지 늘려야 하면 PAUSE_EXTEND_DAY 에 그날 날짜("2026-11-27" 꼴)를 넣는다 (지난 11/27 연장은 비움). */
 var ORDER_PAUSE_FROM_H = 20, ORDER_PAUSE_TO_H = 21;
-var PAUSE_EXTEND_DAY = "2026-11-27";
-function pauseExtendsToday(){ return todayStr() === PAUSE_EXTEND_DAY; }
+var PAUSE_EXTEND_DAY = "";
+function pauseExtendsToday(){ return !!PAUSE_EXTEND_DAY && todayStr() === PAUSE_EXTEND_DAY; }
 function orderPauseToMin(){ return pauseExtendsToday() ? 21*60 + 30 : ORDER_PAUSE_TO_H*60; }
 function orderPaused(){ var d = kstDate(), m = d.getHours()*60 + d.getMinutes(); return m >= ORDER_PAUSE_FROM_H*60 && m < orderPauseToMin(); }
 /* 안내 문구는 실제로 막혀 있는 시각을 그대로 쓴다 (오늘만 9시 30분) */
@@ -403,7 +401,8 @@ function pickupSlots(){
   var m = kstMin(), closeM = PICKUP_CLOSE_H*60, list = [];
   if (!pickupSameDayOrderable()){
     var np = pickupNext();
-    return [{key:"tomorrow_am", label:np.label, sub:np.sub, eta:np.label}];
+    /* 영업 전 새벽 주문은 '오늘' 픽업 — tomorrow_am 으로 적으면 사장님 화면이 다음 날 매출에 한 번 더 센다 */
+    return [{key:(pickupDayWord() === "오늘" ? "today_am" : "tomorrow_am"), label:np.label, sub:np.sub, eta:np.label}];
   }
   if (!pickupOpenNow()){
     return [{key:"today_pm", label:"오늘 오후 픽업",
@@ -474,8 +473,14 @@ function slotLandsMonday(key){
   var off = SLOT_DAY_OFFSET[key];
   return off !== undefined && (kstWeekday() + off) % 7 === 1;
 }
+/* ── 일요일 밤 9시 이후 월요일 오전 배달 예약 (2026-11-29 사장님 지시) ──
+   일요일 밤 9시에 월요일 가격·재고를 올리고 나면 내일(월요일) 오전 배달 예약 주문을 받는다.
+   일요일 00:00~20:59 는 지금처럼 배달(오늘·월요일 모두) 불가, 매장 포장만. */
+var SUNDAY_NIGHT_OPEN_H = 21;
+function sundayNightOpen(){ return kstWeekday() === 0 && kstDate().getHours() >= SUNDAY_NIGHT_OPEN_H; }
 function slotAllowed(key){
   var wd = kstWeekday();
+  if (sundayNightOpen()) return slotLandsMonday(key);
   if (wd !== 1 && slotLandsMonday(key)) return false;
   /* 토·일요일 주문은 그날 받는 배달만 (일요일 재고를 화요일로 넘기지도 않음) */
   if ((wd === 6 || wd === 0) && SLOT_DAY_OFFSET[key] !== 0) return false;
@@ -491,7 +496,7 @@ function slotList(){
   if (kstWeekday() !== 1){
     list = list.filter(function(s){ return slotAllowed(s.key); });
     /* 고를 배달 시간이 없으면 자리만 남긴다(주문은 blockReason 이 막음) */
-    if (!list.length) list = [{key:"none", label:"배달 쉼", sub:"월요일에 다시 받아요", eta:"배달 쉼"}];
+    if (!list.length) list = [{key:"none", label:"배달 쉼", sub:"일요일 밤 9시부터 월요일 배달 예약", eta:"배달 쉼"}];
   }
   return list;
 }
@@ -523,10 +528,15 @@ function slotListRaw(){
   return list;
 }
 function sundayBannerHtml(){
-  var t = isSundayKst() ? "오늘(일요일)은 배달을 쉬어요" : "내일(일요일)은 배달을 쉬어요";
+  var t = isSundayKst() ? "일요일은 배달을 쉬어요 · 밤 9시 이후부터 월요일 오전 배달 예약이 열려요" : "내일(일요일)은 배달을 쉬어요";
   return '<div class="banner closed"><b><span class="bn-ico">🗓️</span>' + t + '</b>'
-    + '<small>재고가 맞지 않아 월요일 배달 주문도 미리 받지 않아요 · 배달 주문은 월요일에 다시 받아요 · 매장 포장은 ' + pickupHoursAt(isSundayKst() ? 0 : 1) + ' 가능해요</small>'
+    + '<small>재고가 맞지 않아 월요일 배달 주문은 일요일 밤 9시부터 받아요 · 매장 포장은 ' + pickupHoursAt(isSundayKst() ? 0 : 1) + ' 가능해요</small>'
     + '<div class="chips"><button data-mode="pickup">🏪 포장으로 바꾸기</button></div></div>';
+}
+/* 일요일 밤 9시 이후 — 월요일 오전 배달 예약 안내 */
+function sundayNightBannerHtml(){
+  return '<div class="banner closed"><b><span class="bn-ico">🌙</span>월요일 오전 배달 예약 주문을 받고 있어요</b>'
+    + '<small>일요일은 배달을 쉬어요 · 지금 주문하시면 내일(월요일) 오전에 배달해 드려요</small></div>';
 }
 /* ── 현금영수증 표기 ── */
 function receiptLabel(t){
@@ -782,7 +792,7 @@ function meetMin(){
 function blockReason(){
   if (orderPaused()) return pauseUntilText() + "부터 주문할 수 있어요";
   if (state.mode === "delivery" && deliveryPaused()) return "배달 주문은 " + pauseUntilText() + "부터 가능해요";
-  if (state.mode === "delivery" && weekendDeliveryOff()) return "배달 주문은 월요일에 다시 받아요 · 포장은 가능해요";
+  if (state.mode === "delivery" && weekendDeliveryOff()) return "배달 주문은 일요일 밤 9시부터 월요일 오전 예약으로 받아요 · 포장은 가능해요";
   var issue = cartStockIssue();
   if (issue) return issue;
   var ap = appleRequirement();
@@ -876,8 +886,8 @@ function renderMode(){
       + slotBoxHtml(true)
       + '</div>';
   } else {
-    var sunNote = isSundayKst() || (kstWeekday() === 6 && deliveryClosed());
-    el.innerHTML = (deliveryPaused() ? '' : (sunNote ? sundayBannerHtml() : (deliveryClosed() ? deliveryClosedBannerHtml() : '')))
+    var sunNote = (isSundayKst() && !sundayNightOpen()) || (kstWeekday() === 6 && deliveryClosed());
+    el.innerHTML = (deliveryPaused() ? '' : (sundayNightOpen() ? sundayNightBannerHtml() : (sunNote ? sundayBannerHtml() : (deliveryClosed() ? deliveryClosedBannerHtml() : ''))))
       + '<div class="banner deliv">'
       + '<b><span class="bn-ico">🛵</span>무료배달 최소주문</b>'
       + '<small>원주 시내 30,000원 이상 · 기업·태장·우산 50,000원 이상 · 계란 금액 제외 · 낮 12시 마감 · 일요일 배달 쉼</small>'
@@ -1443,7 +1453,7 @@ var POLICIES = {
     title: "배송 및 교환·환불 정책",
     body: '<p class="polmeta">시행일 2026년 11월 22일 · 훈이네과일야채 단구점</p>'
       + '<h4>1. 매장 픽업(포장)</h4><ul><li>받는 곳: 강원특별자치도 원주시 단구로 398, 상가동2동 1층 101호</li><li>당일 픽업 주문은 08:00~20:00 접수 · 실제 픽업 가능 시간은 <b>09:00~20:00</b>입니다(일요일은 주문 접수·픽업 모두 <b>10:00~20:00</b>). 오전 9시 이후 준비되면 바로 수령(보통 30분 이내)하거나 오늘 오후 픽업을 선택할 수 있습니다.</li><li>포장 주문은 최소주문 금액이 없습니다.</li></ul>'
-      + '<h4>2. 배달</h4><ul><li><b>원주 시내권</b>: 30,000원 이상 무료배달 · 낮 12시 이전 주문은 당일 또는 익일 배달</li><li>낮 12시가 지나 주문하시면 다음날 오전 배송으로 접수됩니다.</li><li>매일 <b>오후 6시~9시</b>는 재고 확인 시간이라 배달 주문을 받지 않습니다(오후 9시부터 다시 접수). 오후 8시~9시는 포장 주문도 쉽니다.</li><li><b>일요일은 배달하지 않습니다.</b> 토요일 낮 12시 이후와 일요일에 배달로 주문하시면 월요일 오전에 배달됩니다. 일요일에도 매장 포장은 가능합니다. 매장 포장은 영업시간 09:00~20:00(일요일 10:00~20:00) 안에서 가능합니다.</li><li><b>기업도시·태장·우산동</b>: 50,000원 이상 무료배달 · 전날 주문 시 다음날 오전 배송</li><li><b>계란</b>은 행사 상품이라 계란 금액은 최소주문 금액에 포함되지 않습니다. 계란을 빼고 다른 상품 금액으로 최소주문 금액을 채워야 배달 주문이 됩니다(포장 주문에는 적용되지 않습니다).</li><li>최소주문 금액에 못 미치면 배달이 되지 않아 주문 버튼이 잠기고, 포장으로 바꾸는 안내가 나옵니다.</li><li>비·눈이나 도로 사정으로 늦어지면 먼저 연락드립니다.</li></ul>'
+      + '<h4>2. 배달</h4><ul><li><b>원주 시내권</b>: 30,000원 이상 무료배달 · 낮 12시 이전 주문은 당일 또는 익일 배달</li><li>낮 12시가 지나 주문하시면 다음날 오전 배송으로 접수됩니다.</li><li>매일 <b>오후 6시~9시</b>는 재고 확인 시간이라 배달 주문을 받지 않습니다(오후 9시부터 다시 접수). 오후 8시~9시는 포장 주문도 쉽니다.</li><li><b>일요일은 배달하지 않습니다.</b> 토요일 낮 12시 이후부터 일요일 오후 9시 전까지는 배달 주문을 받지 않고, <b>일요일 오후 9시부터</b> 월요일 오전 배달 예약 주문을 받습니다. 일요일에도 매장 포장은 가능합니다. 매장 포장은 영업시간 09:00~20:00(일요일 10:00~20:00) 안에서 가능합니다.</li><li><b>기업도시·태장·우산동</b>: 50,000원 이상 무료배달 · 전날 주문 시 다음날 오전 배송</li><li><b>계란</b>은 행사 상품이라 계란 금액은 최소주문 금액에 포함되지 않습니다. 계란을 빼고 다른 상품 금액으로 최소주문 금액을 채워야 배달 주문이 됩니다(포장 주문에는 적용되지 않습니다).</li><li>최소주문 금액에 못 미치면 배달이 되지 않아 주문 버튼이 잠기고, 포장으로 바꾸는 안내가 나옵니다.</li><li>비·눈이나 도로 사정으로 늦어지면 먼저 연락드립니다.</li></ul>'
       + '<h4>3. 신선식품 교환·환불</h4><p>과일·채소는 신선식품이라 받으신 날 상태를 확인해 주세요. 아래 경우에는 <b>사진 접수</b>로 알려 주시면 확인 후 <b>교환 또는 부분환불</b>로 보상해 드립니다.</p><ul><li>받은 날 상한·무른·곰팡이·파손 등 이상이 있는 경우</li><li>주문한 상품과 다르거나 수량이 모자란 경우</li><li>표시된 등급·규격과 현저히 다른 경우</li></ul>'
       + '<h4>4. 접수와 처리 절차</h4><ul><li>화면의 <b>📷 받은 상품 이상하면 사진 접수</b>를 눌러 사진(최대 3장)·품목·사유·연락처를 보내 주세요.</li><li>사장님이 사진을 확인한 뒤 연락드리고, 교환·부분환불·다음 주문 보상 중에서 알맞은 방법으로 처리합니다.</li><li>급하시면 고객센터 010-9142-1531로 전화 주세요. 접수번호(CL…)를 알려 주시면 바로 확인합니다.</li></ul>'
       + '<h4>5. 교환·환불이 어려운 경우</h4><ul><li>수령한 다음 날 이후에 알려 주신 경우(다만 보관 중 이상이 생긴 것이 확인되면 상담해 드립니다)</li><li>이미 드셨거나 조리하신 경우, 손질·보관을 잘못하신 경우</li><li>단순 변심으로 받으신 날 이후에 요청하신 경우</li></ul>'
@@ -1773,9 +1783,20 @@ function renderCheckout(){
         : z.name + (meetMin() ? " · 무료배달 조건 충족" : " · 최소금액 미달")) + '</p>'
     + '</section>';
 
+  /* 5초마다 받는 가격·재고 갱신으로 주문서를 다시 그려도, 손님이 입력하던 칸의 커서·휴대폰 키보드가 닫히지 않게 */
+  var act = document.activeElement, keepId = (act && act.id && $("#ckBody").contains(act)) ? act.id : "";
+  var caret = null;
+  if (keepId){ try { caret = [act.selectionStart, act.selectionEnd]; } catch(e){} }
   $("#ckBody").innerHTML = h;
   bindCheckout();
   updatePayBtn();
+  if (keepId){
+    var again = document.getElementById(keepId);
+    if (again){
+      try { again.focus({preventScroll: true}); } catch(e){ try { again.focus(); } catch(e2){} }
+      if (caret && caret[0] !== null){ try { again.setSelectionRange(caret[0], caret[1]); } catch(e){} }
+    }
+  }
 }
 
 var checkingStock = false;
@@ -1849,7 +1870,7 @@ async function pay(){
   if (!state.cart.length){ toast("장바구니가 비어 있어요"); return; }
   if (orderPaused()){ toast(orderPauseMsg()); updatePayBtn(); return; }
   if (state.mode === "delivery" && deliveryPaused()){ toast(delivPauseMsg()); updatePayBtn(); return; }
-  if (state.mode === "delivery" && weekendDeliveryOff()){ toast("일요일은 배달을 쉬어서 배달 주문은 월요일에 다시 받아요 · 포장 주문은 가능해요"); updatePayBtn(); return; }
+  if (state.mode === "delivery" && weekendDeliveryOff()){ toast("일요일은 배달을 쉬어요 · 밤 9시부터 월요일 오전 배달 예약을 받아요 · 포장 주문은 가능해요"); updatePayBtn(); return; }
   var f = state.form;
   var issue = cartStockIssue();
   if (issue){ toast(issue); return; }
@@ -2369,7 +2390,6 @@ function init(){
     if (!e.key) return;
     if (e.key === CATALOG_KEY){
       loadCatalog(); renderAll();
-      if (state.view === "checkout") renderCheckout();
     } else if (e.key === ORDERS_KEY){
       loadOrders(); renderOrderStrip();
       if (state.view === "done" && state.order) showDone(state.order);
@@ -2398,20 +2418,17 @@ function init(){
     if (ck !== wasClear){
       wasClear = ck;
       renderAll();
-      if (state.view === "checkout") renderCheckout();
     }
     var dz = deliveryPaused();
     if (dz !== wasDelivPaused){
       wasDelivPaused = dz;
       renderAll();
-      if (state.view === "checkout") renderCheckout();
       if (state.mode === "delivery") toast(dz ? delivPauseMsg() : pauseUntilSubject() + " 됐어요 · 지금부터 다시 배달 주문할 수 있어요");
     }
     var pz = orderPaused();
     if (pz !== wasPaused){
       wasPaused = pz;
       renderAll();
-      if (state.view === "checkout") renderCheckout();
       toast(pz ? orderPauseMsg() : pauseUntilSubject() + " 됐어요 · 지금부터 다시 주문할 수 있어요");
     }
     if (c === wasClosed && po === wasPickupOpen && psd === wasPickupSameDay) return;
@@ -2419,7 +2436,6 @@ function init(){
     var endedTodayPickup = wasPickupSameDay && !psd;
     wasClosed = c; wasPickupOpen = po; wasPickupSameDay = psd;
     renderAll();
-    if (state.view === "checkout") renderCheckout();
     if (c && state.mode === "delivery") toast("낮 12시가 지나 오늘 배달이 마감됐어요 · 포장은 " + (pickupOpenNow() ? pickupHoursNow() + " 안에서 가능해요" : (pickupSameDayOrderable() ? "오늘 오후 픽업 예약이 가능해요" : pickupNext().when + "부터 가능해요")));
     if (state.mode === "pickup" && startedTodayPickup) toast("오늘 픽업 주문 접수가 시작됐어요 · 오늘 오후 픽업을 선택할 수 있어요");
     else if (state.mode === "pickup" && endedTodayPickup) toast("오늘 픽업 주문이 마감됐어요 · " + pickupNext().label + "으로 예약돼요");
