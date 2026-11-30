@@ -256,7 +256,18 @@ function loadCatalog(){ state.catalog = catItems(); }
    grade:"C" 이면 기존 C급 규칙대로 '매장 포장만(배달 불가)'이 된다. 시간이 지나면 저절로 원래대로 돌아간다. */
 /* 쓰는 법: "상품id": {from:"2026-11-27 15:00", to:"2026-11-27 20:00", price:9900, grade:"C", comment:"…"}
    (지난 떨이는 끝나면 지운다 — 11/27 딸기 3×4 떨이 정리함) */
-var CLEARANCE = {};
+/* 2026-11-30 사장님: 오늘 오후 4시까지 '웹 주문·매장 픽업 전용' 타임세일 4종 — 오늘의 행사 맨 앞, 배달 불가.
+   pickupOnly: 매장 포장만 · deal: 오늘의 행사에 노출 · maxQty: 1주문 최대 수량 · flag: 행사 카드 표시 · was: 원래 가격(줄 긋기)
+   시간 안에는 공용 DB(사장님 페이지)에 남은 예전 가격보다 이 가격이 우선하고, 4시가 지나면 저절로 원래대로 돌아간다. */
+var TIMESALE_TO = "2026-11-30 16:00";
+var TIMESALE_NOTE = "11/30 오후 4시까지 웹 주문·매장 픽업 전용 특가 (품절 시 조기 종료)";
+var CLEARANCE = {
+  "tangerine-wimi-m":     {from:"2026-11-30 00:00", to:TIMESALE_TO, price:13800, was:16800, pickupOnly:true, deal:true, flag:"픽업특가", comment:TIMESALE_NOTE},
+  "cabbage-retail-deal":  {from:"2026-11-30 00:00", to:TIMESALE_TO, price:4000,  was:5000,  pickupOnly:true, deal:true, flag:"픽업특가", comment:TIMESALE_NOTE},
+  "daepa-gwan-1130":      {from:"2026-11-30 00:00", to:TIMESALE_TO, price:3900,              pickupOnly:true, deal:true, flag:"픽업특가", comment:TIMESALE_NOTE},
+  "strawberry-won-3x3x4": {from:"2026-11-30 00:00", to:TIMESALE_TO, price:9900,  was:14800, pickupOnly:true, deal:true, flag:"1인 2팩", maxQty:2, badges:[["1인 2팩 한정","hot"]], comment:TIMESALE_NOTE}
+};
+function timesaleOn(){ return Object.keys(CLEARANCE).some(function(id){ var c = clearanceOf(id); return c && c.pickupOnly; }); }
 function kstStamp(){ var d = kstDate(); return d.getFullYear() + "-" + pad2(d.getMonth()+1) + "-" + pad2(d.getDate()) + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()); }
 function clearanceOf(id){
   var c = CLEARANCE[id];
@@ -364,7 +375,14 @@ function gradeOf(p, oi){
    C급 상품은 상태가 고르지 않아 배달하지 않고 매장에서 받아 가시게 한다 (2026-11-27 사장님: "C급은 배달불가").
    등급은 사장님 페이지에서 바로 바뀌므로, C급을 빼면 다시 배달된다. */
 function isPickupOnly(p, oi){
-  return gradeOf(p, oi) === "C";
+  if (!p) return false;
+  var cl = clearanceOf(p.id);
+  return !!(cl && cl.pickupOnly) || gradeOf(p, oi) === "C";
+}
+/* 포장 전용인 까닭 — C급 떨이 / 웹 주문 픽업 특가 */
+function pickupOnlyWhy(p, oi){
+  var cl = p && clearanceOf(p.id);
+  return (cl && cl.pickupOnly) ? "픽업 전용 특가 · 배달 불가" : "C급 · 매장 포장만 (배달 불가)";
 }
 function pickupOnlyNames(){
   var names = [];
@@ -384,7 +402,7 @@ function pickupOnlyCardHtml(){
   var n = pickupOnlyNames();
   if (!n.length) return "";
   return '<div class="mincard"><b>🏪 배달이 안 되는 상품이 있어요 · ' + esc(n.join("·")) + '</b>'
-    + '<p>C급 떨이 상품이라 매장에서 받아 가실 수 있어요. 아래 버튼으로 포장으로 바꾸면 최소주문 없이 바로 주문돼요.<br>'
+    + '<p>C급 떨이·픽업 전용 특가 상품이라 매장에서 받아 가실 수 있어요. 아래 버튼으로 포장으로 바꾸면 최소주문 없이 바로 주문돼요.<br>'
     + '배달로 받으시려면 장바구니에서 빼 주세요.</p>'
     + '<button data-mode="pickup">🏪 포장으로 변경하기</button></div>';
 }
@@ -1082,7 +1100,8 @@ function renderMode(){
    ──────────────────────────────────────────────── */
 function matches(p){
   if (!productAvailable(p)) return false;
-  if (state.filter !== "all" && p.cats.indexOf(state.filter) < 0) return false;
+  if (state.filter !== "all" && p.cats.indexOf(state.filter) < 0
+      && !(state.filter === "deal" && clearanceOf(p.id) && clearanceOf(p.id).deal)) return false;
   var q = state.q.trim().toLowerCase();
   if (!q) return true;
   var hay = p.name + " " + p.unit + " " + (p.origin||"") + " " + (p.desc||"") + " " + (p.tags||[]).join(" ");
@@ -1120,13 +1139,15 @@ function rowHtml(p){
   var sold = isSold(p);
   var egg = isEggProduct(p);
   var badges = gradeChipHtml(p);
-  var bs = (p.badges || []).slice(0, 2);
+  var clb = clearanceOf(p.id);
+  var bs = ((clb && clb.badges) || p.badges || []).slice(0, 2);
   for (var i=0;i<bs.length;i++) badges += '<span class="bdg ' + bs[i][1] + '">' + bs[i][0] + '</span>';
   var meta = (p.origin ? esc(p.origin) + " · " : "") + esc(p.unit);
   if (p.opts) meta += " · 옵션 " + p.opts.filter(productAvailable).length + "가지";
   var price = p.opts
     ? money(fromPrice(p)) + '원<span class="from">부터</span>'
     : money(priceOf(p, 0)) + '원';
+  if (clb && clb.was && !p.opts) price = '<s class="was">' + money(clb.was) + '원</s> ' + price;
   var cmt = commentOf(p);
   return '<article class="mrow' + (sold ? ' sold' : '') + '" data-id="' + p.id + '">'
     + '<div class="mleft">'
@@ -1135,7 +1156,7 @@ function rowHtml(p){
     +   '<p class="mdesc">' + meta + '</p>'
     +   ((egg || p.id === STRAWBERRY_BOX || p.id === APPLE_DEAL_ID) && (egg || p.desc)
           ? '<p class="mdesc">' + esc(egg ? EGG_MIN_NOTE : p.desc) + '</p>' : '')
-    +   (isPickupOnly(p, 0) ? '<p class="mdesc">🏪 C급 · 매장 포장만 (배달 불가)</p>' : '')
+    +   (isPickupOnly(p, 0) ? '<p class="mdesc">🏪 ' + pickupOnlyWhy(p, 0) + '</p>' : '')
     +   '<div class="mprice">' + price + stockBadgeHtml(p) + '</div>'
     +   pickupTagHtml(p)
     +   (sold ? '' : (p.tip ? '<p class="tip">💡 ' + esc(p.tip) + '</p>' : ''))
@@ -1171,14 +1192,22 @@ function renderMenu(){
    행사(cats:deal) 품목을 사진·가격이 크게 보이는 카드로 먼저 보여 준다.
    검색 중이거나 다른 카테고리를 골랐을 때는 메뉴 목록에 집중하도록 숨긴다. */
 function dealProducts(){
-  return PRODUCTS.filter(function(p){ return productAvailable(p) && p.cats.indexOf("deal") > -1; });
+  var list = PRODUCTS.filter(function(p){
+    var cl = clearanceOf(p.id);
+    return productAvailable(p) && (p.cats.indexOf("deal") > -1 || (cl && cl.deal));
+  });
+  /* 시간 정해 둔 픽업 특가를 맨 앞으로 */
+  var ts = list.filter(function(p){ var c = clearanceOf(p.id); return c && c.deal; });
+  return ts.concat(list.filter(function(p){ return ts.indexOf(p) < 0; }));
 }
 function dealCardHtml(p){
   var q = qtyOf(p.id);
   var price = p.opts
     ? money(fromPrice(p)) + '원<span class="from">부터</span>'
     : money(priceOf(p, 0)) + '원';
-  var flag = (p.badges && p.badges[0]) ? p.badges[0][0] : "행사";
+  var dcl = clearanceOf(p.id);
+  var flag = (dcl && dcl.flag) ? dcl.flag : ((p.badges && p.badges[0]) ? p.badges[0][0] : "행사");
+  if (dcl && dcl.was && !p.opts) price = '<s class="was">' + money(dcl.was) + '원</s>' + price;
   var lastDay = p.endsOnDate && p.endsOnDate === todayStr();
   return '<article class="dcard" data-id="' + p.id + '">'
     + '<div class="dimg">' + thumb(p)
@@ -1197,10 +1226,12 @@ function renderDeals(){
   if (state.q.trim() || state.filter !== "all"){ sec.hidden = true; sec.innerHTML = ""; return; }
   var list = dealProducts().filter(function(p){ return !isSold(p); });
   if (!list.length){ sec.hidden = true; sec.innerHTML = ""; return; }
-  var endsToday = list.some(function(p){ return p.endsOnDate && p.endsOnDate === todayStr(); });
+  var endsToday = timesaleOn() || list.some(function(p){ return p.endsOnDate && p.endsOnDate === todayStr(); });
   var h = '<div class="dh"><h2>🔥 오늘의 행사</h2><span>' + list.length + '개 · 오늘만 이 가격</span>'
         + (endsToday ? '<em class="dtimer" id="dealTimer">' + dealTimerText() + '</em>' : '')
-        + '</div><div class="dlist" id="dealList">';
+        + '</div>'
+        + (timesaleOn() ? '<p class="tsnote">⏰ ' + esc(TIMESALE_NOTE) + '</p>' : '')
+        + '<div class="dlist" id="dealList">';
   for (var i=0;i<list.length;i++) h += dealCardHtml(list[i]);
   /* 담기·수량을 누를 때마다 다시 그려도 옆으로 넘겨 보던 위치가 처음으로 튀지 않게 */
   var old = $("#dealList"), x = old ? old.scrollLeft : 0;
@@ -1211,6 +1242,11 @@ function renderDeals(){
 /* 하루 특가(endsOnDate 가 오늘) 마감까지 남은 시간 — 한국 시간 자정 기준 */
 function dealTimerText(){
   var left = 86400000 - ((Date.now() + 9 * 3600000) % 86400000);
+  /* 픽업 타임세일 중이면 오후 4시까지 남은 시간 */
+  if (timesaleOn()){
+    var endMs = Date.parse(TIMESALE_TO.replace(" ", "T") + ":00+09:00");
+    if (endMs > Date.now()) left = endMs - Date.now();
+  }
   var hh = Math.floor(left / 3600000), mm = Math.floor(left % 3600000 / 60000);
   return "⏰ 마감까지 " + (hh ? hh + "시간 " : "") + mm + "분";
 }
@@ -1244,7 +1280,7 @@ function add(pid, oi, qty){
   renderAll();
   var nm = p.name + (p.opts ? " · " + p.opts[oi].label : "");
   toast(isPickupOnly(p, oi) && state.mode === "delivery"
-    ? nm + " · C급이라 배달이 안 돼요 (매장 포장만)"
+    ? nm + (clearanceOf(p.id) && clearanceOf(p.id).pickupOnly ? " · 픽업 전용 특가라 배달이 안 돼요 (매장 포장만)" : " · C급이라 배달이 안 돼요 (매장 포장만)")
     : nm + " 담았어요");
 }
 function setQty(key, delta){
@@ -1320,7 +1356,7 @@ function cartRowHtml(l){
     +     (sold ? ' <span class="stockb">품절</span>' : '') + '</div>'
     +   (o ? '<div class="op">' + esc(o.label) + '</div>' : '')
     +   (isEggProduct(p) ? '<div class="op">' + esc(EGG_MIN_NOTE) + '</div>' : '')
-    +   (isPickupOnly(p, l.oi) ? '<div class="op">🏪 C급 · 매장 포장만 (배달 불가)</div>' : '')
+    +   (isPickupOnly(p, l.oi) ? '<div class="op">🏪 ' + pickupOnlyWhy(p, l.oi) + '</div>' : '')
     +   (maxQtyOf(p) ? '<div class="op">1주문 최대 ' + maxQtyOf(p) + unitWord(p) + '까지</div>' : '')
     +   '<div class="pr"><b>' + money(linePrice(l) * l.qty) + '원</b>'
     +     '<button class="del" data-rm="' + k + '">삭제</button>'
@@ -1342,7 +1378,11 @@ function stockLimitIssue(p, extra){
   return p.name + "은 " + stock + unit + " 남았어요 · 수량을 줄여 주세요";
 }
 /* 1주문당 수량 제한 (사과 10kg 특가 = 3박스) */
-function maxQtyOf(p){ return (p && typeof p.maxQty === "number" && p.maxQty > 0) ? p.maxQty : null; }
+function maxQtyOf(p){
+  var cl = p && clearanceOf(p.id);
+  if (cl && typeof cl.maxQty === "number" && cl.maxQty > 0) return cl.maxQty;
+  return (p && typeof p.maxQty === "number" && p.maxQty > 0) ? p.maxQty : null;
+}
 function maxQtyIssue(p, extra){
   var max = maxQtyOf(p);
   if (!max || qtyOf(p.id) + extra <= max) return "";

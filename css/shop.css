@@ -502,3 +502,7 @@ body.hasbar{padding-bottom:84px}
 .maint p{margin:0;font-size:14.5px;line-height:1.7;color:#555}
 .maint small{display:block;margin-top:22px;font-size:12px;color:#999}
 body.inmaint{overflow:hidden}
+/* ── 11/30 픽업 타임세일 ── */
+.tsnote{margin:-2px 16px 10px;padding:8px 11px;border-radius:10px;background:#FFF4EC;border:1.5px solid #FFC9A8;color:#B54708;font-size:12.5px;font-weight:800;line-height:1.45;letter-spacing:-.3px}
+s.was{color:var(--ink3);font-weight:600;font-size:.78em;margin-right:3px;text-decoration:line-through}
+.dprice s.was{display:block;font-size:12px;margin:0 0 1px}

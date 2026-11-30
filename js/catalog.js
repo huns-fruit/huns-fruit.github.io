@@ -98,12 +98,17 @@ function catalogStock(p, o){
   return null;
 }
 
+/* 한국 시간 "YYYY-MM-DD HH:MM" — 시간 정해 둔 상품(availTo)용 */
+function koreanStamp(date){
+  return new Date((date || new Date()).getTime() + 9 * 3600000).toISOString().slice(0, 16).replace("T", " ");
+}
 function productAvailable(p){
   var started = saleStarted();
   var today = koreanDateKey();
   return (!p.startsOnSale || started) && (!p.endsOnSale || !started)
     && (!p.startsOnDate || today >= p.startsOnDate)
-    && (!p.endsOnDate || today <= p.endsOnDate);
+    && (!p.endsOnDate || today <= p.endsOnDate)
+    && (!p.availTo || koreanStamp() < p.availTo);
 }
 
 var PRODUCTS = [
@@ -325,6 +330,10 @@ var PRODUCTS = [
      tip:"김장 배추는 4일 전 예약하세요"}),
   P({id:"cabbage-retail-deal", name:"행사용 배추", unit:"1망", cats:["veg","deal"], img:"cabbage",
      badges:[["행사","hot"]], price:5000, tags:["배추 김장"]}),
+  /* 관파 1관 — 11/30 오후 4시까지 웹 주문·매장 픽업 전용 타임세일 신규 품목 (shop.js TIMESALE) · 4시가 지나면 저절로 내려간다 */
+  P({id:"daepa-gwan-1130", name:"관파", unit:"1관", cats:["veg","deal"], img:"daepa", origin:"국내산",
+     desc:"대파 1관 · 웹 주문 픽업 전용 특가", badges:[["픽업특가","hot"]], price:3900,
+     endsOnDate:"2026-11-30", availTo:"2026-11-30 16:00", tags:["대파 파 관파 김장"]}),
   /* 알타리 C급 — 떨이·당일소진이라 배달하지 않고 매장 포장만 받는다 (2026-11-27 사장님 지시) */
   P({id:"altari", endsOnSale:true, name:"알타리", unit:"5단", cats:["veg"], img:"altari", origin:"국내산", grade:"C",
      desc:"5단 묶음 · C급 당일소진", badges:[["떨이","hot"]], price:9900, tags:["무 총각김치"]}),
