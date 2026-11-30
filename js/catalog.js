@@ -101,9 +101,9 @@ function pickupPriceOf(p, o, oi, deliveryPrice){
   v = Math.round(v);
   return (deliveryPrice && v >= deliveryPrice) ? null : v;
 }
-/* 블루베리만 기존 재고값 대신 품절 적용. 관리자에서 품절 해제/재고 수정 가능. */
+/* 2026-12-01: 옛 3팩 블루베리(blueberry)를 내리고 칠레산 1팩(blueberry-chile)을 새 id 로 넣었다.
+   blueberry 에 걸려 있던 강제 품절 규칙도 같이 없앴다 — 옛 상품은 endsOnSale 로 이미 판매 종료다. */
 function catalogStock(p, o){
-  if (p.id === "blueberry" && o.stockRevision !== PRICE_REVISION) return 0;
   if (typeof o.stock === "number") return o.stock;
   if (typeof p.stock === "number") return p.stock;
   return null;
@@ -183,8 +183,9 @@ var PRODUCTS = [
      badges:[["행사","hot"]], origin:"베트남/필리핀산", desc:"일반 바나나 · 1송이 1,000원", price:1000, stock:8,
      tip:"노랗게 익으면 냉장 보관하세요", tags:["일반 바나나 행사"]}),
   P({id:"banana-brand", name:"행사용 바나나", unit:"1송이", cats:["fruit"], img:"banana", grade:"A", price:2500, tags:["바나나", "행사용 바나나"]}),
-  P({id:"pineapple-deal", name:"감숙왕 파인애플", unit:"4개", cats:["deal"], img:"pineapple", grade:"home",
-     badges:[["행사","hot"]], origin:"필리핀산", desc:"달콤한 감숙왕 4개 · 행사가", price:9900, tags:["파인애플"],
+  /* 2026-12-01 사장님 "파인 3개 9900" — 4개에서 3개로 내리고 같은 행사가 9,900원 */
+  P({id:"pineapple-deal", name:"감숙왕 파인애플", unit:"3개", cats:["fruit","deal"], img:"pineapple", grade:"home",
+     badges:[["행사","hot"]], origin:"필리핀산", desc:"달콤한 감숙왕 파인애플 3개 · 행사가", price:9900, tags:["파인애플","파인"],
      tip:"뒤집어 하루 두면 더 달아져요"}),
   P({id:"dragonfruit-white-4-1127", name:"화이트 용과", unit:"4개", cats:["deal","fruit"],
      badges:[["특가","hot"]], origin:"베트남산", price:9900, tags:["용과 드래곤후르츠"]}),
@@ -259,8 +260,13 @@ var PRODUCTS = [
   P({id:"daebong-15", endsOnSale:true, name:"대봉감 가정용", unit:"15알", cats:["deal"], img:"daebong", grade:"C",
      badges:[["행사","hot"]], origin:"국내산", desc:"15알 행사 · 익혀 드세요", price:9900, tags:["감"]}),
 
-  P({id:"blueberry", name:"블루베리", unit:"3팩", cats:["deal"], img:"blueberry", grade:"home",
+  /* 2026-12-01 사장님 "블루베리 칠레산 1팩 5000" — 옛 3팩 상품은 판매 종료.
+     새 id(blueberry-chile)로 넣어 공용 DB 에 남은 옛 3팩 가격·품절(재고 0)이 덮지 않게 한다. */
+  P({id:"blueberry", endsOnSale:true, name:"블루베리", unit:"3팩", cats:["deal"], img:"blueberry", grade:"home",
      badges:[["행사","hot"]], origin:"칠레산", desc:"3팩 묶음 특가", price:9900, stock:0, tags:["베리"]}),
+
+  P({id:"blueberry-chile", name:"블루베리", unit:"1팩", cats:["fruit","deal"], img:"blueberry", grade:"home",
+     badges:[["행사","hot"]], origin:"칠레산", desc:"칠레산 블루베리 1팩 · 행사가", price:5000, tags:["베리","블루베리","칠레산"]}),
 
   /* ── 과일 ── */
   P({id:"strawberry-3x4", endsOnSale:true, name:"딸기 3×4 (예전 품목)", unit:"1팩", cats:["fruit","deal"], img:"strawberry", grade:"normal",
