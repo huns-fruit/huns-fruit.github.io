@@ -11,6 +11,7 @@ var IMG = {
   fig: "assets/img/fig.webp?v=20261125-sale1",
   persimmon: "assets/img/persimmon.webp?v=20261125-sale1",
   daebong: "assets/img/daebong.webp?v=20261125-sale1",
+  watermelon: "assets/img/watermelon.webp?v=20261201-wm1",
   kiwi: "assets/img/kiwi.webp?v=20261125-sale1",
   mango: "assets/img/mango.webp?v=20261125-sale1",
   shine: "assets/img/shine.webp?v=20261125-sale1",
@@ -65,12 +66,22 @@ var PRICE_SUPERSEDE = {
   "aehobak": {was:1000, price:1500},
   "mu":      {was:2000, price:2500},
   "jjokpa":  {was:3000, price:2000},
-  "daepa":   {was:2000, price:1000}
+  "daepa":   {was:2000, price:1000},
+  /* 대봉감 4kg 12/1 세일 9,900원 — 공용 DB 에 사장님 페이지로 잡아 둔 12,800원(11/29 revision)이 남아 있어
+     그대로 두면 손님 화면에 12,800원이 뜨다. DB 가 아래 옛 가격 그대로일 때만 9,900원을 쓰고,
+     사장님이 페이지에서 다른 값으로 고치면 그 값이 이긴다. */
+  "daebong-gift": {was:[15000,12800], price:9900}
 };
 /* 옵션 없는 상품의 한 개 가격 — o = 사장님이 고친 값(공용 DB) */
 /* 11/29 저녁 확정 가격표: 기존 DB 가격만 초기화하고 이후 관리자 수정은 그대로 적용한다. */
 var PRICE_REVISION = "20261129-retail2";
 function singlePrice(p, o){
+  /* 공용 DB 에 예전 가격(was)이 그대로 남아 있으면 코드에 적어 둔 새 가격을 보여 준다 (was 는 값 하나 또는 여럿) */
+  var s = PRICE_SUPERSEDE[p.id];
+  if (s && typeof o.price === "number"){
+    var olds = Array.isArray(s.was) ? s.was : [s.was];
+    if (olds.indexOf(o.price) > -1) return s.price;
+  }
   return (o.priceRevision === PRICE_REVISION && typeof o.price === "number" && o.price > 0) ? o.price : p.price;
 }
 function optionPrice(p, o, oi){
@@ -112,6 +123,19 @@ function productAvailable(p){
 }
 
 var PRODUCTS = [
+  /* ── 수박 3종 — 12/1(화) 세일 (2026-11-30 밤 사장님 스레드 가격표) ──
+     B급 1통 9,900 · 정품 5.5kg 1통 15,000 · 정품 6.5kg 1통 18,000. 이 순서대로 '오늘의 행사'와 상품 목록 맨 위에 노출한다.
+     따로 잡은 수량은 없다 — 남은 수량은 사장님이 사장님 페이지에서 직접 고친다. */
+  P({id:"watermelon-b", name:"B급 수박", unit:"1통", cats:["fruit","deal"], img:"watermelon", grade:"B",
+     badges:[["행사","hot"]], origin:"국내산", desc:"겉에 흠집이 조금 있지만 달고 시원한 B급 수박", price:9900,
+     tags:["수박","B급수박"]}),
+  P({id:"watermelon-55", name:"정품 수박 5.5kg", unit:"1통", cats:["fruit","deal"], img:"watermelon", grade:"A",
+     badges:[["행사","hot"]], origin:"국내산", desc:"속이 꽉 찬 정품 수박 5.5kg", price:15000,
+     tags:["수박","정품수박"]}),
+  P({id:"watermelon-65", name:"정품 수박 6.5kg", unit:"1통", cats:["fruit","deal"], img:"watermelon", grade:"A",
+     badges:[["행사","hot"]], origin:"국내산", desc:"묵직하고 꽉 찬 정품 수박 6.5kg", price:18000,
+     tags:["수박","정품수박"]}),
+
   /* ── 12/1 딸기 특가 5종. 다른 딸기는 판매 중지하되 과거 주문 ID는 유지 ── */
   P({id:"strawberry-won-3x3x4", name:"원형 딸기 3×3~4", unit:"500g · 1팩", cats:["fruit","deal"], img:"strawberry", grade:"normal", badges:[["특가","hot"]],
      origin:"국내산", desc:"원형 딸기 3×3~4 크기 · 500g 한 팩", price:13800,
@@ -257,8 +281,9 @@ var PRODUCTS = [
   P({id:"mango", name:"골드망고", unit:"4개", cats:["fruit","deal"], img:"mango", grade:"home",
      badges:[["행사","hot"]], origin:"태국산", desc:"4개 한 세트 · 오늘 행사가", price:9900, tags:["망고"]}),
 
-  P({id:"daebong-gift", name:"대봉감", unit:"4kg", cats:["fruit"], img:"daebong", grade:"A",
-     badges:[["선물용","gift"]], origin:"국내산", desc:"선물용 박스 포장", price:15000, tags:["감"]}),
+  /* 대봉감 4kg — 12/1(화) 세일 9,900원 (2026-11-30 밤 사장님). 예전 선물용 15,000원에서 내림 */
+  P({id:"daebong-gift", name:"대봉감", unit:"4kg", cats:["fruit","deal"], img:"daebong", grade:"A",
+     badges:[["행사","hot"]], origin:"국내산", desc:"후숙해서 달달하게 드시는 대봉감 4kg 세일", price:9900, tags:["감"]}),
 
   P({id:"hwanggeumhyang", name:"황금향", unit:"3kg", cats:["fruit","deal"], img:"goldenhwang", grade:"A",
      badges:[["행사","hot"]], origin:"제주산", desc:"새콤달콤 황금향 · 3kg 행사가", price:12800, tags:["귤 감귤"]}),
