@@ -186,6 +186,8 @@ function pullOrdersFull(){
       var cur = byNo[no];
       if (!cur){
         d.no = no; d.status = normStatus(r.status || d.status, d.mode);
+        d.paid = (d.paid === true);        /* 예전 주문엔 paid 가 없다 — 없으면 미입금으로 읽는다 */
+        if (!d.paid){ d.paidAt = null; d.paidBy = null; }
         byNo[no] = d; changed = true;
       } else {
         var nx = r.status ? normStatus(r.status, cur.mode) : "";
@@ -196,6 +198,17 @@ function pullOrdersFull(){
           if (d.cancelAt) cur.cancelAt = d.cancelAt;
           if (d.prevStatus) cur.prevStatus = d.prevStatus;
           changed = true;
+        }
+        /* 입금 확인 상태도 공용 DB 를 따른다 — 자동 대조나 다른 기기에서 누른 것까지 이 기기에 따라온다 */
+        if (!paidInFlight[no]){
+          var pNow = (d.paid === true);
+          if (pNow !== isPaid(cur)
+              || (pNow && (String(d.paidAt || "") !== String(cur.paidAt || "") || String(d.paidBy || "") !== String(cur.paidBy || "")))){
+            cur.paid = pNow;
+            cur.paidAt = pNow ? (d.paidAt || cur.paidAt || null) : null;
+            cur.paidBy = pNow ? (d.paidBy || cur.paidBy || null) : null;
+            changed = true;
+          }
         }
       }
     });
@@ -224,6 +237,8 @@ function pullOrdersFull(){
 }
 /* 상태를 공용 DB로 보내는 중인 주문 — 그동안 5초 조회가 화면을 예전 상태로 잠깐 되돌리지 않게 한다 */
 var statusInFlight = {};
+/* 입금 확인을 올리는 중인 주문 — 같은 이유로 5초 조회가 입금 표시를 되돌리지 않게 한다 */
+var paidInFlight = {};
 function pushOrderStatus(no, next){
   if (!sbOn()) return Promise.resolve(false);
   var list = readOrders(), found = null;
@@ -250,6 +265,84 @@ function pushOrderStatus(no, next){
   }
   return send(2).then(done);
 }
+/* ── 입금 확인 (2026-11-30) ────────────────────────────────
+   무통장입금 주문 카드의 ‘💰 입금 확인’ → 주문 data 에
+     paid: true · paidAt: 확인 시각(ISO) · paidBy: "manual"(사장님이 누름) | "auto"(농협 입금 메일 대조)
+   를 남긴다. 주문 상태(status)는 건드리지 않는다 — 새 주문·배달 완료 표시는 그대로.
+   자동 대조는 window.markOrderPaid(주문번호) 만 부르면 같은 일이 된다. */
+function isBankOrder(o){
+  return String((o && o.pay) || "무통장입금").indexOf("무통장") > -1;
+}
+function isPaid(o){ return !!(o && o.paid === true); }
+/* 입금 확인 시각 — 오늘이면 시:분, 지난 날이면 11월 29일 14:03 */
+function paidAtText(o){
+  var t = tsMs(o && o.paidAt);
+  if (!t) return "";
+  var d = new Date(t);
+  return (isToday(t) ? "" : (d.getMonth() + 1) + "월 " + d.getDate() + "일 ") + hhmm(t);
+}
+function setOrderPaid(no, paid, by){
+  no = String(no || "");
+  paid = !!paid;
+  if (!no) return Promise.resolve(false);
+  if (paid && isStaff()){ toast("입금 확인은 사장님 계정에서 해 주세요"); return Promise.resolve(false); }
+  if (!sbOn()){ toast("인터넷 연결을 확인해 주세요"); return Promise.resolve(false); }
+  var list = readOrders(), found = null;
+  for (var i=0;i<list.length;i++) if (list[i].no === no){ found = list[i]; break; }
+  if (!found){ toast("주문을 찾을 수 없어요 · 새로고침 해 주세요"); return Promise.resolve(false); }
+  if (isPaid(found) === paid){ renderOrders(); return Promise.resolve(true); }   /* 이미 그 상태 */
+  var before = { paid: found.paid, paidAt: found.paidAt, paidBy: found.paidBy };
+  if (paid){ found.paid = true; found.paidAt = isoAt(); found.paidBy = (by === "auto") ? "auto" : "manual"; }
+  else { found.paid = false; found.paidAt = null; found.paidBy = null; }
+  writeOrders(list);
+  paidInFlight[no] = (paidInFlight[no] || 0) + 1;
+  renderOrders();
+  function done(ok){
+    paidInFlight[no]--;
+    if (paidInFlight[no] <= 0) delete paidInFlight[no];
+    if (!ok){
+      /* 못 올렸으면 화면도 되돌린다 — 새로고침하면 사라질 표시를 남기지 않게 */
+      var l = readOrders();
+      for (var j=0;j<l.length;j++) if (l[j].no === no){
+        l[j].paid = before.paid; l[j].paidAt = before.paidAt; l[j].paidBy = before.paidBy;
+        break;
+      }
+      writeOrders(l);
+      ordersSig = null;          /* 다음 조회(5초)에서 실제 상태를 다시 받아 온다 */
+      renderOrders();
+    }
+    return ok;
+  }
+  function send(left){
+    return sbCall("retail_orders", {
+      method: "POST",
+      headers: { "Prefer": "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify([{ id: no, data: found, status: oStatus(found), created_at: isoAt(found.at), updated_at: isoAt() }])
+    }).then(function(){ return true; }).catch(function(){
+      if (left <= 0) return false;
+      return new Promise(function(r){ setTimeout(r, 1200); }).then(function(){ return send(left - 1); });
+    });
+  }
+  var p = send(2).then(done);
+  p.then(function(ok){
+    if (ok) toast(paid ? ("💰 입금 확인했어요" + (by === "auto" ? " · 자동 대조" : "")) : "↩️ 미입금으로 되돌렸어요");
+    else warnSaveFail(no + " 입금 확인을 공용 DB에 저장하지 못했어요. 다시 눌러 주세요.");
+  });
+  return p;
+}
+/* 자동 대조(농협 입금 메일)가 부르는 창구 — 주문번호만 넘기면 입금 확인으로 맞춘다 */
+window.markOrderPaid = function(no, opt){
+  return setOrderPaid(no, true, (opt && opt.by) || "auto");
+};
+window.unmarkOrderPaid = function(no){ return setOrderPaid(no, false, "manual"); };
+/* 자동 대조가 대조할 주문 목록(입금 상태 포함)을 한 번에 읽는 창구 */
+window.orderPayInfo = function(){
+  return todayOrders().map(function(o){
+    return { no: o.no, name: o.name || "", depositor: o.depositor || "", total: Number(o.total || 0),
+             pay: o.pay || "", mode: o.mode || "", status: oStatus(o), at: o.at || 0,
+             paid: isPaid(o), paidAt: o.paidAt || null, paidBy: o.paidBy || null };
+  });
+};
 /* 저장 실패는 토스트(1.8초)로는 놓치기 쉬워 창으로 알린다 */
 function warnSaveFail(msg){
   try { window.alert("⚠️ " + msg + "\n인터넷 연결을 확인하고 다시 눌러 주세요."); } catch(e){ toast("⚠️ " + msg); }
@@ -877,7 +970,8 @@ var FILTER_ST = {
 function filteredOrders(){
   var list = todayOrders();
   var f = state.filter;
-  if (f === "delivery" || f === "pickup") list = list.filter(function(o){ return o.mode === f; });
+  if (f === "unpaid") list = list.filter(function(o){ return isBankOrder(o) && !isPaid(o) && oStatus(o) !== "canceled"; });
+  else if (f === "delivery" || f === "pickup") list = list.filter(function(o){ return o.mode === f; });
   else if (f !== "all"){
     var set = FILTER_ST[f] || [f];
     list = list.filter(function(o){ return set.indexOf(oStatus(o)) > -1; });
@@ -965,7 +1059,7 @@ function sendB2bInvite(no){
 }
 function orderCardHtml(o){
   var st = oStatus(o);
-  var h = '<article class="ocard st-' + st + (alarm.pending[o.no] ? ' isnew' : '') + '" data-no="' + esc(o.no) + '">';
+  var h = '<article class="ocard st-' + st + (alarm.pending[o.no] ? ' isnew' : '') + '" data-no="' + esc(o.no) + '" data-order-id="' + esc(o.no) + '">';
   h += '<div class="ohead"><b class="ono">' + esc(o.no) + '</b><span class="otime' + (isToday(o.at) ? '' : ' prev') + '">' + esc((isToday(o.at) ? '' : dayTag(o.at) + ' ') + (o.time || hhmm(o.at))) + '</span>'
     +  '<span class="obadge ' + (o.mode === "pickup" ? "pickup" : "delivery") + '">' + (o.mode === "pickup" ? "🏪 포장" : "🛵 배달") + '</span>'
     +  '<span class="ost ' + st + '">' + statusLabel(o) + '</span></div>';
@@ -993,6 +1087,19 @@ function orderCardHtml(o){
     + (o.disc > 0 ? '<span class="disc">포장 할인 -' + money(o.disc) + '원</span>' : '')
     + '<span>' + esc(o.pay || "결제") + (o.pay ? '' : '') + '</span>'
     + '<b class="tot">결제 ' + money(o.total) + '원</b></div>';
+  /* 입금 확인 — 무통장입금 주문만. 누르면 paid:true, 자동 대조도 같은 함수(window.markOrderPaid)를 쓴다 */
+  if (isBankOrder(o) && st !== "canceled"){
+    var pd = isPaid(o), when = paidAtText(o);
+    h += '<div class="opaid' + (pd ? ' ok' : '') + '" data-order-id="' + esc(o.no) + '">'
+      + '<span class="pbadge">' + (pd
+          ? '💰 입금 확인됨' + (when ? ' · ' + esc(when) : '') + (o.paidBy === 'auto' ? ' (자동)' : '')
+          : '⏳ 입금 대기') + '</span>'
+      + (isStaff() ? ''
+          : '<button type="button" class="' + (pd ? 'undo' : 'do') + '" data-paid="' + (pd ? '0' : '1') + '"'
+            + ' data-order-id="' + esc(o.no) + '" title="' + (pd ? '입금 확인을 풀고 미입금으로 되돌립니다' : '이 주문을 입금 확인으로 표시합니다') + '">'
+            + (pd ? '↩️ 입금 취소' : '💰 입금 확인') + '</button>')
+      + '</div>';
+  }
   /* 이 주문만 영수증 한 장 인쇄 */
   h += '<div class="orcpt">'
     + '<button type="button" class="shopprint" data-shopprint="' + esc(o.no) + '" title="가게 영수증 프린터로 인쇄 (포스 PC 자동인쇄 프로그램이 켜져 있어야 해요)">🧾 가게 프린터로</button>'
@@ -1126,12 +1233,13 @@ function renderOrders(){
   $("#sumSales").textContent = money(sales) + "원";
   $("#sumWait").textContent = wait + "건";
 
-  var cnt = {all: today.length, received: 0, accepted: 0, delivering: 0, ready: 0, done: 0, canceled: 0, active: 0, delivery: 0, pickup: 0};
+  var cnt = {all: today.length, received: 0, accepted: 0, delivering: 0, ready: 0, done: 0, canceled: 0, active: 0, delivery: 0, pickup: 0, unpaid: 0};
   today.forEach(function(o){
     var st = oStatus(o);
     cnt[st] = (cnt[st] || 0) + 1;
     if (st !== "received" && st !== "done") cnt.active++;
     cnt[o.mode] = (cnt[o.mode] || 0) + 1;
+    if (isBankOrder(o) && !isPaid(o) && st !== "canceled") cnt.unpaid++;   /* 돈이 아직 안 들어온 주문 */
   });
   $$("#filters button").forEach(function(b){
     var f = b.getAttribute("data-f");
@@ -1753,6 +1861,16 @@ function bind(){
     if (bb){ sendB2bInvite(bb.getAttribute("data-b2b")); return; }
     var cx = e.target.closest("[data-cancel]");
     if (cx){ openCancel(cx.getAttribute("data-cancel")); return; }
+    /* 입금 확인 / 입금 취소 */
+    var pb = e.target.closest("[data-paid]");
+    if (pb){
+      var pcard = pb.closest(".ocard");
+      var pno = pb.getAttribute("data-order-id") || (pcard && pcard.getAttribute("data-no")) || "";
+      var wantPaid = pb.getAttribute("data-paid") === "1";
+      if (!wantPaid && !window.confirm(pno + " 입금 확인을 취소하고 ‘미입금’으로 되돌릴까요?")) return;
+      setOrderPaid(pno, wantPaid, "manual");
+      return;
+    }
     var b = e.target.closest("[data-act]");
     if (!b) return;
     var card = e.target.closest(".ocard");
