@@ -182,7 +182,7 @@ var PRODUCTS = [
   P({id:"banana-deal", name:"바나나", unit:"1송이", cats:["deal"], img:"banana", grade:"normal",
      badges:[["행사","hot"]], origin:"베트남/필리핀산", desc:"일반 바나나 · 1송이 1,000원", price:1000, stock:8,
      tip:"노랗게 익으면 냉장 보관하세요", tags:["일반 바나나 행사"]}),
-  P({id:"banana-brand", name:"돌/델몬트 바나나", unit:"1송이", cats:["fruit"], img:"banana", price:3980, tags:["바나나 돌 델몬트"]}),
+  P({id:"banana-brand", name:"행사용 바나나", unit:"1송이", cats:["fruit"], img:"banana", grade:"A", price:2500, tags:["바나나", "행사용 바나나"]}),
   P({id:"pineapple-deal", name:"감숙왕 파인애플", unit:"4개", cats:["deal"], img:"pineapple", grade:"home",
      badges:[["행사","hot"]], origin:"필리핀산", desc:"달콤한 감숙왕 4개 · 행사가", price:9900, tags:["파인애플"],
      tip:"뒤집어 하루 두면 더 달아져요"}),
