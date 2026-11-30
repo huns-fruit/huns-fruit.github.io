@@ -208,8 +208,6 @@ var PRODUCTS = [
   P({id:"strawberry-3x4-a", endsOnSale:true, name:"딸기 3×4 A급", unit:"1팩", cats:["fruit","deal"], img:"strawberry", grade:"A",
      badges:[["행사","hot"]], origin:"국내산", desc:"3×4 크기 A급 딸기 1팩", price:14800,
      tip:"냉장 2시간 뒤 드시면 더 달아요", tags:["딸기","3x4"]}),
-  P({id:"tomato-black-2kg", name:"흑토마토", unit:"2kg", cats:["deal","fruit"], img:"tomato",
-     badges:[["11/30 행사","hot"]], origin:"국내산", desc:"흑토마토 2kg", price:4900, tags:["토마토 흑토마토"]}),
   P({id:"shine-2kg-3", name:"샤인머스켓", unit:"2kg · 3수", cats:["deal","fruit"], img:"shine",
      badges:[["오후 입고","fresh"]], origin:"국내산", desc:"2kg · 3수 · 오후 입고 예정", price:9000,
      tip:"오후에 들어와요 · 입고되는 대로 순서대로 준비해 드려요", tags:["포도 샤인머스켓"]}),
@@ -303,10 +301,9 @@ var PRODUCTS = [
   P({id:"tangerine-small", name:"제주 감귤", unit:"5kg · S·2S", cats:["fruit"], img:"tangerine",
      origin:"제주산", price:15000, startsOnSale:true}),
 
-  /* 일반 반시(2.5kg M · 5,000원)는 11/29 특가 반시(2.5kg · S · 3,900원)와 겹쳐 팔리지 않도록 판매를 내린다.
-     다시 팔 때는 endsOnSale 을 빼면 된다. */
-  P({id:"bansee", endsOnSale:true, startsOnDate:"2026-11-28", name:"반시", unit:"2.5kg · M", cats:["fruit"], img:"persimmon", grade:"C",
-     badges:[], origin:"국내산", desc:"M 사이즈 2.5kg", price:5000, tags:["감 홍시"]}),
+  /* 반시 M 2.5kg 6,900원 — S 2.5kg(5,000원)와 함께 판다 (2026-12-01 사장님) */
+  P({id:"bansee", name:"반시", unit:"2.5kg · M", cats:["fruit"], img:"persimmon", grade:"normal",
+     badges:[], origin:"국내산", desc:"M 사이즈 2.5kg", price:6900, tags:["감 홍시"]}),
 
   P({id:"shine", name:"샤인머스켓", unit:"송이", cats:["fruit"], img:"shine", grade:"home",
      ogrades:["home","A","A"],
@@ -352,10 +349,9 @@ var PRODUCTS = [
      tip:"김장 배추는 4일 전 예약하세요"}),
   P({id:"cabbage-retail-deal", name:"행사용 배추", unit:"1망", cats:["veg","deal"], img:"cabbage",
      badges:[["행사","hot"]], price:5000, tags:["배추 김장"]}),
-  /* 관파 1관 — 11/30 오후 4시까지 웹 주문·매장 픽업 전용 타임세일 신규 품목 (shop.js TIMESALE) · 4시가 지나면 저절로 내려간다 */
+  /* 관파 1관 3,900원 — 12/1부터 일반 판매(배달·포장 모두) */
   P({id:"daepa-gwan-1130", name:"관파", unit:"1관", cats:["veg","deal"], img:"daepa", origin:"국내산",
-     desc:"대파 1관 · 웹 주문 픽업 전용 특가", badges:[["픽업특가","hot"]], price:3900,
-     endsOnDate:"2026-11-30", availTo:"2026-11-30 16:00", tags:["대파 파 관파 김장"]}),
+     desc:"대파 1관", badges:[["행사","hot"]], price:3900, tags:["대파 파 관파 김장"]}),
   /* 알타리 C급 — 떨이·당일소진이라 배달하지 않고 매장 포장만 받는다 (2026-11-27 사장님 지시) */
   P({id:"altari", endsOnSale:true, name:"알타리", unit:"5단", cats:["veg"], img:"altari", origin:"국내산", grade:"C",
      desc:"5단 묶음 · C급 당일소진", badges:[["떨이","hot"]], price:9900, tags:["무 총각김치"]}),
