@@ -494,3 +494,15 @@ body.hasbar{padding-bottom:84px}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .hasfoot .toast{bottom:188px}
 @media(min-width:700px){.toast{bottom:36px}.hasfoot .toast{bottom:120px}}
+
+/* ── 포장(매장픽업) 행사가 (2026-11-30) ── */
+.pkdeal{margin:4px 0 0;font-size:12.5px;font-weight:800;color:#0F766E;letter-spacing:-.3px;line-height:1.35}
+.pkdeal b{color:#0B5E57}
+.pkdeal span{font-weight:700;color:#D9480F}
+.pkdeal s{color:var(--ink3);font-weight:700}
+.pkdeal.on{color:#D9480F}
+.deals .dcard .pkdeal{font-size:11.5px}
+.pksave{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:10px 0;padding:10px 12px;border-radius:12px;background:#EDFAF8;border:1.5px solid #A7E3DC;font-size:13px;font-weight:700;color:#0F5F58;line-height:1.45}
+.pksave b{color:#D9480F}
+.pksave button{margin-left:auto;height:34px;padding:0 12px;border-radius:999px;background:#0F9D92;color:#fff;font-size:12.5px;font-weight:800}
+.pksave.on{background:#FFF4EC;border-color:#FFC9A8;color:#8A3B0A}

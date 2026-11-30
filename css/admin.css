@@ -319,3 +319,12 @@ body.staff #tabOrders .sums{grid-template-columns:repeat(2,1fr)}
 .pro{display:inline-flex;align-items:center;gap:3px;font-size:13px;font-weight:800;color:#334155}
 .pro label{font-size:11px;font-weight:700;color:#94A3B8}
 .pcmt-ro{margin:6px 0 0;font-size:12.5px;font-weight:700;color:#64748B}
+
+/* ── 포장(매장픽업) 행사가 (2026-11-30) ── */
+.pkfield{border-style:dashed}
+.pkfield.on{border-style:solid;border-color:#0F9D92;background:#EDFAF8}
+.pkfield.on label{color:#0F766E}
+.popt .pkfield{height:36px}
+.popt .pkfield{grid-column:2}
+.pro.pk label{color:#0F766E}
+.pkt{font-style:normal;font-size:11px;font-weight:800;color:#0F766E;background:#EDFAF8;border:1px solid #A7E3DC;border-radius:6px;padding:1px 5px;white-space:nowrap}

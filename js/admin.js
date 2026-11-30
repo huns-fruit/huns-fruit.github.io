@@ -983,7 +983,8 @@ function orderCardHtml(o){
     var unit = esc(it.unit || '');
     var optTxt = it.opt ? (it.unit && it.opt.indexOf(it.unit) > -1 ? ' · ' + esc(it.opt) : ' ' + unit + ' · ' + esc(it.opt)) : (unit ? ' ' + unit : '');
     h += '<div class="oit"><span class="n"><b>' + esc(it.name) + '</b>'
-      + optTxt + ' × ' + it.qty + '</span>'
+      + optTxt + ' × ' + it.qty
+      + (it.pickupDeal ? ' <em class="pkt">🏪 포장가' + (it.deliveryPrice ? ' (배달 ' + money(it.deliveryPrice) + '원)' : '') + '</em>' : '') + '</span>'
       + '<span class="p">' + money(it.sum) + '원</span></div>';
   });
   h += '</div>';
@@ -1539,6 +1540,10 @@ function prodRowHtml(p){
     h += '<span class="pro"><label>가격</label>' + money(effPrice(p, 0)) + '원</span>';
   } else {
     h += '<span class="pfield"><label>가격</label><input type="number" inputmode="numeric" data-price="' + p.id + '" value="' + effPrice(p, 0) + '" aria-label="' + esc(p.name) + ' 가격"><em>원</em></span>';
+    h += pickupFieldHtml(p, 0);
+  }
+  if (!p.opts && staff && pickupPriceOf(p, ov(p.id), 0, effPrice(p, 0)) !== null){
+    h += '<span class="pro pk"><label>포장가</label>' + money(pickupPriceOf(p, ov(p.id), 0, effPrice(p, 0))) + '원</span>';
   }
   h += '<span class="pfield"><label>남은 수량</label><input type="number" inputmode="numeric" data-stock="' + p.id + '" value="' + (stock === null ? "" : stock) + '" placeholder="—" aria-label="' + esc(p.name) + ' 남은 수량"><em>' + unitWord(p) + '</em></span>';
   h += '<button class="ptoggle' + (sold ? ' off' : '') + '" data-sold="' + p.id + '" aria-pressed="' + (sold ? 'true' : 'false') + '">'
@@ -1553,7 +1558,8 @@ function prodRowHtml(p){
     for (var i=0;i<p.opts.length;i++){
       if (staff){ h += '<div class="popt"><span class="ol">' + esc(p.opts[i].label) + '</span><span class="pro">' + money(effPrice(p, i)) + '원</span></div>'; continue; }
       h += '<div class="popt"><span class="ol">' + esc(p.opts[i].label) + '</span>'
-        +  '<span class="pfield"><input type="number" inputmode="numeric" data-opt="' + p.id + '" data-oi="' + i + '" value="' + effPrice(p, i) + '" aria-label="' + esc(p.name) + ' ' + esc(p.opts[i].label) + ' 가격"><em>원</em></span></div>';
+        +  '<span class="pfield"><input type="number" inputmode="numeric" data-opt="' + p.id + '" data-oi="' + i + '" value="' + effPrice(p, i) + '" aria-label="' + esc(p.name) + ' ' + esc(p.opts[i].label) + ' 가격"><em>원</em></span>'
+        +  pickupFieldHtml(p, i) + '</div>';
     }
     h += '</div>';
   }
@@ -1561,6 +1567,39 @@ function prodRowHtml(p){
   else h += '<input class="pcmt" type="text" data-comment="' + p.id + '" value="' + esc(cmt) + '" maxlength="60" placeholder="사장님 한 줄 코멘트 (예: 오늘 새벽에 들어왔어요)" aria-label="' + esc(p.name) + ' 코멘트">';
   h += '</div></div>';
   return h;
+}
+/* 포장(매장픽업) 행사가 칸 — 비워 두면 행사 없음 · 배달 가격보다 싸야 적용 (catalog.js pickupPriceOf) */
+function pickupRaw(p, oi){
+  var o = ov(p.id), v = p.opts ? (o.pickupOpts || [])[oi] : o.pickup;
+  return (typeof v === "number" && v > 0) ? v : "";
+}
+function pickupFieldHtml(p, oi){
+  var v = pickupRaw(p, oi), on = v !== "" && v < effPrice(p, oi);
+  return '<span class="pfield pkfield' + (on ? ' on' : '') + '"><label>🏪 포장가</label>'
+    + '<input type="number" inputmode="numeric" data-pickup="' + p.id + '" data-oi="' + oi + '" value="' + v + '" placeholder="없음" aria-label="' + esc(p.name) + (p.opts ? ' ' + esc(p.opts[oi].label) : '') + ' 포장가"><em>원</em></span>';
+}
+function savePickup(pid, oi, raw){
+  var p = byId(pid);
+  if (!p) return;
+  var v = parseInt(String(raw).trim(), 10);
+  var clear = String(raw).trim() === "" || !v || v <= 0;
+  if (!clear){
+    var d = effPrice(p, oi);
+    if (v < 100){ toast("포장가는 100원 이상으로 넣어 주세요"); deferRender(); return; }
+    if (v >= d){ toast("포장가는 배달 가격(" + money(d) + "원)보다 싸야 해요"); deferRender(); return; }
+  }
+  var name = p.name + (p.opts ? " " + p.opts[oi].label : "");
+  if (p.opts){
+    var arr = (ov(pid).pickupOpts || []).slice();
+    for (var i=0;i<p.opts.length;i++) if (typeof arr[i] !== "number") arr[i] = null;
+    arr[oi] = clear ? null : v;
+    var any = arr.some(function(x){ return typeof x === "number" && x > 0; });
+    patchItem(pid, {pickupOpts: any ? arr : undefined});
+  } else {
+    patchItem(pid, {pickup: clear ? undefined : v});
+  }
+  toast(clear ? name + " 포장가 행사를 껐어요" : name + " 포장가 " + money(v) + "원 · 포장 주문에만 적용돼요");
+  deferRender();
 }
 /* 입/블러·클릭 이벤트 중에 innerHTML 을 갈아치우면 방금 누른 버튼이 사라지므로 한 박자 늦춘다 */
 function deferRender(){ setTimeout(renderProducts, 0); }
@@ -1792,6 +1831,11 @@ function bind(){
       return;
     }
     var t = e.target;
+    if (t.matches("[data-pickup]")){
+      if (isStaff()) return;
+      savePickup(t.getAttribute("data-pickup"), parseInt(t.getAttribute("data-oi"), 10) || 0, t.value);
+      return;
+    }
     if (!isStaff() && t.matches("[data-price]")){
       var pid = t.getAttribute("data-price"), p = byId(pid), v = parseInt(t.value, 10), old = p ? effPrice(p, 0) : 0;
       if (timerFns["p" + pid]) flushDebounced("p" + pid);

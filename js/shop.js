@@ -257,12 +257,62 @@ function clearanceOf(id){
 function clearanceKey(){ return Object.keys(CLEARANCE).filter(clearanceOf).join(","); }
 
 /* 채팅으로 바꾼 가격(PRICE_SUPERSEDE)은 catalog.js 의 singlePrice() 가 사장님 화면과 똑같이 계산한다 */
-function priceOf(p, oi){
+/* 배달 가격 — 포장가 행사와 관계없는 원래 가격 */
+function deliveryPriceOf(p, oi){
   var cl = clearanceOf(p.id);
   if (cl && !p.opts) return cl.price;
   var o = ov(p.id);
   if (p.opts) return optionPrice(p, o, oi);
   return singlePrice(p, o);
+}
+/* 포장(매장픽업) 행사가 — 떨이 시간 중에는 떨이 가격이 우선 (catalog.js pickupPriceOf) */
+function pickupDealOf(p, oi){
+  if (!p || (clearanceOf(p.id) && !p.opts)) return null;
+  return pickupPriceOf(p, ov(p.id), oi || 0, deliveryPriceOf(p, oi || 0));
+}
+/* 손님이 내는 가격 — 포장을 고르면 포장가가 있는 품목만 포장가로 */
+function priceOf(p, oi){
+  var d = deliveryPriceOf(p, oi);
+  if (state.mode === "pickup"){
+    var pk = pickupDealOf(p, oi);
+    if (pk !== null) return pk;
+  }
+  return d;
+}
+function hasPickupDeal(p){
+  if (!p) return false;
+  if (!p.opts) return pickupDealOf(p, 0) !== null;
+  for (var i=0;i<p.opts.length;i++) if (productAvailable(p.opts[i]) && pickupDealOf(p, i) !== null) return true;
+  return false;
+}
+/* 목록·행사 카드 가격 아래 한 줄 — 배달 중엔 '포장하면 ○원', 포장 중엔 '배달가 ○원 → 포장가' */
+function pickupTagHtml(p){
+  if (!hasPickupDeal(p) || isSold(p)) return "";
+  if (p.opts){
+    return state.mode === "pickup"
+      ? '<p class="pkdeal on">🏪 포장가 적용 중</p>'
+      : '<p class="pkdeal">🏪 포장하면 더 싸요</p>';
+  }
+  var pk = pickupDealOf(p, 0), d = deliveryPriceOf(p, 0);
+  return state.mode === "pickup"
+    ? '<p class="pkdeal on">🏪 포장가 · 배달은 <s>' + money(d) + '원</s></p>'
+    : '<p class="pkdeal">🏪 포장하면 <b>' + money(pk) + '원</b> <span>(' + money(d - pk) + '원↓)</span></p>';
+}
+/* 장바구니에서 포장으로 바꾸면 아끼는 금액 */
+function pickupSaving(){
+  var s = 0;
+  state.cart.forEach(function(l){
+    var p = byId(l.pid), pk = pickupDealOf(p, l.oi);
+    if (pk !== null) s += (deliveryPriceOf(p, l.oi) - pk) * l.qty;
+  });
+  return s;
+}
+function pickupSavingCardHtml(){
+  var s = pickupSaving();
+  if (!s) return "";
+  if (state.mode === "pickup") return '<div class="pksave on">🏪 포장가 행사 적용 · 배달보다 <b>' + money(s) + '원</b> 아꼈어요</div>';
+  return '<div class="pksave">🏪 포장(매장픽업)으로 받으시면 <b>' + money(s) + '원</b> 더 싸요'
+    + '<button data-mode="pickup">포장으로 바꾸기</button></div>';
 }
 function basePrice(p){ return priceOf(p, 0); }
 /* '부터' 가격 — 팔 수 있는 옵션 중 가장 싼 값 (옵션 1번이 항상 싼 것은 아니다) */
@@ -959,6 +1009,7 @@ function rowHtml(p){
           ? '<p class="mdesc">' + esc(egg ? EGG_MIN_NOTE : p.desc) + '</p>' : '')
     +   (isPickupOnly(p, 0) ? '<p class="mdesc">🏪 C급 · 매장 포장만 (배달 불가)</p>' : '')
     +   '<div class="mprice">' + price + stockBadgeHtml(p) + '</div>'
+    +   pickupTagHtml(p)
     +   (sold ? '' : (p.tip ? '<p class="tip">💡 ' + esc(p.tip) + '</p>' : ''))
     +   (cmt ? '<div class="cmt">💬 사장님 · ' + esc(cmt) + '</div>' : '')
     + '</div>'
@@ -1008,7 +1059,7 @@ function dealCardHtml(p){
     +   (q ? '<span class="dcnt">' + q + '</span>' : '') + '</div>'
     + '<div class="dt"><h3>' + esc(p.name) + '</h3>'
     +   '<p>' + esc((p.origin ? p.origin + " · " : "") + p.unit) + '</p>'
-    +   '<div class="dprice">' + price + '</div></div>'
+    +   '<div class="dprice">' + price + '</div>' + pickupTagHtml(p) + '</div>'
     + '<div class="dact">' + rowAction(p) + '</div>'
     + '</article>';
 }
@@ -1300,6 +1351,7 @@ function renderCart(){
   }
   h += appleDealNoticeHtml();
   h += pickupOnlyCardHtml();
+  h += pickupSavingCardHtml();
   h += slotBoxHtml();
   h += '<div class="cartlist">';
   for (var i=0;i<state.cart.length;i++) h += cartRowHtml(state.cart[i]);
@@ -1712,7 +1764,8 @@ function renderCheckout(){
 
   h += '<div class="band"></div>'
     + '<section class="csec"><h3><span class="sn">2</span>받는 방법</h3>'
-    + modeSegHtml();
+    + modeSegHtml()
+    + pickupSavingCardHtml();
   if (state.mode === "delivery"){
     h += zoneChipsHtml();
     if (deliveryPaused()) h += deliveryPauseBannerHtml(true);
@@ -1932,7 +1985,10 @@ async function pay(){
   var items = state.cart.map(function(l){
     var p = byId(l.pid), o = optOf(p, l.oi);
     return {pid: p.id, oi: l.oi, qty: l.qty, name: p.name, unit: p.unit,
-            opt: o ? o.label : "", price: linePrice(l), sum: linePrice(l) * l.qty};
+            opt: o ? o.label : "", price: linePrice(l), sum: linePrice(l) * l.qty,
+            /* 포장가 행사로 계산된 줄이면 원래 배달가를 함께 남긴다 (사장님 화면 표시용) */
+            pickupDeal: (state.mode === "pickup" && pickupDealOf(p, l.oi) !== null) ? true : undefined,
+            deliveryPrice: (state.mode === "pickup" && pickupDealOf(p, l.oi) !== null) ? deliveryPriceOf(p, l.oi) : undefined};
   });
   var ord = {
     no: no, at: now.getTime(),

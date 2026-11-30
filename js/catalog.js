@@ -77,6 +77,19 @@ function optionPrice(p, o, oi){
   var v = (o.opts || [])[oi];
   return (o.priceRevision === PRICE_REVISION && typeof v === "number" && v > 0) ? v : p.opts[oi].price;
 }
+/* ── 포장(매장픽업) 행사가 (2026-11-30 사장님) ──
+   사장님 페이지에서 품목별로 '포장가'를 넣으면, 손님이 포장을 고를 때만 그 가격으로 계산한다.
+   o.pickup = 옵션 없는 상품의 포장가, o.pickupOpts = 옵션별 포장가 배열 (비어 있으면 행사 없음).
+   배달 가격보다 싸야만 적용한다 (같거나 비싸면 무시). 없으면 null. */
+function pickupPriceOf(p, o, oi, deliveryPrice){
+  if (!p) return null;
+  o = o || {};
+  var v = p.opts ? (o.pickupOpts || [])[oi] : o.pickup;
+  v = Number(v);
+  if (!isFinite(v) || v <= 0) return null;
+  v = Math.round(v);
+  return (deliveryPrice && v >= deliveryPrice) ? null : v;
+}
 /* 블루베리만 기존 재고값 대신 품절 적용. 관리자에서 품절 해제/재고 수정 가능. */
 function catalogStock(p, o){
   if (p.id === "blueberry" && o.stockRevision !== PRICE_REVISION) return 0;
