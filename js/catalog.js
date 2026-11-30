@@ -123,19 +123,6 @@ function productAvailable(p){
 }
 
 var PRODUCTS = [
-  /* ── 수박 3종 — 12/1(화) 세일 (2026-11-30 밤 사장님 스레드 가격표) ──
-     B급 1통 9,900 · 정품 5.5kg 1통 15,000 · 정품 6.5kg 1통 18,000. 이 순서대로 '오늘의 행사'와 상품 목록 맨 위에 노출한다.
-     따로 잡은 수량은 없다 — 남은 수량은 사장님이 사장님 페이지에서 직접 고친다. */
-  P({id:"watermelon-b", name:"B급 수박", unit:"1통", cats:["fruit","deal"], img:"watermelon", grade:"B",
-     badges:[["행사","hot"]], origin:"국내산", desc:"겉에 흠집이 조금 있지만 달고 시원한 B급 수박", price:9900,
-     tags:["수박","B급수박"]}),
-  P({id:"watermelon-55", name:"정품 수박 5.5kg", unit:"1통", cats:["fruit","deal"], img:"watermelon", grade:"A",
-     badges:[["행사","hot"]], origin:"국내산", desc:"속이 꽉 찬 정품 수박 5.5kg", price:15000,
-     tags:["수박","정품수박"]}),
-  P({id:"watermelon-65", name:"정품 수박 6.5kg", unit:"1통", cats:["fruit","deal"], img:"watermelon", grade:"A",
-     badges:[["행사","hot"]], origin:"국내산", desc:"묵직하고 꽉 찬 정품 수박 6.5kg", price:18000,
-     tags:["수박","정품수박"]}),
-
   /* ── 12/1 딸기 특가 5종. 다른 딸기는 판매 중지하되 과거 주문 ID는 유지 ── */
   P({id:"strawberry-won-3x3x4", name:"원형 딸기 3×3~4", unit:"500g · 1팩", cats:["fruit","deal"], img:"strawberry", grade:"normal", badges:[["특가","hot"]],
      origin:"국내산", desc:"원형 딸기 3×3~4 크기 · 500g 한 팩", price:13800,
@@ -158,6 +145,19 @@ var PRODUCTS = [
   P({id:"strawberry-schi-1kg", name:"스치딸기 2번", unit:"1kg", cats:["fruit","deal"], img:"strawberry", grade:"normal", badges:[["특가","hot"]],
      origin:"국내산", desc:"스치딸기 2번 · 1kg", price:23800,
      tip:"냉장 2시간 뒤 드시면 더 달아요", tags:["딸기","스치"]}),
+
+  /* ── 수박 3종 — 12/1(화) 세일 (2026-11-30 밤 사장님 스레드 가격표) ──
+     B급 1통 9,900 · 정품 5.5kg 1통 15,000 · 정품 6.5kg 1통 18,000. 딸기 5종 바로 다음에 노출한다 (12/1 사장님: 오늘의 행사는 딸기가 맨 처음).
+     따로 잡은 수량은 없다 — 남은 수량은 사장님이 사장님 페이지에서 직접 고친다. */
+  P({id:"watermelon-b", name:"B급 수박", unit:"1통", cats:["fruit","deal"], img:"watermelon", grade:"B",
+     badges:[["행사","hot"]], origin:"국내산", desc:"겉에 흠집이 조금 있지만 달고 시원한 B급 수박", price:9900,
+     tags:["수박","B급수박"]}),
+  P({id:"watermelon-55", name:"정품 수박 5.5kg", unit:"1통", cats:["fruit","deal"], img:"watermelon", grade:"A",
+     badges:[["행사","hot"]], origin:"국내산", desc:"속이 꽉 찬 정품 수박 5.5kg", price:15000,
+     tags:["수박","정품수박"]}),
+  P({id:"watermelon-65", name:"정품 수박 6.5kg", unit:"1통", cats:["fruit","deal"], img:"watermelon", grade:"A",
+     badges:[["행사","hot"]], origin:"국내산", desc:"묵직하고 꽉 찬 정품 수박 6.5kg", price:18000,
+     tags:["수박","정품수박"]}),
 
   /* 4만 원 딸기 행사는 2026-11-25 사장님 지시로 종료 — 판매 내리고 남은 수량 0(품절)으로 둔다.
      다시 열 때는 endsOnSale 을 빼고 stock 을 채우면 된다. */
@@ -237,7 +237,7 @@ var PRODUCTS = [
   P({id:"apple-a-10kg", name:"안동 부사사과 A급", unit:"10kg · 품질보증", cats:["fruit"], img:"apple", grade:"A",
      origin:"안동", price:35000, tip:"흐르는 물에 씻어 껍질째 드세요", tags:["사과 부사"]}),
 
-  /* ── 내일(11/26) 특가 5종 ── 이 순서대로 '오늘의 행사'와 상품 목록 맨 위에 노출한다.
+  /* ── 내일(11/26) 특가 5종 ── 딸기 5종 바로 다음에 노출한다 (12/1 사장님: 오늘의 행사는 딸기가 맨 처음).
      사과 10kg만 최소주문금액에서 빠지고(shop.js APPLE_DEAL_ID), 단감·토마토·반시·귤은 일반 상품처럼 최소주문금액에 들어간다. */
 
   /* 사과 10kg 특가 — 다른 상품 30,000원 이상 함께 주문해야 하고, 최소주문금액 계산에서는 빠진다 (shop.js APPLE_DEAL_ID) */
@@ -386,6 +386,9 @@ var PRODUCTS = [
   /* ── 계란 (행사) ──
      계란 금액은 배달 최소주문금액(시내 3만 원·외곽 5만 원)에서 빠진다 (shop.js EGG_CAT).
      포장(매장픽업)은 최소주문이 없어 계란만 담아도 된다. */
+  P({id:"egg-king-30", name:"왕란", unit:"1판 (30구)", cats:["egg"], img:"egg",
+     badges:[], origin:"국내산", desc:"왕란 30구 1판", price:6000, tags:["계란 달걀 왕란"],
+     tip:"냉장고 안쪽 칸에 두세요"}),
   P({id:"egg-large-20261125", name:"대란", unit:"1판 (30구)", cats:["egg"], img:"egg",
      origin:"국내산", price:5000, stock:4, startsOnSale:true}),
   P({id:"egg-xl-20261125", name:"특란", unit:"1판 (30구)", cats:["egg"], img:"egg",
