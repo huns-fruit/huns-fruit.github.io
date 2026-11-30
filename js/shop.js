@@ -69,6 +69,7 @@ function pullCatalog(){
     writeCatalogDoc(v);
     renderAll();
     if (state.view === "cart") renderCart();
+    maintCheck();
   }).catch(function(){});
 }
 
@@ -1644,6 +1645,16 @@ function sendClaim(){
   if (!claim.reason){ toast("어떤 점이 문제인지 골라 주세요"); return; }
   if (!String(claim.name).trim()){ toast("이름을 적어 주세요"); return; }
   if (String(claim.phone).replace(/[^0-9]/g, "").length < 9){ toast("연락처를 확인해 주세요"); return; }
+  /* 주문을 막은 손님이면 접수하지 않고 점검 화면만 */
+  if (!claim.blockChecked){
+    phoneHash(claim.phone).then(function(h){
+      if (h && blockedEntry(catalogDoc().items || {}, h)){ showBlockedNotice(h); return; }
+      claim.blockChecked = true;
+      sendClaim();
+    });
+    return;
+  }
+  claim.blockChecked = false;
   var now = new Date();
   /* 4자리 난수는 하루 주문이 쌓이면 같은 번호가 나올 수 있어(같은 번호는 DB에 못 들어간다) 6자리로 넓혔다 */
   var no = "CL" + now.getFullYear() + String(now.getMonth()+1).padStart(2,"0") + String(now.getDate()).padStart(2,"0")
@@ -1915,19 +1926,46 @@ function bindCheckout(){
   if (ck) ck.addEventListener("change", function(){ f.agree = ck.checked; });
 }
 
-/* 주문을 막은 번호 안내 — 잠깐 뜨는 토스트 대신 화면에 남는 안내로 */
-function showBlockedNotice(){
-  toast(BLOCK_MSG);
-  var w = $("#blockNotice");
-  if (!w){
-    w = document.createElement("div");
-    w.id = "blockNotice";
-    w.className = "blocknote";
-    w.setAttribute("role", "alert");
-    var anchor = $("#fPhone");
-    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(w, anchor.nextSibling);
-  }
-  w.textContent = "⛔ " + BLOCK_MSG;
+/* 주문을 막은 손님에게는 '사이트 점검 중' 화면만 보여 준다 (2026-11-30 사장님)
+   막힌 번호로 주문·사진 접수를 하면 이 기기에 표시를 남겨, 다시 들어와도 점검 화면이 뜬다.
+   사장님이 차단을 풀면 다음에 명단을 받아 올 때 표시를 지우고 원래 화면으로 돌아간다. */
+var MAINT_KEY = "hoonie_retail_view_v1";
+function showMaint(){
+  if ($("#maintScreen")) return;
+  var w = document.createElement("div");
+  w.id = "maintScreen";
+  w.className = "maint";
+  w.setAttribute("role", "alert");
+  w.innerHTML = '<div class="mt-in"><div class="mt-ico" aria-hidden="true">🛠️</div>'
+    + '<h1>사이트 점검 중입니다</h1>'
+    + '<p>더 나은 서비스를 위해 시스템 점검을 하고 있어요.<br>이용에 불편을 드려 죄송합니다.<br>잠시 후 다시 이용해 주세요.</p>'
+    + '<small>훈이네과일야채</small></div>';
+  document.body.appendChild(w);
+  document.body.classList.add("inmaint");
+}
+function hideMaint(){
+  var w = $("#maintScreen");
+  if (w) w.parentNode.removeChild(w);
+  document.body.classList.remove("inmaint");
+}
+function showBlockedNotice(hash){
+  try { if (hash) localStorage.setItem(MAINT_KEY, hash); } catch(e){}
+  showMaint();
+}
+/* 이 기기에 남은 표시 · 최근 주문자 번호가 막힌 번호인지 확인 */
+function maintCheck(){
+  var saved = "";
+  try { saved = localStorage.getItem(MAINT_KEY) || ""; } catch(e){}
+  var phone = (state.recent && state.recent.phone) || "";
+  return phoneHash(phone).then(function(ph){
+    var items = catalogDoc().items || {};
+    var hit = blockedEntry(items, saved) ? saved : (blockedEntry(items, ph) ? ph : "");
+    if (hit){ try { localStorage.setItem(MAINT_KEY, hit); } catch(e){} showMaint(); }
+    else {
+      if (saved){ try { localStorage.removeItem(MAINT_KEY); } catch(e){} }
+      hideMaint();
+    }
+  }).catch(function(){});
 }
 async function pay(){
   if (checkingStock || sendingOrder || state.view !== "checkout") return;
@@ -1964,15 +2002,15 @@ async function pay(){
   try {
     var bdoc = sbOn() ? await corePullCatalogValue().catch(function(){ return undefined; }) : undefined;
     if (bdoc && Number(bdoc.updatedAt || 0) >= Number(catalogDoc().updatedAt || 0)) writeCatalogDoc(bdoc);
-    blockedHit = blockedEntry((bdoc && bdoc.items) || catalogDoc().items || {}, await phoneHash(f.phone));
+    var fph = await phoneHash(f.phone);
+    blockedHit = blockedEntry((bdoc && bdoc.items) || catalogDoc().items || {}, fph) ? fph : null;
   } catch(e){ blockedHit = null; }
   finally {
     checkingStock = false;
     if (state.view === "checkout") updatePayBtn();
   }
   if (blockedHit){
-    $("#fPhone").classList.add("bad");
-    showBlockedNotice();
+    showBlockedNotice(blockedHit);
     return;
   }
 
@@ -2470,6 +2508,7 @@ function init(){
   renderCart();
   renderOrderStrip();
   renderReorder();
+  maintCheck();
   bind();
   /* 사장님 페이지에서 가격·품절·주문 상태를 바꾸면 이 화면도 바로 바뀜 */
   window.addEventListener("storage", function(e){
