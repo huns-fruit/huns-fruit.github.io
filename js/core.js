@@ -361,3 +361,50 @@ function coreIsSold(p, getStock){
   var s = getStock(p);
   return s !== null && s <= 0;
 }
+
+/* ── 주문 막은 손님 (2026-11-30 사장님) ──
+   사장님이 막은 휴대폰 번호로는 배달·포장 모두 주문이 접수되지 않는다.
+   카탈로그 문서(app_state retail_catalog)는 손님 화면도 읽으므로 번호 자체는 넣지 않고,
+   한 방향 해시(SHA-256) + 가린 이름표(유*희 · 010-****-5139)만 둔다.
+   BLOCKED_PHONES = 코드에 적어 둔 기본 명단 · 사장님 페이지에서 막은 손님은 items[BLOCK_ITEM_KEY].list 에 쌓인다. */
+var BLOCK_SALT = "huns-retail-block-v1:";
+var BLOCK_ITEM_KEY = "_blocked_phones";
+var BLOCKED_PHONES = [
+  {h:"e0d361bebb6edb5d14a90b2904eda5812b2e50dd52c3d9cbec5f504b506b6d09", label:"유*희 · 010-****-5139", reason:"사장님 요청 (2026-11-30)", fixed:true}
+];
+var BLOCK_MSG = "죄송해요, 이 번호로는 온라인 주문을 받을 수 없어요. 가게(033-765-1531)로 문의해 주세요.";
+function phoneDigits(v){
+  var d = String(v == null ? "" : v).replace(/[^0-9]/g, "");
+  if (d.indexOf("82") === 0 && d.length >= 11) d = "0" + d.slice(2);
+  return d;
+}
+function maskPhone(v){
+  var d = phoneDigits(v);
+  if (d.length < 7) return d ? "***" + d.slice(-2) : "—";
+  return d.slice(0, 3) + "-****-" + d.slice(-4);
+}
+function maskName(v){
+  var s = String(v == null ? "" : v).trim();
+  if (!s) return "이름 없음";
+  if (s.length === 1) return s;
+  if (s.length === 2) return s.charAt(0) + "*";
+  return s.charAt(0) + new Array(s.length - 1).join("*") + s.charAt(s.length - 1);
+}
+function phoneHash(v){
+  var d = phoneDigits(v);
+  if (d.length < 9 || !window.crypto || !crypto.subtle || !window.TextEncoder) return Promise.resolve("");
+  return crypto.subtle.digest("SHA-256", new TextEncoder().encode(BLOCK_SALT + d)).then(function(buf){
+    return Array.prototype.map.call(new Uint8Array(buf), function(b){ return (b < 16 ? "0" : "") + b.toString(16); }).join("");
+  }).catch(function(){ return ""; });
+}
+/* 코드 명단 + 카탈로그 문서 명단 */
+function blockedList(items){
+  var extra = (items && items[BLOCK_ITEM_KEY] && Array.isArray(items[BLOCK_ITEM_KEY].list)) ? items[BLOCK_ITEM_KEY].list : [];
+  return BLOCKED_PHONES.concat(extra.filter(function(x){ return x && x.h; }));
+}
+function blockedEntry(items, hash){
+  if (!hash) return null;
+  var l = blockedList(items);
+  for (var i = 0; i < l.length; i++) if (l[i].h === hash) return l[i];
+  return null;
+}

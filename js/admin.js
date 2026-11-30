@@ -1026,10 +1026,93 @@ function orderCardHtml(o){
   if (isLiveStatus(st) && !isStaff()){
     h += '<div class="oacts cx"><button class="danger" data-cancel="' + esc(o.no) + '">✕ 주문 취소</button></div>';
   }
+  h += custBlockHtml(o.name, o.phone);
   h += '</article>';
   return h;
 }
+/* ── 주문 막은 손님 (2026-11-30) ── 번호 → 해시는 비동기라 한 번 계산해 두고 다시 그린다 */
+var phoneHashCache = {}, phoneHashWait = {};
+function cachedPhoneHash(phone){
+  var d = phoneDigits(phone);
+  if (d.length < 9) return "";
+  if (phoneHashCache[d] !== undefined) return phoneHashCache[d];
+  if (!phoneHashWait[d]){
+    phoneHashWait[d] = true;
+    phoneHash(d).then(function(h){
+      phoneHashCache[d] = h || "";
+      clearTimeout(cachedPhoneHash.t);
+      cachedPhoneHash.t = setTimeout(function(){ renderOrders(); if (state.tab === "claims") renderClaims(); }, 30);
+    });
+  }
+  return "";
+}
+function custBlockedEntry(phone){ return blockedEntry(state.catalog, cachedPhoneHash(phone)); }
+function custBlockHtml(name, phone){
+  if (phoneDigits(phone).length < 9) return "";
+  var be = custBlockedEntry(phone);
+  if (be){
+    return '<div class="cblk on"><b>⛔ 주문 막은 손님</b><span>이 번호로는 배달·포장 주문이 접수되지 않아요</span>'
+      + (isStaff() || be.fixed ? '' : '<button type="button" data-blockphone="' + esc(phone) + '" data-blockname="' + esc(name || "") + '">해제</button>') + '</div>';
+  }
+  if (isStaff()) return "";
+  return '<div class="cblk"><button type="button" data-blockphone="' + esc(phone) + '" data-blockname="' + esc(name || "") + '">🚫 이 손님 주문 막기</button></div>';
+}
+function toggleCustBlock(name, phone){
+  if (isStaff()){ toast("손님 차단은 사장님 계정에서 해 주세요"); return; }
+  phoneHash(phone).then(function(h){
+    if (!h){ toast("번호를 확인할 수 없어요"); return; }
+    phoneHashCache[phoneDigits(phone)] = h;
+    var label = maskName(name) + " · " + maskPhone(phone);
+    var be = blockedEntry(state.catalog, h);
+    if (be){
+      if (be.fixed){ toast("기본 명단에 있는 손님이에요 · 해제는 Claude에게 말씀해 주세요"); return; }
+      if (!window.confirm(label + " 손님 차단을 풀까요?\n다시 배달·포장 주문을 할 수 있게 됩니다.")) return;
+      patchItem(BLOCK_ITEM_KEY, function(it){
+        it.list = (it.list || []).filter(function(x){ return x && x.h !== h; });
+        if (!it.list.length) delete it.list;
+      });
+      toast(label + " 차단을 풀었어요");
+    } else {
+      if (!window.confirm(label + " 손님의 주문을 막을까요?\n\n이 번호로는 배달·포장 모두 주문이 접수되지 않고,\n'가게로 문의해 주세요' 안내만 나와요.")) return;
+      patchItem(BLOCK_ITEM_KEY, function(it){
+        it.list = (it.list || []).filter(function(x){ return x && x.h !== h; });
+        it.list.push({h: h, label: label, at: Date.now()});
+      });
+      toast(label + " 손님 주문을 막았어요");
+    }
+    renderOrders();
+    if (state.tab === "claims") renderClaims();
+  });
+}
+function unblockHash(h){
+  if (isStaff()) return;
+  var be = blockedEntry(state.catalog, h);
+  if (!be || be.fixed) return;
+  if (!window.confirm((be.label || "이 손님") + " 차단을 풀까요?")) return;
+  patchItem(BLOCK_ITEM_KEY, function(it){
+    it.list = (it.list || []).filter(function(x){ return x && x.h !== h; });
+    if (!it.list.length) delete it.list;
+  });
+  toast((be.label || "손님") + " 차단을 풀었어요");
+  renderOrders();
+}
+/* 주문 탭 아래 '주문 막은 손님' 명단 */
+function renderBlockedBox(){
+  var box = $("#blockedBox");
+  if (!box) return;
+  var l = blockedList(state.catalog);
+  if (!l.length){ box.innerHTML = ""; box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = '<details class="blkbox"><summary>⛔ 주문 막은 손님 <em>' + l.length + '명</em></summary>'
+    + '<p>이 번호들로는 배달·포장 주문이 접수되지 않아요. (번호는 가려서 저장돼요)</p>'
+    + l.map(function(x){
+        return '<div class="blkrow"><b>' + esc(x.label || "손님") + '</b>'
+          + '<span>' + (x.fixed ? esc(x.reason || "기본 명단") : (x.at ? esc(dayTag(x.at)) + ' 막음' : '')) + '</span>'
+          + (x.fixed || isStaff() ? '' : '<button type="button" data-unblockh="' + esc(x.h) + '">해제</button>') + '</div>';
+      }).join("") + '</details>';
+}
 function renderOrders(){
+  renderBlockedBox();
   var today = todayOrders();
   regularCounts = countRegulars(state.orders);
   $("#tabOrderNum").textContent = today.length;
@@ -1460,7 +1543,7 @@ function claimCardHtml(c){
     h += '<button class="done" disabled>✓ ' + cStatusLabel(c) + '</button>'
       +  '<button class="ghost" data-cact="checking">확인중으로</button>';
   }
-  h += '</div></article>';
+  h += '</div>' + custBlockHtml(c.name, c.phone) + '</article>';
   return h;
 }
 function renderClaimNums(){
@@ -1660,6 +1743,8 @@ function bind(){
     if (e.target.closest("#orphanDrop")) dropOrphans();
   });
   $("#orderList").addEventListener("click", function(e){
+    var bk = e.target.closest("[data-blockphone]");
+    if (bk){ toggleCustBlock(bk.getAttribute("data-blockname"), bk.getAttribute("data-blockphone")); return; }
     var sp = e.target.closest("[data-shopprint]");
     if (sp){ sendShopPrint(sp.getAttribute("data-shopprint")); return; }
     var rp = e.target.closest("[data-rcpt]");
@@ -1673,6 +1758,12 @@ function bind(){
     var card = e.target.closest(".ocard");
     if (!card) return;
     setStatus(card.getAttribute("data-no"), b.getAttribute("data-act"));
+  });
+
+  var bbox = $("#blockedBox");
+  if (bbox) bbox.addEventListener("click", function(e){
+    var ub = e.target.closest("[data-unblockh]");
+    if (ub) unblockHash(ub.getAttribute("data-unblockh"));
   });
 
   /* 주문 취소 사유 모달 */
@@ -1692,6 +1783,8 @@ function bind(){
     renderClaims();
   });
   $("#claimList").addEventListener("click", function(e){
+    var bk = e.target.closest("[data-blockphone]");
+    if (bk){ toggleCustBlock(bk.getAttribute("data-blockname"), bk.getAttribute("data-blockphone")); return; }
     var ph = e.target.closest("[data-photo]");
     if (ph){ ph.classList.toggle("big"); return; }
     var b = e.target.closest("[data-cact]");
@@ -1712,8 +1805,11 @@ function bind(){
     if (!window.confirm("정말 전체 초기화할까요?\n\n오늘 고친 가격·품절·남은 수량·코멘트·등급이 모두 지워지고\n손님 화면이 처음 가격으로 바로 바뀝니다.")) return;
     if (!window.confirm("되돌릴 수 없어요. 그래도 초기화할까요?")) return;
     catSave.pending = [];
-    saveLocalCatalog({items:{}, updatedAt: Date.now()});
-    queueCatalogSave(function(d){ d.items = {}; });
+    /* 주문 막은 손님 명단은 가격 초기화와 관계없이 그대로 둔다 */
+    var keepBlk = readCatalog().items[BLOCK_ITEM_KEY], keep0 = {};
+    if (keepBlk) keep0[BLOCK_ITEM_KEY] = keepBlk;
+    saveLocalCatalog({items: keep0, updatedAt: Date.now()});
+    queueCatalogSave(function(d){ var b = d.items && d.items[BLOCK_ITEM_KEY], k = {}; if (b) k[BLOCK_ITEM_KEY] = b; d.items = k; });
     renderProducts();
     toast("원래 가격·판매 상태로 되돌렸어요");
   });

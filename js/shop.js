@@ -1915,6 +1915,20 @@ function bindCheckout(){
   if (ck) ck.addEventListener("change", function(){ f.agree = ck.checked; });
 }
 
+/* 주문을 막은 번호 안내 — 잠깐 뜨는 토스트 대신 화면에 남는 안내로 */
+function showBlockedNotice(){
+  toast(BLOCK_MSG);
+  var w = $("#blockNotice");
+  if (!w){
+    w = document.createElement("div");
+    w.id = "blockNotice";
+    w.className = "blocknote";
+    w.setAttribute("role", "alert");
+    var anchor = $("#fPhone");
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(w, anchor.nextSibling);
+  }
+  w.textContent = "⛔ " + BLOCK_MSG;
+}
 async function pay(){
   if (checkingStock || sendingOrder || state.view !== "checkout") return;
   if (!state.cart.length){ toast("장바구니가 비어 있어요"); return; }
@@ -1942,6 +1956,25 @@ async function pay(){
     return;
   }
   if (!f.agree){ toast("주문 내용 확인에 동의해 주세요"); $("#agreeBox").classList.add("bad"); return; }
+
+  /* 사장님이 주문을 막은 번호면 배달·포장 모두 접수하지 않는다 — 최신 명단을 한 번 더 받아 확인 (못 받으면 이 기기 명단으로) */
+  checkingStock = true;
+  updatePayBtn();
+  var blockedHit = null;
+  try {
+    var bdoc = sbOn() ? await corePullCatalogValue().catch(function(){ return undefined; }) : undefined;
+    if (bdoc && Number(bdoc.updatedAt || 0) >= Number(catalogDoc().updatedAt || 0)) writeCatalogDoc(bdoc);
+    blockedHit = blockedEntry((bdoc && bdoc.items) || catalogDoc().items || {}, await phoneHash(f.phone));
+  } catch(e){ blockedHit = null; }
+  finally {
+    checkingStock = false;
+    if (state.view === "checkout") updatePayBtn();
+  }
+  if (blockedHit){
+    $("#fPhone").classList.add("bad");
+    showBlockedNotice();
+    return;
+  }
 
   if (qtyOf(STRAWBERRY_BOX) && sbOn()){
     var checkoutSnapshot = JSON.stringify([state.cart, state.mode, state.zone, f, payable()]);
