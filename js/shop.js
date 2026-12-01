@@ -2256,13 +2256,32 @@ async function pay(){
   };
   /* 공용 DB에 먼저 올리고, 들어간 것을 확인한 뒤에만 '접수됐어요' 화면을 보여 준다.
      끝내 못 올리면 주문을 접수된 것처럼 보이지 않게 하고 다시 누르거나 전화하도록 알린다. */
+  /* 서버가 재고를 줄일 때 쓰는 참고값 — DB에 남은 수량이 없는 상품(코드에만 수량이 적힌 상품)만 서버가 이 값을 쓴다 */
+  var hint = {};
+  state.cart.forEach(function(l){ var p = byId(l.pid), st = p ? stockOf(p) : null; if (st !== null) hint[p.id] = st; });
+  ord.stockHint = hint;
   sendingOrder = true;
   var sent = await pushOrder(ord);
   sendingOrder = false;
-  if (!sent){
-    failedOrder = { key: sendKey, no: no };
+  delete ord.stockHint;          /* 이 기기에 저장하는 주문에는 남기지 않는다 */
+  if (!sent.ok){
+    if (sent.code === "network"){
+      failedOrder = { key: sendKey, no: no };     /* 같은 내용으로 다시 누르면 같은 번호로 → 서버가 '이미 접수됨'으로 처리 */
+      if (state.view === "checkout") updatePayBtn();
+      alert("주문이 아직 가게로 전달되지 않았어요.\n인터넷 연결을 확인하고 '주문하기'를 다시 눌러 주세요.\n계속 안 되면 가게로 전화 주세요: " + STORE.tel);
+      return;
+    }
+    /* 서버가 거절한 주문 (차단 번호·연속 주문·같은 주문 중복 등) — 서버 보안 로그에 남는다 */
+    failedOrder = null;
     if (state.view === "checkout") updatePayBtn();
-    alert("주문이 아직 가게로 전달되지 않았어요.\n인터넷 연결을 확인하고 '주문하기'를 다시 눌러 주세요.\n계속 안 되면 가게로 전화 주세요: " + STORE.tel);
+    if (sent.code === "blocked_phone" || sent.code === "blocked_ip"){
+      /* 손님 화면 명단에도 있는 번호면 예전처럼 안내 화면, 서버 명단에만 있으면(사장님 보안 탭에서 막은 번호·IP) 안내 창 */
+      var bh = await phoneHash(f.phone).catch(function(){ return ""; });
+      if (bh && blockedEntry(catalogDoc().items || {}, bh)){ showBlockedNotice(bh); return; }
+      alert(sent.msg || BLOCK_MSG);
+      return;
+    }
+    alert((sent.msg || "주문을 접수하지 못했어요. 잠시 뒤 다시 시도해 주세요.") + "\n문의: " + STORE.tel);
     return;
   }
   failedOrder = null;
@@ -2270,13 +2289,14 @@ async function pay(){
   state.orders.unshift(ord);
   rememberMyOrder(ord.no);
   saveOrders();
-  pushNewOrderAlert(ord);  /* 사장님 폰으로 새 주문 푸시 — DB에 들어간 뒤에만 보낸다 */
+  /* 사장님 폰 새 주문 푸시 — 서버가 이미 보냈으면(notified) 다시 보내지 않는다. 재시도(retry)는 이미 알림이 간 주문이다. */
+  if (!sent.notified && sent.code !== "retry") pushNewOrderAlert(ord);
   saveRecent();
-  decStock();
+  decStock(sent.via !== "rpc");   /* 서버 함수로 접수되면 재고는 서버가 줄였다 */
   showDone(ord);
 }
 /* 주문된 만큼 남은 수량 줄이기 — 사장님 페이지에 바로 반영 */
-function decStock(){
+function decStock(pushToServer){
   loadCatalog();
   var changed = false, patch = {};
   for (var i=0;i<state.cart.length;i++){
@@ -2295,7 +2315,7 @@ function decStock(){
     d.items = state.catalog; d.updatedAt = Date.now();
     localStorage.setItem(CATALOG_KEY, JSON.stringify(d));
   } catch(e){}
-  pushStockPatch(patch);    /* 줄어든 수량을 사장님 화면과 공용 DB에 같이 알린다 */
+  if (pushToServer) pushStockPatch(patch);    /* 예전 방식으로 접수된 경우만 — 서버 함수(place_order)는 재고를 직접 줄인다 */
 }
 
 /* ────────────────────────────────────────────────

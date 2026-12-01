@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="css/base.css?v=20261125-sale1">
-<link rel="stylesheet" href="css/admin.css?v=20261130-paid1">
+<link rel="stylesheet" href="css/admin.css?v=20261201-sec1">
 </head>
 <body class="locked">
 
@@ -63,6 +63,7 @@
     <button data-tab="orders" class="on">🔔 오늘 주문 <span class="num" id="tabOrderNum">0</span></button>
     <button data-tab="claims">📷 사진 접수 <span class="num" id="tabClaimNum">0</span></button>
     <button data-tab="products">🍎 상품·품절</button>
+    <button data-tab="security" id="secTabBtn">🛡️ <span class="tl">주문 </span>보안 로그 <span class="num" id="tabSecNum" hidden>0</span></button>
   </div>
 </header>
 
@@ -125,12 +126,35 @@
 </main>
 
 </div>
+<main id="tabSecurity" hidden>
+  <div class="sums secsums" id="secSums"></div>
+  <form class="secq" id="secQuery" autocomplete="off">
+    <label>시작<input type="date" id="sqFrom"></label>
+    <label>끝<input type="date" id="sqTo"></label>
+    <label>전화번호<input type="search" id="sqPhone" inputmode="tel" placeholder="010-1234-5678"></label>
+    <label>IP<input type="search" id="sqIp" inputmode="decimal" placeholder="203.0.113.10"></label>
+    <button type="submit">🔍 찾기</button>
+  </form>
+  <div class="filters" id="secFilters">
+    <button type="button" data-sf="all" class="on">전체</button>
+    <button type="button" data-sf="suspect">⚠️ 의심</button>
+    <button type="button" data-sf="blocked">⛔ 차단</button>
+    <button type="button" data-sf="fail">실패</button>
+    <button type="button" data-sf="ok">정상 접수</button>
+    <button type="button" data-sf="admin">👤 관리자 조작</button>
+  </div>
+  <p class="secmsg" id="secMsg" hidden></p>
+  <div class="seclist" id="secList"></div>
+  <details class="secbox" id="secBlocks"><summary>⛔ 차단한 번호 · IP</summary><div id="secBlockBody"></div></details>
+  <details class="secbox" id="secSettings"><summary>⚙️ 주문 보안 설정</summary><div id="secSetBody"></div></details>
+</main>
+
 <div class="alarmmodal" id="alarmModal" hidden></div>
 <div class="cxmodal" id="cxModal" hidden></div>
 <div class="toast" id="toast"></div>
 
-<script src="js/core.js?v=20261130-block1"></script>
+<script src="js/core.js?v=20261201-sec1"></script>
 <script src="js/catalog.js?v=20261201-tofu3"></script>
-<script src="js/admin.js?v=20261130-paid1"></script>
+<script src="js/admin.js?v=20261201-sec1"></script>
 </body>
 </html>

@@ -1067,6 +1067,7 @@ function orderCardHtml(o){
     + '<div class="orow"><span>받는 시간</span><b class="slot">' + esc(slotText(o)) + '</b></div>'
     + '<div class="orow"><span>고객</span><b>' + esc(o.name) + ' · ' + esc(o.phone) + '</b>' + regularBadgeHtml(o) + '</div>'
     + payFlagsHtml(o)
+    + secFlagHtml(o)
     + (o.mode === "delivery"
         ? '<div class="orow"><span>배달 주소</span><b>' + esc(o.addr || "—") + '</b></div>'
           + (o.gate ? '<div class="orow gate"><span>🔑 현관 비번</span><b>' + esc(o.gate) + '</b></div>' : '')
@@ -1810,16 +1811,288 @@ function renderProducts(){
   if (!catSave.failed && !catSave.busy) $("#syncbar").innerHTML = summaryHtml;   /* 저장 실패·저장 중 안내는 지우지 않는다 */
 }
 
+/* ── 주문 보안 로그 (2026-12-01) ─────────────────────────────
+   서버 보안 기록(order_security_log)을 읽어 보여 주고, 번호·IP 차단과 보안 설정을 바꾼다.
+   읽기·쓰기 모두 DB 가 사장님 계정인지 다시 확인한다(RLS·함수). 직원·손님은 볼 수 없다.
+   기록: 주문 시도(정상·실패·차단·재시도), 사장님·직원 주문 조작(취소·수정·삭제·입금 확인), 설정 변경. */
+var sec = { rows: [], filter: "all", loaded: false, bound: false, settings: null, phones: [], ips: [] };
+var SEC_FLAG_TEXT = {
+  ip_many: "같은 IP 주문 많음",
+  sum_mismatch: "상품 합계와 금액이 다름",
+  total_over_sub: "결제금액이 상품 합계보다 큼",
+  legacy: "예전 화면에서 주문"
+};
+var SEC_RESULT = {
+  ok: ["정상 접수", "ok"], retry: ["재시도(이미 접수)", "retry"], fail: ["실패", "fail"],
+  blocked: ["⛔ 차단", "blocked"], done: ["👤 조작", "admin"]
+};
+function secFlagText(f){
+  f = String(f || "");
+  var i = f.indexOf(":");
+  if (i > -1){
+    var p = byId(f.slice(i + 1)), nm = p ? p.name : f.slice(i + 1);
+    if (f.indexOf("price_low") === 0) return "가격이 사장님 가격보다 많이 쌈 (" + nm + ")";
+    if (f.indexOf("stock_short") === 0) return "남은 수량보다 많이 주문 (" + nm + ")";
+  }
+  return SEC_FLAG_TEXT[f] || f;
+}
+/* 주문 카드 '확인 필요' 표시 — 서버가 금액·재고·IP 이상을 붙인 주문 */
+function secFlagHtml(o){
+  var fl = (o && Array.isArray(o.secFlags)) ? o.secFlags.filter(function(f){ return f !== "legacy"; }) : [];
+  if (!fl.length || isStaff()) return "";
+  return '<div class="orow secflag"><span>⚠️ 확인 필요</span><b>' + fl.map(function(f){ return esc(secFlagText(f)); }).join(" · ") + '</b></div>';
+}
+/* 기기·브라우저 — 접속 기록의 user-agent 를 쉬운 말로 */
+function secDevice(ua){
+  ua = String(ua || "");
+  if (!ua) return "—";
+  var dev = /iPad/.test(ua) ? "iPad" : /iPhone/.test(ua) ? "iPhone" : /Android/.test(ua) ? "Android"
+          : /Windows/.test(ua) ? "Windows PC" : /Macintosh|Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "기타 기기";
+  var m = ua.match(/Android [\d.]+; ([^;)]+)[;)]/);
+  if (m && dev === "Android" && !/^K$|wv/.test(m[1])) dev += " (" + m[1].trim() + ")";
+  var br = /KAKAOTALK/i.test(ua) ? "카카오톡" : /NAVER\(inapp|NAVER/.test(ua) ? "네이버 앱" : /Whale/.test(ua) ? "웨일"
+         : /SamsungBrowser/.test(ua) ? "삼성 인터넷" : /Edg\//.test(ua) ? "Edge" : /Firefox|FxiOS/.test(ua) ? "Firefox"
+         : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari"
+         : /curl|python|wget|okhttp|axios|node/i.test(ua) ? "⚠️ 프로그램 (브라우저 아님)" : "기타 브라우저";
+  return dev + " · " + br;
+}
+function secStamp(iso){
+  var d = new Date(iso);
+  if (isNaN(d)) return "—";
+  function p(n){ return (n < 10 ? "0" : "") + n; }
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+}
+function secDateVal(d){
+  function p(n){ return (n < 10 ? "0" : "") + n; }
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+function secMsg(t){ var el = $("#secMsg"); if (!el) return; el.textContent = t || ""; el.hidden = !t; }
+function secDbMissing(e){
+  return e && (e.status === 404 || e.status === 400);
+}
+
+function secLoad(){
+  if (isStaff() || !sbOn()) return Promise.resolve();
+  var from = $("#sqFrom").value, to = $("#sqTo").value;
+  if (!from){ from = secDateVal(new Date()); $("#sqFrom").value = from; }
+  if (!to){ to = from; $("#sqTo").value = to; }
+  if (to < from){ var t = to; to = from; from = t; $("#sqFrom").value = from; $("#sqTo").value = to; }
+  var start = new Date(from + "T00:00:00"), end = new Date(to + "T00:00:00");
+  end.setDate(end.getDate() + 1);
+  var qs = ["select=*", "order=at.desc", "limit=1000",
+            "at=gte." + encodeURIComponent(start.toISOString()), "at=lt." + encodeURIComponent(end.toISOString())];
+  var ph = phoneDigits($("#sqPhone").value), ip = String($("#sqIp").value || "").trim();
+  if (ph) qs.push("phone=like." + encodeURIComponent("*" + ph + "*"));
+  if (ip) qs.push("ip=eq." + encodeURIComponent(ip));
+  secMsg("불러오는 중…");
+  return sbCall("order_security_log?" + qs.join("&")).then(function(rows){
+    sec.rows = rows || [];
+    sec.loaded = true;
+    secMsg(sec.rows.length >= 1000 ? "1,000건까지만 보여요. 날짜를 좁혀 찾아 주세요." : "");
+    renderSecurity();
+  }, function(e){
+    secMsg(secDbMissing(e) ? "보안 기록 DB가 아직 준비되지 않았어요. (DB 반영 후 사용할 수 있어요)" : "보안 기록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.");
+  });
+}
+function secLoadBlocks(){
+  if (isStaff() || !sbOn()) return Promise.resolve();
+  return Promise.all([
+    sbCall("sec_blocked_phones?select=*&order=created_at.desc"),
+    sbCall("sec_blocked_ips?select=*&order=created_at.desc"),
+    sbCall("sec_settings?select=*")
+  ]).then(function(r){
+    sec.phones = r[0] || []; sec.ips = r[1] || []; sec.settings = (r[2] || [])[0] || null;
+    renderSecBlocks(); renderSecSettings();
+  }, function(e){
+    $("#secBlockBody").innerHTML = '<p class="secnote">' + (secDbMissing(e) ? "DB 반영 후 사용할 수 있어요." : "불러오지 못했어요.") + '</p>';
+    $("#secSetBody").innerHTML = $("#secBlockBody").innerHTML;
+  });
+}
+
+function secMatch(r, f){
+  if (f === "all") return true;
+  if (f === "admin") return r.kind !== "order";
+  if (r.kind !== "order") return false;
+  if (f === "suspect") return !!r.suspect;
+  return r.result === f;
+}
+function renderSecurity(){
+  var rows = sec.rows;
+  var c = { ok: 0, blocked: 0, fail: 0, suspect: 0 };
+  rows.forEach(function(r){
+    if (r.kind !== "order") return;
+    if (r.result === "ok") c.ok++;
+    if (r.result === "blocked") c.blocked++;
+    if (r.result === "fail") c.fail++;
+    if (r.suspect) c.suspect++;
+  });
+  $("#secSums").innerHTML =
+      '<div class="sum hot"><b>' + c.ok + '</b><span>정상 접수</span></div>'
+    + '<div class="sum amber"><b>' + c.suspect + '</b><span>의심</span></div>'
+    + '<div class="sum red"><b>' + c.blocked + '</b><span>차단</span></div>'
+    + '<div class="sum"><b>' + c.fail + '</b><span>실패</span></div>';
+  var n = $("#tabSecNum");
+  if (n){ n.textContent = c.blocked + c.suspect; n.hidden = !(c.blocked + c.suspect); }
+  $$("#secFilters button").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-sf") === sec.filter); });
+  var list = rows.filter(function(r){ return secMatch(r, sec.filter); });
+  if (!sec.loaded){ $("#secList").innerHTML = ""; return; }
+  if (!list.length){ $("#secList").innerHTML = '<div class="empty"><b>기록이 없어요</b><span>날짜나 조건을 바꿔 찾아 보세요</span></div>'; return; }
+  var blockedPh = {}, blockedIp = {};
+  sec.phones.forEach(function(x){ blockedPh[x.phone] = 1; });
+  sec.ips.forEach(function(x){ blockedIp[x.ip] = 1; });
+  $("#secList").innerHTML = list.map(function(r){
+    var res = r.kind === "order" ? (SEC_RESULT[r.result] || [r.result, ""]) : ["👤 " + (r.kind === "setting" ? "설정" : "관리자 조작"), "admin"];
+    var flags = (r.flags || []).map(secFlagText);
+    var h = '<article class="secrow r-' + esc(res[1]) + (r.suspect ? ' sus' : '') + '">'
+      + '<div class="sr1"><b class="srres">' + esc(res[0]) + (r.suspect ? ' · ⚠️ 의심' : '') + '</b>'
+      + '<span class="srt">' + esc(secStamp(r.at)) + '</span>'
+      + (r.order_no ? '<span class="srno">' + esc(r.order_no) + '</span>' : '') + '</div>';
+    if (r.kind === "order"){
+      h += '<div class="sr2">' + esc(r.name || "이름 없음") + ' · ' + esc(r.phone || "—")
+        + (r.amount !== null && r.amount !== undefined ? ' · <b>' + money(r.amount) + '원</b>' : '') + '</div>'
+        + '<div class="sr3">IP ' + esc(r.ip || "알 수 없음") + ' · ' + esc(secDevice(r.ua)) + '</div>';
+    } else {
+      h += '<div class="sr2"><b>' + esc(r.action || "") + '</b>' + (r.name ? ' · ' + esc(r.name) : '')
+        + (r.phone && r.kind === "setting" ? ' · ' + esc(r.phone) : '') + (r.ip && r.kind === "setting" ? ' · IP ' + esc(r.ip) : '') + '</div>'
+        + '<div class="sr3">조작 계정 <b>' + esc(r.actor || "—") + '</b>' + (r.ip ? ' · IP ' + esc(r.ip) : '') + ' · ' + esc(secDevice(r.ua)) + '</div>';
+    }
+    if (r.reason && r.kind === "order") h += '<div class="srwhy">' + esc(r.reason) + '</div>';
+    else if (r.reason && r.kind === "setting" && r.reason !== r.action) h += '<div class="srwhy">사유: ' + esc(r.reason) + '</div>';
+    if (flags.length) h += '<div class="srflag">⚠️ ' + flags.map(esc).join(" · ") + '</div>';
+    if (r.kind === "order" && (r.phone || r.ip)){
+      h += '<div class="srbtn">'
+        + (r.phone ? (blockedPh[r.phone] ? '<span class="srdone">번호 차단됨</span>'
+                     : '<button type="button" data-secblock="phone" data-v="' + esc(r.phone) + '" data-label="' + esc(r.name || "") + '">🚫 번호 차단</button>') : '')
+        + (r.ip ? (blockedIp[r.ip] ? '<span class="srdone">IP 차단됨</span>'
+                  : '<button type="button" data-secblock="ip" data-v="' + esc(r.ip) + '">🚫 IP 차단</button>') : '')
+        + '</div>';
+    }
+    return h + '</article>';
+  }).join("");
+}
+function renderSecBlocks(){
+  var rowsP = sec.phones.map(function(x){
+    return '<div class="blkrow"><b>' + esc(x.phone) + (x.label ? ' · ' + esc(x.label) : '') + '</b>'
+      + '<span>' + esc(x.reason || "사유 없음") + ' · ' + esc(secStamp(x.created_at)) + '</span>'
+      + '<button type="button" data-secunblock="phone" data-v="' + esc(x.phone) + '">해제</button></div>';
+  }).join("");
+  var rowsI = sec.ips.map(function(x){
+    return '<div class="blkrow"><b>IP ' + esc(x.ip) + '</b>'
+      + '<span>' + esc(x.reason || "사유 없음") + ' · ' + esc(secStamp(x.created_at)) + '</span>'
+      + '<button type="button" data-secunblock="ip" data-v="' + esc(x.ip) + '">해제</button></div>';
+  }).join("");
+  var oldN = blockedList(state.catalog).length;
+  $("#secBlockBody").innerHTML =
+      '<form class="secadd" id="secAddBlock">'
+    + '<select id="sbType" aria-label="차단 종류"><option value="phone">전화번호</option><option value="ip">IP</option></select>'
+    + '<input id="sbVal" placeholder="010-1234-5678 또는 IP" aria-label="차단할 번호 또는 IP">'
+    + '<input id="sbWhy" placeholder="차단 사유 (예: 허위 주문)" aria-label="차단 사유">'
+    + '<button type="submit">차단하기</button></form>'
+    + (rowsP || rowsI ? rowsP + rowsI : '<p class="secnote">여기서 막은 번호·IP가 아직 없어요.</p>')
+    + (oldN ? '<p class="secnote">주문 카드의 ‘이 손님 주문 막기’로 막은 손님 ' + oldN + '명은 주문 탭 아래 명단에 있고, 서버에서도 똑같이 막혀요.</p>' : '');
+}
+function renderSecSettings(){
+  var s = sec.settings;
+  if (!s){ $("#secSetBody").innerHTML = '<p class="secnote">설정을 불러오지 못했어요.</p>'; return; }
+  function num(id, v, min, max, unit){
+    return '<label class="secset"><span>' + unit[0] + '</span><input type="number" id="' + id + '" value="' + esc(v) + '" min="' + min + '" max="' + max + '" inputmode="numeric"><em>' + unit[1] + '</em></label>';
+  }
+  $("#secSetBody").innerHTML =
+      '<label class="secset sw"><span>주문 보안 기능</span><input type="checkbox" id="ssOn"' + (s.enabled ? ' checked' : '') + '><em>' + (s.enabled ? '켜짐' : '꺼짐 — 차단·횟수 제한 없이 기록만') + '</em></label>'
+    + num("ssGap", s.phone_gap_sec, 0, 3600, ["같은 번호 연속 주문 간격", "초"])
+    + num("ssPMax", s.phone_max, 1, 100, ["같은 번호 최대 주문", "회"])
+    + num("ssPWin", s.phone_window_min, 1, 1440, ["… 기준 시간", "분"])
+    + num("ssIMax", s.ip_max, 1, 1000, ["같은 IP 최대 주문", "회"])
+    + num("ssIWin", s.ip_window_min, 1, 1440, ["… 기준 시간", "분"])
+    + '<label class="secset"><span>같은 IP 초과 시</span><select id="ssIMode">'
+    +   '<option value="log"' + (s.ip_mode === "log" ? ' selected' : '') + '>기록·의심 표시만 (추천)</option>'
+    +   '<option value="block"' + (s.ip_mode === "block" ? ' selected' : '') + '>차단</option>'
+    +   '<option value="off"' + (s.ip_mode === "off" ? ' selected' : '') + '>보지 않음</option></select></label>'
+    + num("ssDup", s.dup_window_min, 0, 1440, ["같은 내용 주문 중복 막기", "분 (0=끔)"])
+    + '<label class="secset"><span>금액·가격·재고 이상</span><select id="ssPMode">'
+    +   '<option value="flag"' + (s.price_mode === "flag" ? ' selected' : '') + '>의심 표시</option>'
+    +   '<option value="off"' + (s.price_mode === "off" ? ' selected' : '') + '>보지 않음</option></select></label>'
+    + num("ssKeep", s.log_retention_days, 7, 365, ["주문 시도 기록 보관", "일 (조작 기록은 1년)"])
+    + '<button type="button" class="secsave" id="ssSave">설정 저장</button>'
+    + '<p class="secnote">마지막 변경: ' + esc(secStamp(s.updated_at)) + (s.updated_by ? ' · ' + esc(s.updated_by) : '') + '</p>';
+}
+function secSaveSettings(){
+  function n(id){ return Number($("#" + id).value); }
+  var p = { enabled: $("#ssOn").checked, phone_gap_sec: n("ssGap"), phone_max: n("ssPMax"), phone_window_min: n("ssPWin"),
+            ip_max: n("ssIMax"), ip_window_min: n("ssIWin"), ip_mode: $("#ssIMode").value,
+            dup_window_min: n("ssDup"), price_mode: $("#ssPMode").value, log_retention_days: n("ssKeep") };
+  for (var k in p) if (typeof p[k] === "number" && !isFinite(p[k])){ toast("숫자를 확인해 주세요"); return; }
+  if (!p.enabled && !window.confirm("주문 보안 기능을 끌까요?\n차단 번호·횟수 제한 없이 모든 주문이 접수되고 기록만 남아요.")) return;
+  sbRpc("sec_admin_set_settings", { p: p }).then(function(r){
+    sec.settings = Array.isArray(r) ? r[0] : r;
+    renderSecSettings();
+    toast("✅ 보안 설정을 저장했어요");
+  }, function(){ warnSaveFail("보안 설정을 저장하지 못했어요. 숫자 범위를 확인해 주세요."); });
+}
+function secBlock(type, v, label){
+  var what = type === "phone" ? "번호 " + v : "IP " + v;
+  var why = window.prompt(what + " 을(를) 차단할까요?\n차단 사유를 적어 주세요 (예: 허위 주문, 장난 주문)", "");
+  if (why === null) return;
+  sbRpc("sec_admin_block", { p_type: type, p_value: v, p_reason: why.trim() || null, p_label: label || null }).then(function(){
+    toast("⛔ " + what + " 차단했어요");
+    return secLoadBlocks().then(renderSecurity);
+  }, function(){ warnSaveFail(what + " 차단을 저장하지 못했어요."); });
+}
+function secUnblock(type, v){
+  var what = type === "phone" ? "번호 " + v : "IP " + v;
+  if (!window.confirm(what + " 차단을 풀까요?")) return;
+  sbRpc("sec_admin_unblock", { p_type: type, p_value: v }).then(function(){
+    toast(what + " 차단을 풀었어요");
+    return secLoadBlocks().then(renderSecurity);
+  }, function(){ warnSaveFail(what + " 차단 해제를 저장하지 못했어요."); });
+}
+function secBind(){
+  if (sec.bound) return;
+  sec.bound = true;
+  $("#secQuery").addEventListener("submit", function(e){ e.preventDefault(); secLoad(); });
+  $("#secFilters").addEventListener("click", function(e){
+    var b = e.target.closest("[data-sf]");
+    if (!b) return;
+    sec.filter = b.getAttribute("data-sf");
+    renderSecurity();
+  });
+  $("#tabSecurity").addEventListener("click", function(e){
+    var b = e.target.closest("[data-secblock]");
+    if (b){ secBlock(b.getAttribute("data-secblock"), b.getAttribute("data-v"), b.getAttribute("data-label")); return; }
+    var u = e.target.closest("[data-secunblock]");
+    if (u){ secUnblock(u.getAttribute("data-secunblock"), u.getAttribute("data-v")); return; }
+    if (e.target.closest("#ssSave")) secSaveSettings();
+  });
+  $("#tabSecurity").addEventListener("submit", function(e){
+    if (e.target.id !== "secAddBlock") return;
+    e.preventDefault();
+    var type = $("#sbType").value, v = String($("#sbVal").value || "").trim(), why = String($("#sbWhy").value || "").trim();
+    if (type === "phone") v = phoneDigits(v);
+    if (type === "phone" ? v.length < 9 : !/^[0-9a-fA-F:.]{3,64}$/.test(v)){ toast(type === "phone" ? "전화번호를 확인해 주세요" : "IP를 확인해 주세요"); return; }
+    sbRpc("sec_admin_block", { p_type: type, p_value: v, p_reason: why || null, p_label: null }).then(function(){
+      toast("⛔ 차단했어요");
+      return secLoadBlocks().then(renderSecurity);
+    }, function(){ warnSaveFail("차단을 저장하지 못했어요."); });
+  });
+}
+function openSecurity(){
+  secBind();
+  renderSecurity();
+  secLoadBlocks().then(secLoad);
+}
+
 /* ── 탭 ────────────────────────────────── */
 function setTab(t){
-  if (isStaff() && t === "claims") t = "orders";
+  if (isStaff() && (t === "claims" || t === "security")) t = "orders";
   state.tab = t;
   $$("#tabs button").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-tab") === t); });
   $("#tabOrders").hidden = t !== "orders";
   $("#tabClaims").hidden = t !== "claims";
   $("#tabProducts").hidden = t !== "products";
+  $("#tabSecurity").hidden = t !== "security";
   if (t === "orders") renderOrders();
   else if (t === "claims") renderClaims();
+  else if (t === "security") openSecurity();
   else renderProducts();
   window.scrollTo(0, 0);
 }
@@ -2145,6 +2418,7 @@ function applyRole(){
   var sn = $(".staffnote"), an = $(".adminnote");
   if (sn) sn.hidden = !isStaff();
   if (an) an.hidden = isStaff();
+  var st = $("#secTabBtn"); if (st) st.hidden = isStaff();     /* 보안 로그는 사장님 계정만 */
 }
 
 var booted = false;

@@ -262,16 +262,19 @@ function coreGradeChip(key, small){
 
 
 /* ── 주문을 공용 DB에 올리기 ──
-   손님 화면은 status: o.status || "received", 사장님 화면은 oStatus(o) 로 서로 달랐다.
-   oStatus(o) 는 status 가 없으면 "received" 이므로 두 경우를 한 벌로 덮는다. */
-/* 새 주문 올리기 — 성공하면 true, 끝내 못 올리면 false 로 끝난다 (실패를 삼키지 않는다).
+   2026-12-01 주문 보안: 손님 주문은 서버 함수 place_order 하나로만 넣는다.
+   서버가 차단 번호·IP, 주문 횟수, 동시 요청, 같은 주문 중복을 확인하고,
+   입금 표시·주문 상태·시각은 서버가 정한다. 차단·실패도 서버 보안 로그에 남는다.
+   → 결과 {ok, code, msg, no, notified, via}
+     ok=true  : code "ok"(새 접수) | "retry"(이미 접수된 같은 주문 — 통신 재시도)
+     ok=false : code "network"(끝내 못 보냄) | 서버가 거절한 이유(blocked_phone · too_fast · duplicate …)와 손님용 msg
    통신이 잠깐 끊겨도 주문이 사라지지 않도록 최대 3번(0초·1.5초·4초 뒤) 보낸다.
-   이미 들어간 주문을 다시 보내면 같은 주문번호(id)라 409 가 나는데, 그건 '이미 접수됨'이라 성공으로 본다. */
+   같은 주문번호로 다시 보내면 서버가 '이미 접수됨(retry)'으로 답하므로 두 번 접수되지 않는다. */
 var ORDER_RETRY_WAIT = [0, 1500, 4000];
 function pushOrder(o){
-  if (!sbOn()) return Promise.resolve(true);
-  /* 새 주문은 '넣기'만 한다 — 손님(anon)은 이 테이블에 INSERT 만 되고 조회는 안 된다 */
-  function once(){
+  if (!sbOn()) return Promise.resolve({ ok: true, code: "ok", via: "local" });
+  /* 서버 함수가 아직 없을 때(DB 반영 전)만 예전처럼 테이블에 직접 넣는다 — 배포 순서가 바뀌어도 주문이 막히지 않게 */
+  function legacy(){
     return sbCall("retail_orders", {
       method: "POST",
       headers: { "Prefer": "return=minimal" },
@@ -280,16 +283,32 @@ function pushOrder(o){
         created_at: isoAt(o.at),
         updated_at: isoAt()
       }])
-    }).then(function(){ return true; }, function(e){
-      if (e && e.status === 409) return true;
+    }).then(function(){ return { ok: true, code: "ok", via: "legacy" }; }, function(e){
+      if (e && e.status === 409) return { ok: true, code: "retry", via: "legacy" };
+      throw e;
+    });
+  }
+  function once(){
+    return sbRpc("place_order", { p_order: o }).then(function(r){
+      r = r || {};
+      if (r.ok) return { ok: true, code: r.code || "ok", no: r.no || o.no, notified: !!r.notified, via: "rpc" };
+      /* 서버가 거절한 주문은 다시 보내도 같으므로 재시도하지 않는다 */
+      return { ok: false, code: r.code || "error", msg: r.msg || "", via: "rpc", final: true };
+    }, function(e){
+      if (e && e.status === 404) return legacy();
       throw e;
     });
   }
   function attempt(i){
     return new Promise(function(r){ setTimeout(r, ORDER_RETRY_WAIT[i]); })
       .then(once)
+      .then(function(res){
+        /* 서버 저장 오류(error)는 잠깐의 문제일 수 있어 한 번 더 보낸다 */
+        if (!res.ok && res.code === "error" && i + 1 < ORDER_RETRY_WAIT.length) return attempt(i + 1);
+        return res;
+      })
       .catch(function(){
-        return i + 1 < ORDER_RETRY_WAIT.length ? attempt(i + 1) : false;
+        return i + 1 < ORDER_RETRY_WAIT.length ? attempt(i + 1) : { ok: false, code: "network", msg: "" };
       });
   }
   return attempt(0);
