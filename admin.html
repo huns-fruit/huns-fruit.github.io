@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="css/base.css?v=20261125-sale1">
-<link rel="stylesheet" href="css/admin.css?v=20261201-sec1">
+<link rel="stylesheet" href="css/admin.css?v=20261201-push1">
 </head>
 <body class="locked">
 
@@ -64,6 +64,7 @@
     <button data-tab="claims">📷 사진 접수 <span class="num" id="tabClaimNum">0</span></button>
     <button data-tab="products">🍎 상품·품절</button>
     <button data-tab="security" id="secTabBtn">🛡️ <span class="tl">주문 </span>보안 로그 <span class="num" id="tabSecNum" hidden>0</span></button>
+    <button data-tab="push" id="pushTabBtn">📣 푸시<span class="tl"> 알림 관리</span></button>
   </div>
 </header>
 
@@ -125,7 +126,7 @@
   <div class="syncbar" id="syncbar">고친 내용은 이 기기 저장소에 저장돼 손님 화면과 함께 씁니다.</div>
 </main>
 
-</div>
+
 <main id="tabSecurity" hidden>
   <div class="sums secsums" id="secSums"></div>
   <form class="secq" id="secQuery" autocomplete="off">
@@ -149,12 +150,51 @@
   <details class="secbox" id="secSettings"><summary>⚙️ 주문 보안 설정</summary><div id="secSetBody"></div></details>
 </main>
 
+<main id="tabPush" hidden>
+  <div class="sums pushsums" id="pushSums"></div>
+  <p class="secmsg" id="pushMsgBar" hidden></p>
+  <section class="pbox">
+    <h3>✏️ 알림 쓰기</h3>
+    <form id="pushForm" autocomplete="off">
+      <label class="pf"><span>종류</span>
+        <select id="pfKind"><option value="ad">특가·행사 (광고)</option>
+          <option value="info">안내 (휴무 등 · 광고 아님)</option></select>
+        <small class="pfhelp" id="pfKindHelp">제목 앞에 (광고)가 붙고, 밤 9시~아침 8시에는 보낼 수 없어요.</small></label>
+      <label class="pf"><span>제목</span><input id="pfTitle" maxlength="70" placeholder="예: 오늘 딸기 9,900원 특가!"></label>
+      <label class="pf"><span>내용</span><textarea id="pfBody" maxlength="300" rows="3" placeholder="예: 원형 딸기 3×3~4 500g 9,900원 · 포장 주문 한정 · 오늘 저녁 8시까지"></textarea><em id="pfCount">0 / 300</em></label>
+      <label class="pf"><span>누르면 열 화면</span>
+        <select id="pfLink"><option value="/">소매몰 첫 화면</option><option value="/#deals">🔥 오늘의 행사</option>
+          <option value="/#cat-fruit">🍓 과일</option><option value="/#cat-veg">🥦 채소</option><option value="/#cat-egg">🥚 계란</option>
+          <option value="custom">직접 입력 (소매몰 안 주소)</option></select></label>
+      <label class="pf" id="pfCustomWrap" hidden><span>주소</span><input id="pfCustom" placeholder="/#deals" inputmode="url"></label>
+      <div class="ppreview" aria-label="알림 미리보기"><img src="assets/icons/icon-192.png" alt=""><div><b id="pvTitle">(광고) 제목</b><span id="pvBody">내용</span><em>huns-fruit.github.io</em></div></div>
+      <label class="pf"><span>예약 시간 <small>(예약 발송할 때만)</small></span><input type="datetime-local" id="pfWhen"></label>
+      <div class="pacts">
+        <button type="button" class="ghost" id="pfTest">📱 내 폰으로 테스트</button>
+        <button type="button" class="ghost" id="pfSchedule">⏰ 예약 발송</button>
+        <button type="button" class="go" id="pfAll">📣 전체 발송</button>
+      </div>
+    </form>
+  </section>
+  <section class="pbox">
+    <h3>📜 발송 내역 <button type="button" class="pref" id="pushRefresh">새로고침</button></h3>
+    <div id="pushHistory"></div>
+  </section>
+  <section class="pbox">
+    <h3>📱 내 테스트 기기</h3>
+    <p class="secnote" id="pushTestInfo">이 폰을 테스트 기기로 등록하면 ‘내 폰으로 테스트’ 알림을 받아요. 아이폰은 사장님 화면도 홈 화면에 추가한 뒤 열어야 해요.</p>
+    <button type="button" class="ghost wide" id="pushRegTest">이 기기를 테스트 기기로 등록</button>
+  </section>
+</main>
+</div>
+<div class="cxmodal" id="pushConfirm" hidden></div>
+
 <div class="alarmmodal" id="alarmModal" hidden></div>
 <div class="cxmodal" id="cxModal" hidden></div>
 <div class="toast" id="toast"></div>
 
 <script src="js/core.js?v=20261201-sec1"></script>
 <script src="js/catalog.js?v=20261201-strawberry1"></script>
-<script src="js/admin.js?v=20261201-sec1"></script>
+<script src="js/admin.js?v=20261201-push1"></script>
 </body>
 </html>

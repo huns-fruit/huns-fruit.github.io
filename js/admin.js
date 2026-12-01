@@ -2081,18 +2081,218 @@ function openSecurity(){
   secLoadBlocks().then(secLoad);
 }
 
+/* ── 푸시 알림 관리 (2026-12-01) ─────────────────────────────
+   사장님 계정만. 손님 구독 원문은 볼 수 없고(DB 가 막음) 개수·기기 통계만 본다.
+   발송: DB 함수 push_create_send 로 발송을 만들고 → Edge Function push-send 가 실제로 보낸다.
+   광고 표기 '(광고)', 야간(21~08시) 제한, 30분 내 같은 알림 중복 방지는 DB 가 다시 확인한다.
+   기존 사장님용 새 주문 ntfy 알림과는 별개다 (그대로 유지). */
+var PUSH_FN_URL = SB_URL + "/functions/v1/push-send";
+var pushAdm = { stats: null, sends: [], bound: false, busy: false };
+var PUSH_STATUS = { queued: ["보내는 중", "q"], scheduled: ["예약됨", "s"], sending: ["보내는 중", "q"], done: ["완료", "d"], canceled: ["취소됨", "c"], failed: ["실패", "f"] };
+
+function pushBar(t, bad){ var el = $("#pushMsgBar"); if (!el) return; el.textContent = t || ""; el.hidden = !t; el.classList.toggle("bad", !!bad); }
+function pushLink(){ var v = $("#pfLink").value; return v === "custom" ? (String($("#pfCustom").value || "").trim() || "/") : v; }
+function pushTitlePreview(){
+  var t = String($("#pfTitle").value || "").trim().replace(/^\(광고\)\s*/, "");
+  return ($("#pfKind").value === "ad" ? "(광고) " : "") + (t || "제목");
+}
+function pushRenderPreview(){
+  $("#pvTitle").textContent = pushTitlePreview();
+  $("#pvBody").textContent = String($("#pfBody").value || "").trim() || "내용";
+  $("#pfCount").textContent = String($("#pfBody").value || "").length + " / 300";
+  $("#pfCustomWrap").hidden = $("#pfLink").value !== "custom";
+  $("#pfKindHelp").textContent = $("#pfKind").value === "ad"
+    ? "제목 앞에 (광고)가 붙고, 밤 9시~아침 8시에는 보낼 수 없어요."
+    : "할인·행사 내용이 들어가면 광고예요. 휴무·영업시간처럼 순수한 안내만 이 종류로 보내 주세요.";
+}
+function pushStamp(iso){ return iso ? secStamp(iso).slice(0, 16) : "—"; }
+
+function pushLoad(){
+  if (isStaff() || !sbOn()) return Promise.resolve();
+  return Promise.all([
+    sbRpc("push_stats", {}),
+    sbCall("push_sends?select=*&order=id.desc&limit=30")
+  ]).then(function(r){
+    pushAdm.stats = r[0] || {}; pushAdm.sends = r[1] || [];
+    pushBar("");
+    renderPush();
+  }, function(e){
+    pushBar(e && (e.status === 404 || e.status === 400) ? "푸시 알림 DB가 아직 준비되지 않았어요. (DB 반영 후 사용할 수 있어요)" : "푸시 정보를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.", true);
+  });
+}
+function renderPush(){
+  var s = pushAdm.stats || {};
+  $("#pushSums").innerHTML =
+      '<div class="sum hot"><b>' + money(s.total || 0) + '</b><span>전체 구독자</span></div>'
+    + '<div class="sum"><b>' + money(s.ios || 0) + '</b><span>아이폰</span></div>'
+    + '<div class="sum"><b>' + money(s.android || 0) + '</b><span>안드로이드</span></div>'
+    + '<div class="sum"><b>' + money((s.desktop || 0) + (s.other || 0)) + '</b><span>PC·기타</span></div>';
+  var notes = [];
+  if (s.night_now) notes.push("🌙 지금은 밤 9시~아침 8시라 광고 알림을 보낼 수 없어요 (예약은 아침 8시 이후로).");
+  if (s.opt_out_30d) notes.push("최근 30일 해지 " + s.opt_out_30d + "명");
+  if (s.reconfirm_due) notes.push("동의 2년이 다 된 구독자 " + s.reconfirm_due + "명 — 재동의 확인이 필요해요");
+  $("#pushTestInfo").textContent = (s.test ? "테스트 기기 " + s.test + "대 등록됨. " : "")
+    + "이 폰을 테스트 기기로 등록하면 ‘내 폰으로 테스트’ 알림을 받아요. 아이폰은 사장님 화면도 홈 화면에 추가한 뒤 열어야 해요.";
+  var hist = pushAdm.sends.map(function(d){
+    var st = PUSH_STATUS[d.status] || [d.status, ""];
+    var rate = d.success ? Math.round((d.clicks || 0) * 100 / d.success) : 0;
+    return '<article class="phrow p-' + esc(st[1]) + '">'
+      + '<div class="ph1"><b class="phst">' + esc(st[0]) + '</b>'
+      + (d.target === "test" ? '<span class="phtag">테스트</span>' : '') + (d.kind === "info" ? '<span class="phtag">안내</span>' : '')
+      + '<span class="pht">' + esc(d.status === "scheduled" ? "예약 " + pushStamp(d.scheduled_at) : pushStamp(d.started_at || d.created_at)) + '</span></div>'
+      + '<div class="ph2"><b>' + esc(d.title) + '</b><span>' + esc(d.body) + '</span></div>'
+      + '<div class="ph3">' + (d.status === "done" || d.status === "failed"
+          ? '보냄 <b>' + money(d.total) + '</b> · 성공 <b>' + money(d.success) + '</b> · 실패 <b>' + money(d.fail) + '</b> · 클릭 <b>' + money(d.clicks) + '</b>' + (d.success ? ' (' + rate + '%)' : '')
+          : '열 화면 ' + esc(d.url)) + (d.error ? ' · <em>' + esc(d.error) + '</em>' : '') + ' · ' + esc(d.created_by || "") + '</div>'
+      + ((d.status === "scheduled" || d.status === "queued") ? '<div class="ph4">'
+          + (d.status === "queued" ? '<button type="button" data-pushgo="' + d.id + '">지금 보내기</button>' : '')
+          + '<button type="button" class="cx" data-pushcancel="' + d.id + '">' + (d.status === "scheduled" ? "예약 취소" : "취소") + '</button></div>' : '')
+      + '</article>';
+  }).join("");
+  $("#pushHistory").innerHTML = (notes.length ? '<p class="secnote">' + notes.map(esc).join("<br>") + '</p>' : '')
+    + (hist || '<div class="empty"><b>보낸 알림이 없어요</b><span>위에서 알림을 써서 보내 보세요</span></div>');
+}
+
+/* 실제 발송 — Edge Function 이 사장님 로그인 토큰으로 다시 확인한 뒤 보낸다 */
+function pushFire(id){
+  return fetch(PUSH_FN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "apikey": SB_KEY, "Authorization": "Bearer " + (sbToken || "") },
+    body: JSON.stringify({ send_id: id })
+  }).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ j.httpStatus = r.status; return j; }); });
+}
+function pushConfirm(opts){
+  var box = $("#pushConfirm");
+  var s = pushAdm.stats || {};
+  var who = opts.target === "test" ? "내 테스트 기기 " + (s.test || 0) + "대" : "구독자 " + money(s.total || 0) + "명";
+  box.innerHTML = '<div class="cxcard" role="dialog" aria-modal="true" aria-labelledby="pcTitle">'
+    + '<div class="cxhead" id="pcTitle">' + (opts.when ? "⏰ 이대로 예약할까요?" : opts.target === "test" ? "📱 테스트로 보낼까요?" : "📣 정말 보낼까요?") + '</div>'
+    + '<div class="pcsum"><div><span>받는 사람</span><b>' + esc(who) + '</b></div>'
+    + '<div><span>보내는 시간</span><b>' + esc(opts.when ? opts.whenText : "지금 바로") + '</b></div>'
+    + '<div><span>누르면 열 화면</span><b>' + esc(opts.url) + '</b></div></div>'
+    + '<div class="ppreview"><img src="assets/icons/icon-192.png" alt=""><div><b>' + esc(opts.titleView) + '</b><span>' + esc(opts.body) + '</span><em>huns-fruit.github.io</em></div></div>'
+    + (opts.target === "all" && !opts.when ? '<p class="cxp">보낸 알림은 <b>되돌릴 수 없어요.</b> 내용을 한 번 더 확인해 주세요.</p>' : '')
+    + '<div class="pcbtns"><button type="button" class="cxno" id="pcNo">그만두기</button><button type="button" class="go" id="pcYes">' + (opts.when ? "예약하기" : "보내기") + '</button></div></div>';
+  box.hidden = false;
+  return new Promise(function(res){
+    function done(v){ box.hidden = true; box.innerHTML = ""; res(v); }
+    box.onclick = function(e){ if (e.target === box || e.target.closest("#pcNo")) done(false); else if (e.target.closest("#pcYes")) done(true); };
+    try { $("#pcYes").focus(); } catch(e){}
+  });
+}
+function pushSend(target, scheduled){
+  if (pushAdm.busy) return;
+  var title = String($("#pfTitle").value || "").trim(), body = String($("#pfBody").value || "").trim();
+  if (!title || !body){ toast("제목과 내용을 써 주세요"); return; }
+  var kind = $("#pfKind").value, url = pushLink(), when = null, whenText = "";
+  if (!/^\/(?!\/)/.test(url)){ toast("열 화면 주소는 / 로 시작하는 소매몰 안 주소만 돼요"); return; }
+  if (scheduled){
+    var v = $("#pfWhen").value;
+    if (!v){ toast("예약 시간을 골라 주세요"); $("#pfWhen").focus(); return; }
+    var d = new Date(v);
+    if (isNaN(d) || d.getTime() < Date.now() + 60000){ toast("예약 시간은 지금보다 1분 이상 뒤로 골라 주세요"); return; }
+    when = d.toISOString(); whenText = secStamp(when).slice(0, 16);
+  }
+  var opts = { target: target, when: when, whenText: whenText, url: url, titleView: (kind === "ad" ? "(광고) " : "") + title.replace(/^\(광고\)\s*/, ""), body: body };
+  pushConfirm(opts).then(function(yes){
+    if (!yes) return;
+    pushAdm.busy = true;
+    var create = function(force){
+      return sbRpc("push_create_send", { p_title: title, p_body: body, p_url: url, p_kind: kind, p_target: target,
+                                         p_scheduled_at: when, p_force: !!force });
+    };
+    create(false).then(function(r){
+      if (r && !r.ok && r.code === "duplicate"){
+        if (!window.confirm((r.msg || "30분 안에 같은 알림을 이미 보냈어요") + "\n그래도 한 번 더 보낼까요?")) return null;
+        return create(true);
+      }
+      return r;
+    }).then(function(r){
+      if (!r) return;
+      if (!r.ok){ warnSaveFail(r.msg || "알림을 만들지 못했어요"); return; }
+      if (when){ toast("⏰ 예약했어요 · " + whenText); return; }
+      toast(target === "test" ? "📱 테스트 알림을 보내는 중…" : "📣 보내는 중…");
+      return pushFire(r.id).then(function(j){
+        if (j && j.ok) toast("✅ 보냈어요 · " + (j.targets || 0) + "대");
+        else warnSaveFail("발송이 끝나지 않았어요 (" + ((j && (j.code || j.error)) || j.httpStatus) + "). 발송 내역에서 ‘지금 보내기’로 다시 시도해 주세요.");
+      }, function(){ warnSaveFail("발송 서버에 연결하지 못했어요. 발송 내역에서 ‘지금 보내기’로 다시 시도해 주세요."); });
+    }).catch(function(){ warnSaveFail("알림을 만들지 못했어요. 인터넷 연결을 확인해 주세요."); })
+      .then(function(){ pushAdm.busy = false; return pushLoad(); });
+  });
+}
+function pushRegisterTest(){
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)){
+    warnSaveFail("이 브라우저는 알림을 받을 수 없어요. 아이폰은 사장님 화면을 홈 화면에 추가해서 열어 주세요."); return;
+  }
+  var perm = Notification.requestPermission();
+  Promise.all([perm && perm.then ? perm : Promise.resolve(perm),
+               navigator.serviceWorker.register("/sw.js", { scope: "/" }).then(function(){ return navigator.serviceWorker.ready; }),
+               sbRpc("push_public_key", {})]).then(function(r){
+    if (r[0] !== "granted") throw new Error("알림을 허용해 주세요");
+    if (!r[2]) throw new Error("알림 공개키가 아직 설정되지 않았어요");
+    var key = String(r[2]), pad = "=".repeat((4 - key.length % 4) % 4), raw = atob((key + pad).replace(/-/g, "+").replace(/_/g, "/"));
+    var bytes = new Uint8Array(raw.length); for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    return r[1].pushManager.getSubscription().then(function(old){
+      return old || r[1].pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes });
+    });
+  }).then(function(sub){
+    var j = sub.toJSON(), pf = /iPhone|iPad/.test(navigator.userAgent) ? "ios" : /Android/.test(navigator.userAgent) ? "android" : "desktop";
+    return sbRpc("push_subscribe", { p: { endpoint: j.endpoint, keys: j.keys, platform: pf, consent: true } })
+      .then(function(){ return sbRpc("push_register_test_device", { p_endpoint: j.endpoint }); });
+  }).then(function(r){
+    if (r && r.ok){ toast("📱 이 기기를 테스트 기기로 등록했어요"); pushLoad(); }
+    else warnSaveFail("등록하지 못했어요");
+  }).catch(function(e){ warnSaveFail((e && e.message) || "등록하지 못했어요"); });
+}
+function pushBind(){
+  if (pushAdm.bound) return;
+  pushAdm.bound = true;
+  ["pfTitle", "pfBody", "pfKind", "pfLink", "pfCustom"].forEach(function(id){
+    $("#" + id).addEventListener("input", pushRenderPreview);
+    $("#" + id).addEventListener("change", pushRenderPreview);
+  });
+  $("#pfTest").addEventListener("click", function(){ pushSend("test", false); });
+  $("#pfAll").addEventListener("click", function(){ pushSend("all", false); });
+  $("#pfSchedule").addEventListener("click", function(){ pushSend("all", true); });
+  $("#pushRefresh").addEventListener("click", pushLoad);
+  $("#pushRegTest").addEventListener("click", pushRegisterTest);
+  $("#pushHistory").addEventListener("click", function(e){
+    var c = e.target.closest("[data-pushcancel]");
+    if (c){
+      if (!window.confirm("이 알림을 취소할까요?")) return;
+      sbRpc("push_cancel_send", { p_id: Number(c.getAttribute("data-pushcancel")) }).then(pushLoad, function(){ warnSaveFail("취소하지 못했어요"); });
+      return;
+    }
+    var g = e.target.closest("[data-pushgo]");
+    if (g){
+      g.disabled = true;
+      pushFire(Number(g.getAttribute("data-pushgo"))).then(function(j){
+        toast(j && j.ok ? "✅ 보냈어요 · " + (j.targets || 0) + "대" : "보내지 못했어요 (" + ((j && j.code) || "") + ")");
+      }, function(){ toast("발송 서버에 연결하지 못했어요"); }).then(pushLoad);
+    }
+  });
+}
+function openPush(){
+  pushBind();
+  pushRenderPreview();
+  renderPush();
+  pushLoad();
+}
+
 /* ── 탭 ────────────────────────────────── */
 function setTab(t){
-  if (isStaff() && (t === "claims" || t === "security")) t = "orders";
+  if (isStaff() && (t === "claims" || t === "security" || t === "push")) t = "orders";
   state.tab = t;
   $$("#tabs button").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-tab") === t); });
   $("#tabOrders").hidden = t !== "orders";
   $("#tabClaims").hidden = t !== "claims";
   $("#tabProducts").hidden = t !== "products";
   $("#tabSecurity").hidden = t !== "security";
+  $("#tabPush").hidden = t !== "push";
   if (t === "orders") renderOrders();
   else if (t === "claims") renderClaims();
   else if (t === "security") openSecurity();
+  else if (t === "push") openPush();
   else renderProducts();
   window.scrollTo(0, 0);
 }
@@ -2419,6 +2619,7 @@ function applyRole(){
   if (sn) sn.hidden = !isStaff();
   if (an) an.hidden = isStaff();
   var st = $("#secTabBtn"); if (st) st.hidden = isStaff();     /* 보안 로그는 사장님 계정만 */
+  var pt = $("#pushTabBtn"); if (pt) pt.hidden = isStaff();    /* 푸시 알림도 사장님 계정만 */
 }
 
 var booted = false;

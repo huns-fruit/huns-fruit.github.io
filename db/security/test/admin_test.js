@@ -55,6 +55,7 @@ async function run(email){
   if (!flag.includes('확인 필요') || !flag.includes('같은 IP')) errs.push('주문 카드 확인 필요 표시 없음: ' + flag);
   await page.click('#secTabBtn');
   await page.waitForTimeout(800);
+  if (!(await page.evaluate(() => document.getElementById('tabSecurity').getBoundingClientRect().top < 400))) errs.push('보안 탭 내용이 화면 아래로 밀려남');
   const rows = await page.locator('.secrow').count();
   if (rows !== 5) errs.push('기록 줄 수 ' + rows);
   const txt = await page.locator('#secList').innerText();
