@@ -70,7 +70,8 @@ var PRICE_SUPERSEDE = {
   /* 대봉감 4kg 12/1 세일 9,900원 — 공용 DB 에 사장님 페이지로 잡아 둔 12,800원(11/29 revision)이 남아 있어
      그대로 두면 손님 화면에 12,800원이 뜨다. DB 가 아래 옛 가격 그대로일 때만 9,900원을 쓰고,
      사장님이 페이지에서 다른 값으로 고치면 그 값이 이긴다. */
-  "daebong-gift": {was:[15000,12800], price:9900}
+  "daebong-gift": {was:[15000,12800], price:9900},
+  "tangerine-seogwipo-s": {was:16800, price:18800}
 };
 /* 옵션 없는 상품의 한 개 가격 — o = 사장님이 고친 값(공용 DB) */
 /* 11/29 저녁 확정 가격표: 기존 DB 가격만 초기화하고 이후 관리자 수정은 그대로 적용한다. */
@@ -146,6 +147,11 @@ var PRODUCTS = [
      origin:"국내산", desc:"스치딸기 2번 · 1kg", price:22800,
      tip:"냉장 2시간 뒤 드시면 더 달아요", tags:["딸기","스치"]}),
 
+  P({id:"chestnut-1kg-1201", name:"밤", unit:"1kg", cats:["fruit"], img:"chestnut", price:7000, desc:"또 가져왔다!", tags:["밤"]}),
+  P({id:"hongmaehyang-3kg", name:"홍매향", unit:"3kg", cats:["fruit"], price:18000, tags:["홍매향","귤"]}),
+  P({id:"goldkiwi-local-5kg", name:"국내산 골드키위", unit:"5kg", cats:["fruit"], img:"kiwi", origin:"국내산", price:25000, tags:["키위","골드키위"]}),
+  P({id:"lemon-115", name:"레몬", unit:"115과", cats:["fruit"], price:45000, tags:["레몬"]}),
+
   /* ── 수박 3종 — 12/1(화) 세일 (2026-11-30 밤 사장님 스레드 가격표) ──
      B급 1통 9,900 · 정품 5.5kg 1통 15,000 · 정품 6.5kg 1통 18,000. 딸기 5종 바로 다음에 노출한다 (12/1 사장님: 오늘의 행사는 딸기가 맨 처음).
      따로 잡은 수량은 없다 — 남은 수량은 사장님이 사장님 페이지에서 직접 고친다. */
@@ -174,12 +180,12 @@ var PRODUCTS = [
   P({id:"tangerine-seogwipo-m", name:"서귀포 감귤 B급", unit:"5kg · M", cats:["fruit"], img:"tangerine",
      grade:"B", origin:"제주 서귀포", price:12800, startsOnSale:true}),
   P({id:"tangerine-wimi-m", name:"위미 감귤", unit:"5kg · M", cats:["fruit"], img:"tangerine", origin:"제주 위미", price:16800, tags:["귤 감귤"]}),
-  P({id:"tangerine-seogwipo-s", name:"서귀포 감귤 B급", unit:"5kg · S", cats:["fruit"], img:"tangerine", grade:"B", origin:"제주 서귀포", price:16800, tags:["귤 감귤"]}),
+  P({id:"tangerine-seogwipo-s", name:"서귀포 감귤 B급", unit:"5kg · S", cats:["fruit"], img:"tangerine", grade:"B", origin:"제주 서귀포", price:18800, tags:["귤 감귤"]}),
   P({id:"apple-15", name:"안동 부사사과", unit:"15알", cats:["fruit"], img:"apple", grade:"normal",
      origin:"안동", desc:"가정용 15알", price:7900, tip:"흐르는 물에 씻어 껍질째 드세요", tags:["사과 부사"]}),
-  /* 2026-12-01 사장님: 부유 단감 20알 → 15알 (가격 7,900원 그대로) */
-  P({id:"persimmon", name:"부유 단감", unit:"15알", cats:["fruit"], img:"persimmon", grade:"home",
-     badges:[["정품","fresh"]], origin:"국내산", desc:"아삭한 부유 단감 15알", price:7900, tags:["감 부유"]}),
+  /* 2026-12-01 저녁: 단감 20알 7,900원 */
+  P({id:"persimmon", name:"부유 단감", unit:"20알", cats:["fruit"], img:"persimmon", grade:"home",
+     badges:[["정품","fresh"]], origin:"국내산", desc:"아삭한 부유 단감 20알", price:7900, tags:["감 부유"]}),
   P({id:"banana-deal", name:"바나나", unit:"1송이", cats:["deal"], img:"banana", grade:"normal",
      badges:[["행사","hot"]], origin:"베트남/필리핀산", desc:"일반 바나나 · 1송이 1,000원", price:1000, stock:8,
      tip:"노랗게 익으면 냉장 보관하세요", tags:["일반 바나나 행사"]}),
