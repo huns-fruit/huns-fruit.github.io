@@ -349,6 +349,9 @@ var PRODUCTS = [
   P({id:"tomato", name:"완숙 토마토", unit:"5kg · 1번", cats:["fruit"], img:"tomato", grade:"home",
      badges:[], origin:"국내산", desc:"완숙 토마토 1번과", price:15000, tags:["토마토"],
      tip:"상온에서 하루 두면 더 익어요"}),
+  /* 2026-12-01 사장님: 스테비아[복숭아향] 3팩 9,900원 신규 */
+  P({id:"stevia-peach-3", name:"스테비아 [복숭아향]", unit:"3팩", cats:["fruit"], img:"tomato",
+     badges:[], desc:"달콤한 복숭아향 스테비아 3팩", price:9900, tags:["스테비아","토마토","방울토마토","복숭아향"]}),
 
   /* ── 신선 채소 ── */
   P({id:"cabbage", endsOnSale:true, name:"배추", unit:"1망 · 55사이즈 정품", cats:["veg"], img:"cabbage",
@@ -373,6 +376,8 @@ var PRODUCTS = [
   P({id:"potato", name:"감자", unit:"1봉지", cats:["veg"], img:"potato", badges:[], origin:"국내산", desc:"1봉지", price:3000, tags:["감자"]}),
   P({id:"carrot", name:"흙당근", unit:"1봉지", cats:["veg"], img:"carrot", badges:[], origin:"국내산", desc:"흙 묻은 당근", price:3500, tags:["당근"]}),
   P({id:"mu", name:"무", unit:"1개", cats:["veg"], img:"mu", badges:[], origin:"국내산", desc:"1개", price:2500, tags:["무"]}),
+  /* 2026-12-01 사장님: 제주 콜라비 1개 1,000원 신규 */
+  P({id:"kohlrabi-jeju", name:"제주 콜라비", unit:"1개", cats:["veg"], badges:[], origin:"제주산", desc:"아삭하고 달큰한 제주 콜라비 1개", price:1000, tags:["콜라비"]}),
   P({id:"onion", name:"양파", unit:"1봉 (1.5kg)", cats:["veg"], img:"onion", badges:[], origin:"국내산", desc:"1.5kg 봉", price:3980, tags:["양파"]}),
   P({id:"lettuce", name:"양상추", unit:"1통", cats:["veg"], img:"lettuce", badges:[], origin:"국내산", desc:"1통", price:2000, tags:["상추"]}),
   P({id:"sangchu", name:"상추", unit:"1봉지", cats:["veg"], img:"sangchu", badges:[], origin:"국내산", desc:"1봉지", price:2000, tags:["상추"]}),
