@@ -21,6 +21,7 @@
             : /DaumApps/.test(UA) ? "daum" : /; wv\)/.test(UA) ? "webview" : "";
   var iosBrowser = !isIOS ? "" : /CriOS/.test(UA) ? "chrome" : /EdgiOS/.test(UA) ? "edge" : /FxiOS/.test(UA) ? "firefox"
                  : /Whale/.test(UA) ? "whale" : "safari";
+  var safari26 = isIOS && iosBrowser === "safari" && (function(){ var m = UA.match(/Version\/(\d+)/); return m && Number(m[1]) >= 26; })();
   function standalone(){
     try { return !!(navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches)); } catch(e){ return false; }
   }
@@ -101,6 +102,8 @@
       if (ev.target === sheet || ev.target.closest("[data-pclose]")) { closeSheet(); return; }
       if (ev.target.closest("#pushAgreeBtn")) { onAgree(); return; }
       if (ev.target.closest("#pushOffBtn")) { onOff(); return; }
+      if (ev.target.closest("#a2Show")) { showArrow(); return; }
+      if (ev.target.closest("#a2Skip")) { skipA2hs(); return; }
     });
     sheet.addEventListener("change", function(ev){
       if (ev.target.id === "pushAgreeCk") { var b = document.getElementById("pushAgreeBtn"); if (b) b.disabled = !ev.target.checked; }
@@ -152,7 +155,15 @@
           : '<ol class="psteps"><li>화면 오른쪽 위(또는 아래) <b>⋯</b> 메뉴를 눌러요</li><li><b>‘다른 브라우저로 열기’</b> 또는 <b>‘' + (isIOS ? 'Safari로 열기' : '기본 브라우저로 열기') + '’</b>를 눌러요</li><li>열린 화면 위쪽 <b>🔔 특가 알림</b>을 다시 눌러요</li></ol>')
       + '<p class="pnote">주소: <b>' + e$(url.replace(/^https?:\/\//, "")) + '</b></p>');
   }
-  function viewIOS(){
+  /* ── 아이폰: 홈 화면에 추가해드릴까요? ──────────────────
+     아이폰은 웹사이트가 홈 화면에 직접 추가할 수 없다(애플 정책). 그래서 손님이 누를 버튼을 화살표로 가리켜 준다.
+     where: 공유 버튼 위치 — bottom(아이폰 Safari) · bottomRight(iOS 26 Safari ⋯) · topRight(아이패드·아이폰 Chrome 등) */
+  function shareSpot(){
+    if (isIPad) return "topRight";
+    if (iosBrowser !== "safari") return "topRight";
+    return safari26 ? "bottomRight" : "bottom";
+  }
+  function viewIOS(fromDone){
     if (iosVer && iosVer < 16.04){
       openSheet('<h2 id="pushTitle">🔔 특가 알림 받기</h2>'
         + '<p class="plead">아이폰 알림은 <b>iOS 16.4 이상</b>에서 받을 수 있어요. 지금 기기는 iOS ' + e$(String(Math.floor(iosVer)) + "." + String(Math.round((iosVer % 1) * 100))) + '이에요.</p>'
@@ -160,23 +171,67 @@
       return;
     }
     var dev = isIPad ? "아이패드" : "아이폰";
-    var shareIco = '<span class="pshare" aria-hidden="true"></span>';
-    var steps;
-    if (iosBrowser === "safari"){
-      steps = '<li>' + (isIPad ? '화면 <b>위쪽 오른쪽</b>' : '화면 <b>아래쪽 가운데</b>') + '의 공유 버튼 ' + shareIco + ' 을 눌러요'
-            + '<small>안 보이면 주소창 옆 <b>⋯</b>를 누른 뒤 <b>공유</b>를 눌러요 (iOS 26)</small></li>'
-            + '<li>목록을 위로 올려 <b>‘홈 화면에 추가’</b>를 누르고, 오른쪽 위 <b>추가</b>를 눌러요</li>';
-    } else {
-      var bname = { chrome: "Chrome", edge: "Edge", firefox: "Firefox", whale: "웨일" }[iosBrowser] || "브라우저";
-      steps = '<li>' + bname + ' 주소창 오른쪽의 공유 버튼 ' + shareIco + ' 을 눌러요 <small>(없으면 <b>⋯</b> 메뉴 → 공유)</small></li>'
-            + '<li><b>‘홈 화면에 추가’</b>를 누르고 <b>추가</b>를 눌러요<small>목록에 없으면 Safari로 이 주소를 열어 같은 방법으로 해 주세요</small></li>';
-    }
-    openSheet('<h2 id="pushTitle">🔔 ' + dev + '에서 특가 알림 받기</h2>'
-      + '<p class="plead">' + dev + '은 소매몰을 <b>홈 화면에 추가</b>한 뒤 그 아이콘으로 열어야 알림을 받을 수 있어요. (애플 정책)</p>'
-      + '<ol class="psteps">' + steps
-      + '<li>홈 화면에 생긴 <b class="picon">훈이네</b> 아이콘으로 소매몰을 열어요</li>'
-      + '<li>위쪽 <b>🔔 특가 알림</b>을 다시 누르고 동의하면 끝!</li></ol>'
-      + '<p class="pnote">홈 화면에 추가해도 주문 방법은 똑같아요.</p>');
+    var spot = shareSpot();
+    var first = spot === "bottom" ? "화면 <b>아래쪽 가운데</b> 공유 버튼"
+              : spot === "bottomRight" ? "화면 <b>오른쪽 아래 ⋯</b> → <b>공유</b>"
+              : (isIPad && iosBrowser === "safari") ? "화면 <b>위쪽 오른쪽</b> 공유 버튼"
+              : "주소창 <b>오른쪽</b> 공유 버튼";
+    openSheet('<h2 id="pushTitle">📲 홈 화면에 추가해드릴까요?</h2>'
+      + '<p class="plead">홈 화면에 <b class="picon">훈이네</b> 아이콘을 만들면 <b>특가 알림</b>을 받을 수 있고, 다음부터 한 번에 들어올 수 있어요.'
+      + '<small> ' + dev + '은 애플 정책상 손님이 직접 추가해야 해요. 10초면 끝나요.</small></p>'
+      + '<div class="a2steps">'
+      +   '<div><i class="a2n">1</i><span class="a2ico"><span class="pshare"></span></span><p>' + first + '</p></div>'
+      +   '<div><i class="a2n">2</i><span class="a2ico a2row">＋ 홈 화면에 추가</span><p>목록을 올려 <b>홈 화면에 추가</b> → <b>추가</b></p></div>'
+      +   '<div><i class="a2n">3</i><span class="a2ico"><b class="picon">훈이네</b></span><p>홈 화면 아이콘으로 열고 <b>🔔 특가 알림</b> 신청</p></div>'
+      + '</div>'
+      + (iosBrowser !== "safari" ? '<p class="pnote">' + ({ chrome: "Chrome", edge: "Edge", firefox: "Firefox", whale: "웨일" }[iosBrowser] || "이 브라우저") + '에서 ‘홈 화면에 추가’가 안 보이면 Safari로 열어 같은 방법으로 해 주세요.</p>' : '')
+      + '<button type="button" class="pbtn" id="a2Show">방법 보기 (화살표로 알려드려요)</button>'
+      + '<button type="button" class="pbtn ghost2" id="a2Skip">괜찮아요</button>');
+  }
+  /* 공유 버튼 쪽을 가리키는 화살표 안내. 손님이 아무 곳이나 누르면 사라진다 */
+  function showArrow(){
+    closeSheet();
+    var old = document.getElementById("a2hsGuide"); if (old) old.parentNode.removeChild(old);
+    var spot = shareSpot();
+    var g = document.createElement("div");
+    g.id = "a2hsGuide"; g.className = "a2g a2-" + spot; g.setAttribute("role", "dialog"); g.setAttribute("aria-label", "홈 화면에 추가하는 방법");
+    var line1 = spot === "bottom" ? "① 아래 <b>공유 버튼</b>을 누르세요"
+              : spot === "bottomRight" ? "① 오른쪽 아래 <b>⋯</b> → <b>공유</b>를 누르세요"
+              : "① 위쪽 <b>공유 버튼</b>을 누르세요";
+    g.innerHTML = '<div class="a2bubble"><p>' + line1 + ' <span class="pshare"></span></p>'
+      + '<p>② <b>‘홈 화면에 추가’</b> → 오른쪽 위 <b>추가</b></p>'
+      + '<p class="a2small">③ 홈 화면의 <b class="picon">훈이네</b>로 열고 🔔 특가 알림 신청</p>'
+      + '<button type="button" class="a2close">알겠어요</button></div>'
+      + '<div class="a2arrow" aria-hidden="true"></div>';
+    document.body.appendChild(g);
+    function bye(){ if (g.parentNode) g.parentNode.removeChild(g); document.removeEventListener("visibilitychange", onHide); }
+    function onHide(){ if (document.hidden) bye(); }
+    g.addEventListener("click", bye);
+    document.addEventListener("visibilitychange", onHide);
+    var st = readState(); st.a2hsShownAt = Date.now(); saveState(st);
+  }
+  function skipA2hs(){
+    var st = readState(); st.a2hsSkipUntil = Date.now() + 14 * 86400e3; saveState(st);   /* 2주 동안 다시 안 묻기 */
+    closeSheet();
+    var c = document.getElementById("a2hsCard"); if (c) c.parentNode.removeChild(c);
+  }
+  /* 주문 완료 화면에 작게 한 줄 — 아이폰 Safari, 아직 홈 화면 앱이 아니고, 2주 안에 '괜찮아요' 안 누른 손님만 */
+  function afterDone(){
+    try {
+      if (!ready || !isIOS || standalone() || inApp || (iosVer && iosVer < 16.04)) return;
+      if (readState().on || (readState().a2hsSkipUntil || 0) > Date.now()) return;
+      var ok = document.getElementById("doneOk");
+      if (!ok || document.getElementById("a2hsCard")) return;
+      var c = document.createElement("div");
+      c.id = "a2hsCard"; c.className = "a2card";
+      c.innerHTML = '<p><b>📲 홈 화면에 추가해드릴까요?</b><span>특가 알림을 받고, 다음부터 한 번에 주문할 수 있어요</span></p>'
+        + '<div><button type="button" id="a2CardShow">방법 보기</button><button type="button" class="ghost" id="a2CardSkip">괜찮아요</button></div>';
+      ok.parentNode.insertBefore(c, ok);
+      c.addEventListener("click", function(ev){
+        if (ev.target.closest("#a2CardShow")) viewIOS(true);
+        else if (ev.target.closest("#a2CardSkip")) skipA2hs();
+      });
+    } catch(e){}
   }
   function viewUnsupported(){
     openSheet('<h2 id="pushTitle">🔔 특가 알림 받기</h2>'
@@ -247,9 +302,21 @@
     } catch(e){}
   }
 
-  var btn = null;
+  var btn = null, ready = false;
+  /* 서버(공개키·발송 함수)가 준비되기 전에는 버튼을 보여 주지 않는다 — 사이트를 먼저 배포해도 손님 화면은 그대로 */
+  function checkReady(){
+    var cached = null;
+    try { cached = sessionStorage.getItem("hoonie_push_ready"); } catch(e){}
+    if (cached === "1"){ ready = true; return Promise.resolve(true); }
+    return rpc("push_public_key", {}).then(function(k){
+      ready = !!k;
+      if (ready) try { sessionStorage.setItem("hoonie_push_ready", "1"); } catch(e){}
+      return ready;
+    }, function(){ ready = false; return false; });
+  }
   function renderBtn(){
     if (!btn) return;
+    btn.hidden = !ready;
     currentSub().then(function(sub){
       var on = !!(sub && readState().on);
       btn.classList.toggle("on", on);
@@ -261,7 +328,7 @@
     var row = document.querySelector("#viewShop .hd-row");
     if (!row || document.getElementById("pushBtn")) return;
     btn = document.createElement("button");
-    btn.type = "button"; btn.id = "pushBtn"; btn.className = "hd-push";
+    btn.type = "button"; btn.id = "pushBtn"; btn.className = "hd-push"; btn.hidden = true;
     var call = document.getElementById("callBtn");
     row.insertBefore(btn, call || null);
     btn.addEventListener("click", onBtn);
@@ -286,19 +353,22 @@
 
   function start(){
     try { mountBtn(); } catch(e){}
+    setTimeout(function(){ checkReady().then(function(){ renderBtn(); afterDone(); maybeAskStandalone(); }); }, 1200);
     /* 홈 화면 추가용 정보(manifest)가 생겨도 안드로이드가 '앱 설치' 띠를 갑자기 띄우지 않게 — 기존 화면 그대로 */
     window.addEventListener("beforeinstallprompt", function(ev){ try { ev.preventDefault(); } catch(e){} });
     setTimeout(goHash, 600);                     /* 상품 목록이 그려진 뒤 */
     window.addEventListener("hashchange", goHash);
-    /* 아이폰 홈 화면 앱으로 처음 열렸고 아직 신청 전이면 안내를 한 번만 띄워 준다 */
+  }
+  /* 아이폰 홈 화면 앱으로 처음 열렸고 아직 신청 전이면 동의 화면을 한 번만 띄워 준다 */
+  function maybeAskStandalone(){
     try {
-      if (isIOS && standalone() && supported() && !readState().on && !readState().askedStandalone && Notification.permission === "default"){
+      if (ready && isIOS && standalone() && supported() && !readState().on && !readState().askedStandalone && Notification.permission === "default"){
         var s = readState(); s.askedStandalone = 1; saveState(s);
-        setTimeout(viewConsent, 1200);
+        viewConsent();
       }
     } catch(e){}
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 
-  window.hooniePush = { open: onBtn, state: readState };   /* 시험·디버그용 */
+  window.hooniePush = { open: onBtn, state: readState, afterDone: afterDone };   /* afterDone: 주문 완료 화면이 부름 */
 })();

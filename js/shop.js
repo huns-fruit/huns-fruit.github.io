@@ -2424,6 +2424,7 @@ function showDone(ord){
   showView("done");
   window.scrollTo(0,0);
   bindBankCopy();
+  try { if (window.hooniePush && hooniePush.afterDone) hooniePush.afterDone(); } catch(e){}   /* 아이폰: 홈 화면 추가 안내 (push.js) */
   var dc = $("#doneClaim");
   if (dc) dc.addEventListener("click", function(){
     var first = (o.items && o.items.length) ? o.items[0].pid : "";

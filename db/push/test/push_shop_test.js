@@ -55,7 +55,7 @@ async function open(browser, { ua, touch, perm = 'granted', standalone = false, 
   });
   await page.goto(BASE + hash);
   await page.waitForFunction(() => document.getElementById('pushBtn'));
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(1800);   // 서버 준비 확인(1.2초 뒤) 기다림
   return { ctx, page, log };
 }
 const sheetText = (page) => page.locator('#pushSheet').innerText();
@@ -66,12 +66,12 @@ const sheetText = (page) => page.locator('#pushSheet').innerText();
   // ── 1. 아이폰 Safari (홈 화면 추가 전) ──
   let { ctx, page, log } = await open(browser, { ua: UA.iphone, touch: true });
   ok(await page.locator('#pushBtn').isVisible(), '아이폰: 위쪽에 🔔 특가 알림 버튼');
-  ok(log.rpc.length === 0 && !(await page.evaluate(() => navigator.serviceWorker && navigator.serviceWorker.controller)),
-     '처음 열 때는 푸시 관련 요청·서비스 워커 등록이 전혀 없음 (기존 화면 그대로)', log.rpc);
+  ok(log.rpc.length === 1 && log.rpc[0].fn === 'push_public_key' && !(await page.evaluate(() => navigator.serviceWorker.getRegistration('/').then(r => !!r))),
+     '처음 열 때는 준비 확인(읽기) 1번뿐 · 서비스 워커 등록·구독 없음 (기존 화면 그대로)', log.rpc);
   await page.screenshot({ path: 'push_header_iphone.png' });
   await page.click('#pushBtn');
   let t = await sheetText(page);
-  ok(t.includes('홈 화면에 추가') && t.includes('아래쪽 가운데') && t.includes('iOS 26'), '아이폰 Safari: 아래쪽 공유 버튼 → 홈 화면에 추가 안내 (iOS 26 메뉴도)', t.slice(0, 200));
+  ok(t.includes('홈 화면에 추가해드릴까요?') && t.includes('아래쪽 가운데'), '아이폰 Safari: 홈 화면 추가 안내 (자세한 시험은 push_ios_test.js)', t.slice(0, 200));
   await page.screenshot({ path: 'push_ios_guide.png' });
   await page.click('[data-pclose]');
   ok(await page.locator('#pushSheet').isHidden(), '닫기 버튼으로 닫힘');
@@ -86,7 +86,7 @@ const sheetText = (page) => page.locator('#pushSheet').innerText();
   ok(t.includes('iOS 16.4 이상') && t.includes('15.7') && t.includes('소프트웨어 업데이트'), 'iOS 15: 업데이트 안내', t.slice(0, 120)); await ctx.close();
   ({ ctx, page } = await open(browser, { ua: UA.iosChrome, touch: true }));
   await page.click('#pushBtn'); t = await sheetText(page);
-  ok(t.includes('Chrome 주소창') && t.includes('홈 화면에 추가'), '아이폰 Chrome: Chrome 공유 버튼 안내', t.slice(0, 120)); await ctx.close();
+  ok(t.includes('주소창 오른쪽') && t.includes('홈 화면에 추가') && t.includes('Safari로 열어'), '아이폰 Chrome: 주소창 공유 버튼 + Safari 안내', t.slice(0, 120)); await ctx.close();
 
   // ── 3. 카카오톡 안에서 연 경우 ──
   ({ ctx, page } = await open(browser, { ua: UA.kakao, touch: true }));
@@ -135,7 +135,7 @@ const sheetText = (page) => page.locator('#pushSheet').innerText();
 
   // ── 6. 아이폰 홈 화면 앱으로 열면 신청 화면을 한 번 띄움 ──
   ({ ctx, page } = await open(browser, { ua: UA.iphone, touch: true, standalone: true }));
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(600);
   t = await page.locator('#pushSheet').isVisible() ? await sheetText(page) : '';
   ok(t.includes('광고성 정보 수신 동의'), '아이폰 홈 화면 앱 첫 실행: 동의 화면 자동 안내(한 번만)'); await ctx.close();
 

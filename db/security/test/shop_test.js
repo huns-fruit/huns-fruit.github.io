@@ -37,6 +37,7 @@ const scenarios = [
         if (r === 'abort') return route.abort('connectionreset');
         return route.fulfill({ status: r.status, contentType: 'application/json', body: JSON.stringify(r.body) });
       }
+      if (url.includes('/rpc/push_public_key')) return route.fulfill({ status: 200, contentType: 'application/json', body: 'null' });   // 읽기 전용 (특가 알림 준비 확인)
       if (url.includes('/rpc/decrement_catalog_stock')) { log.decrement++; return route.fulfill({ status: 204, body: '' }); }
       if (url.includes('/rest/v1/retail_orders')) { log.legacy++; return route.fulfill({ status: 201, body: '' }); }
       log.otherWrites.push(m + ' ' + url);

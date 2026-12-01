@@ -38,3 +38,61 @@ body.psheet-on{overflow:hidden}
 .presult div:first-child{border-top:0}
 .presult span{color:#6B7075;font-weight:700}
 @media (max-width:420px){ .hd-row:has(.hd-push) .hd-branch{display:none} }
+/* ── 아이폰 홈 화면 추가 안내 ── */
+.pcard .pbtn + .pbtn{margin-top:8px}
+.pbtn.ghost2{background:#fff;border:1.5px solid #E4E6E8;color:#555;height:46px;font-size:15px}
+.a2steps{display:grid;gap:8px;margin:4px 0 14px}
+.a2steps > div{display:grid;grid-template-columns:26px 92px 1fr;align-items:center;gap:10px;background:#F7F8F9;border:1px solid #E6E8EA;border-radius:12px;padding:10px 12px}
+.a2n{font-style:normal;width:26px;height:26px;border-radius:50%;background:var(--mint);color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center}
+.a2ico{display:flex;align-items:center;justify-content:center;height:36px;border-radius:9px;background:#fff;border:1px solid #E6E8EA;font-size:12.5px;font-weight:800;color:#1B1B1B;white-space:nowrap}
+.a2ico .pshare{width:20px;height:22px}
+.a2row{color:#007AFF;font-size:12px}
+.a2steps p{margin:0;font-size:14px;line-height:1.45}
+.a2g{position:fixed;inset:0;z-index:1001;background:rgba(17,24,28,.55);cursor:pointer}
+.a2bubble{position:absolute;left:16px;right:16px;max-width:420px;margin:0 auto;background:#fff;border-radius:16px;padding:16px 16px 12px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:15.5px;line-height:1.55;cursor:default}
+.a2bubble p{margin:0 0 6px}
+.a2bubble .a2small{font-size:13.5px;color:#555}
+.a2close{display:block;width:100%;height:46px;margin-top:8px;border-radius:11px;background:var(--mint);color:#fff;font-size:15px;font-weight:800}
+.a2arrow{position:absolute;width:0;height:0;border-left:18px solid transparent;border-right:18px solid transparent}
+.a2arrow::before{content:"";position:absolute;left:-5px;width:10px;height:44px;background:#FFD43B;border-radius:5px}
+/* 아이폰 Safari: 아래 가운데 공유 버튼 */
+.a2-bottom .a2bubble{bottom:calc(96px + env(safe-area-inset-bottom))}
+.a2-bottom .a2arrow{left:50%;margin-left:-18px;bottom:calc(14px + env(safe-area-inset-bottom));border-top:24px solid #FFD43B}
+.a2-bottom .a2arrow::before{bottom:22px}
+/* iOS 26 Safari: 오른쪽 아래 ⋯ */
+.a2-bottomRight .a2bubble{bottom:calc(96px + env(safe-area-inset-bottom))}
+.a2-bottomRight .a2arrow{right:22px;bottom:calc(14px + env(safe-area-inset-bottom));border-top:24px solid #FFD43B}
+.a2-bottomRight .a2arrow::before{bottom:22px}
+/* 아이패드·아이폰 Chrome: 위쪽 오른쪽 */
+.a2-topRight .a2bubble{top:calc(96px + env(safe-area-inset-top))}
+.a2-topRight .a2arrow{right:26px;top:calc(10px + env(safe-area-inset-top));border-bottom:24px solid #FFD43B}
+.a2-topRight .a2arrow::before{top:22px}
+@keyframes a2down{0%,100%{transform:translateY(0)}50%{transform:translateY(10px)}}
+@keyframes a2up{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.a2-bottom .a2arrow,.a2-bottomRight .a2arrow{animation:a2down 1s ease-in-out infinite}
+.a2-topRight .a2arrow{animation:a2up 1s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){ .a2arrow{animation:none!important} }
+.a2card{display:flex;flex-direction:column;gap:10px;margin:4px 0 12px;padding:12px 14px;border-radius:14px;background:#FFF8E6;border:1.5px solid #F4C04E;text-align:left}
+.a2card p{margin:0;display:flex;flex-direction:column;gap:2px}
+.a2card p b{font-size:15px}
+.a2card p span{font-size:13px;color:#6B5A2E}
+.a2card div{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}
+.a2card button{height:44px;border-radius:10px;background:var(--mint);color:#fff;font-size:14.5px;font-weight:800}
+.a2card button.ghost{background:#fff;border:1.5px solid #E4E6E8;color:#555}
+/* 화살표를 사진 위에서도 잘 보이게: 크게 + 흰 테두리·그림자 */
+.a2arrow{border-left-width:24px;border-right-width:24px;filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff) drop-shadow(0 3px 6px rgba(0,0,0,.45))}
+.a2arrow::before{left:-7px;width:14px;height:60px;border-radius:7px}
+.a2-bottom .a2arrow{margin-left:-24px;border-top-width:32px}
+.a2-bottom .a2arrow::before,.a2-bottomRight .a2arrow::before{bottom:30px}
+.a2-bottomRight .a2arrow{right:18px;border-top-width:32px}
+.a2-topRight .a2arrow{right:22px;border-bottom-width:32px}
+.a2-topRight .a2arrow::before{top:30px}
+.a2-bottom .a2bubble,.a2-bottomRight .a2bubble{bottom:calc(112px + env(safe-area-inset-bottom))}
+.a2-topRight .a2bubble{top:calc(112px + env(safe-area-inset-top))}
+.a2steps > div{grid-template-columns:26px 108px 1fr}
+.a2row{font-size:11.5px;letter-spacing:-.3px}
+/* 주문 완료 화면 기본 버튼 모양(.done .ghost 등)이 카드 안 버튼에 섞이지 않게 */
+.done .a2card div{align-items:stretch}
+.done .a2card button,.done .a2card button.ghost{margin:0;width:100%;height:44px;min-height:0;padding:0 10px;border-radius:10px;font-size:14.5px;font-weight:800;box-shadow:none}
+.done .a2card button{background:var(--mint);color:#fff;border:0}
+.done .a2card button.ghost{background:#fff;border:1.5px solid #E4E6E8;color:#555}
