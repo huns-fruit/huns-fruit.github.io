@@ -385,9 +385,9 @@ var PRODUCTS = [
   /* 2026-12-01 오후 사장님: 두부·콩나물 이름·가격이 안 맞았던 것을 새 단가표로 바로잡고 다시 판다.
      기존 품목은 과거 주문을 위해 id 를 그대로 두고, 새 품목 4종(해천수 1kg · 강릉심해 900g/550g · 강릉두부 300g)을 더했다.
      새 품목의 원산지는 아직 받지 않아 비워 두었다. */
-  P({id:"gangneung-tofu-850g", name:"강릉두부", unit:"850g", cats:["veg"], origin:"외국산(미국·캐나다·호주 등)", price:2900, tags:["두부","강릉두부"]}),
+  P({id:"gangneung-tofu-850g", name:"강릉두부", unit:"850g", cats:["veg"], origin:"외국산(미국·캐나다·호주 등)", price:2700, tags:["두부","강릉두부"]}),
   P({id:"gangneung-tofu-domestic-300g", name:"강릉두부 국산", unit:"300g", cats:["veg"], origin:"국산", price:2900, tags:["두부","국산두부","강릉두부"]}),
-  P({id:"gangneung-chodang-tofu-550g", name:"강릉초당두부", unit:"550g", cats:["veg"], origin:"외국산(미국·캐나다·중국 등)", price:2900, tags:["두부","초당두부"]}),
+  P({id:"gangneung-chodang-tofu-550g", name:"강릉초당두부", unit:"550g", cats:["veg"], origin:"외국산(미국·캐나다·중국 등)", price:2700, tags:["두부","초당두부"]}),
   P({id:"dotori-muk-400g", name:"도토리묵", unit:"400g", cats:["veg"], price:1300, tags:["묵","도토리묵"]}),
   P({id:"gangneung-soft-tofu-350g", name:"강릉순두부", unit:"350g", cats:["veg"], origin:"외국산(미국·호주·캐나다 등)", price:600, tags:["두부","순두부"]}),
   P({id:"gangneung-chodang-soft-tofu-400g", name:"강릉초당순두부", unit:"400g", cats:["veg"], origin:"외국산(미국·캐나다·중국 등)", price:1800, tags:["두부","순두부","초당순두부"]}),
