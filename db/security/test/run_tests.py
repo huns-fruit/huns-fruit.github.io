@@ -321,6 +321,55 @@ def _():
     r = as_role("anon", "insert into retail_orders(id,data) values ('HN20261201-777777', %s::jsonb)" % lit(json.dumps(order())), check=False)
     assert r.returncode != 0 and "too fast" in r.stderr, r.stderr
 
+@test("직원: 사장님 화면과 같은 '있으면 고치고 없으면 넣기' 방식으로 상태 변경 가능 · 취소는 막힘")
+def _():
+    o = order(); place(o); no = o["no"]
+    d = json.loads(q("select data from retail_orders where id='%s'" % no))
+    def upsert(status, email="daon1531@naver.com"):
+        d2 = dict(d, status=status)
+        return as_role("authenticated", "insert into retail_orders(id,data,status,created_at,updated_at) values (%s,%s::jsonb,%s,now(),now()) "
+                       "on conflict (id) do update set data=excluded.data,status=excluded.status,created_at=excluded.created_at,updated_at=excluded.updated_at"
+                       % (lit(no), lit(json.dumps(d2, ensure_ascii=False)), lit(status)), email=email, check=False)
+    r = upsert("accepted"); assert r.returncode == 0, r.stderr
+    r = upsert("delivering"); assert r.returncode == 0, r.stderr
+    r = upsert("canceled"); assert r.returncode != 0 and "취소" in r.stderr, r.stderr
+    # 직원이 없는 주문을 새로 넣는 것은 여전히 막힘
+    r = as_role("authenticated", "insert into retail_orders(id,data,status) values ('HN20261201-999999','{}','received')", email="daon1531@naver.com", check=False)
+    assert r.returncode != 0 and "새로 넣을 수 없" in r.stderr, r.stderr
+    # 사장님 upsert 취소는 되고 기록됨
+    r = upsert("canceled", email="hhh3350@naver.com"); assert r.returncode == 0, r.stderr
+    acts = q("select string_agg(action||'@'||actor, ' / ' order by id) from order_security_log where kind='admin'")
+    assert acts == "상태 변경 received→accepted@daon1531@naver.com / 상태 변경 accepted→delivering@daon1531@naver.com / 주문 취소@hhh3350@naver.com", acts
+
+@test("예전 화면 재전송(같은 주문번호): '너무 빠름'이 아니라 중복(409)으로 끝나 '이미 접수됨'으로 처리")
+def _():
+    o = order()
+    body = "insert into retail_orders(id,data) values (%s, %s::jsonb)" % (lit(o["no"]), lit(json.dumps(o, ensure_ascii=False)))
+    as_role("anon", body)
+    r = as_role("anon", body, check=False)
+    assert r.returncode != 0 and "duplicate key" in r.stderr, r.stderr
+    assert q("select count(*) from retail_orders") == "1"
+
+@test("서버 알림: ntfy 형식(https://ntfy.sh/ + topic 본문) · 재시도 응답에도 알림 여부 전달")
+def _():
+    psql("create schema if not exists net; create table if not exists net.sent(url text, body jsonb, headers jsonb); truncate net.sent; "
+         "create or replace function net.http_post(url text, body jsonb, headers jsonb) returns bigint language sql as "
+         "$$ insert into net.sent values (url, body, headers) returning 1::bigint $$;")
+    try:
+        o = order()
+        r = place(o); assert r["ok"] and r["notified"] is False, r          # 주제가 없으면 서버는 안 보냄 → 손님 화면이 보냄
+        assert place(o)["notified"] is False
+        psql("update sec_settings set notify_topic='hoonie-test-topic-123'")
+        backdate(60)
+        o2 = order(items=[{"pid": "pear", "qty": 1, "price": 20000}])
+        r = place(o2); assert r["notified"] is True, r
+        sent = json.loads(q("select json_build_object('url',url,'body',body) from net.sent"))
+        assert sent["url"] == "https://ntfy.sh/" and sent["body"]["topic"] == "hoonie-test-topic-123" and "새 주문" in sent["body"]["message"], sent
+        assert place(o2)["notified"] is True                                  # 재시도: 서버가 이미 보냄 → 손님 화면은 안 보냄
+        assert q("select count(*) from net.sent") == "1"
+    finally:
+        psql("drop schema net cascade")
+
 @test("30일 지난 주문 기록 자동 삭제 · 조작 기록은 1년 보관 · 주문 데이터는 그대로")
 def _():
     o = order(); place(o)

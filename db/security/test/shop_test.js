@@ -13,6 +13,8 @@ const scenarios = [
     expect: { done: true, legacy: 1, decrement: 1, ntfy: 1 } },
   { name: 'E 서버 명단 차단 번호 → 차단 안내 창', rpc: [{ status: 200, body: { ok: false, code: 'blocked_phone', msg: '죄송해요, 이 번호로는 온라인 주문을 받을 수 없어요. 가게(033-765-1531)로 문의해 주세요.' } }],
     expect: { done: false, alert: '이 번호로는', ntfy: 0 } },
+  { name: 'G 첫 응답만 끊기고 재시도로 끝남(서버 알림 없음) → 손님 화면이 사장님 알림을 보냄', rpc: ['abort', { status: 200, body: { ok: true, code: 'retry', notified: false } }],
+    expect: { done: true, ntfy: 1, decrement: 0, sameNo: true } },
   { name: 'F 통신이 끝내 안 됨 → 다시 눌러 달라는 안내, 접수 안 된 것으로 표시', rpc: ['abort', 'abort', 'abort'],
     expect: { done: false, alert: '아직 가게로 전달되지 않았어요', calls: 3 } },
 ];

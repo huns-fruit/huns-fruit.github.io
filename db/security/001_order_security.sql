@@ -284,7 +284,10 @@ begin
   if found then
     if sec_digits(v_exist->>'phone') = v_phone then
       perform sec_log('retry', '재시도 (이미 접수된 주문)', v_no, v_name, v_phone, v_ip, v_ua, v_total, v_sig);
-      return jsonb_build_object('ok', true, 'code', 'retry', 'no', v_no);
+      -- 첫 요청의 응답만 끊긴 경우: 서버 알림을 쓰지 않는 설정이면 손님 화면이 알림을 보내야 사장님이 놓치지 않는다
+      return jsonb_build_object('ok', true, 'code', 'retry', 'no', v_no,
+        'notified', s.notify_topic is not null and s.notify_topic ~ '^[A-Za-z0-9_-]{8,64}$'
+                    and to_regproc('net.http_post') is not null);
     end if;
     perform sec_log('fail', '주문번호 충돌', v_no, v_name, v_phone, v_ip, v_ua, v_total, v_sig);
     return jsonb_build_object('ok', false, 'code', 'conflict', 'msg', '주문번호가 겹쳤어요. 다시 눌러 주세요.');
@@ -409,12 +412,15 @@ begin
 
   -- 4-7. 사장님 폰 알림 (pg_net 과 알림 주제가 있을 때만. 실패해도 주문은 그대로)
   if s.notify_topic is not null and s.notify_topic ~ '^[A-Za-z0-9_-]{8,64}$'
-     and exists (select 1 from pg_extension where extname = 'pg_net') then
+     and to_regproc('net.http_post') is not null then
     begin
+      -- ntfy 는 JSON 으로 보낼 때 주제 주소가 아니라 https://ntfy.sh/ 로 보내고 topic 을 본문에 넣는다
       execute 'select net.http_post(url := $1, body := $2, headers := $3)'
-        using 'https://ntfy.sh/' || s.notify_topic,
-              jsonb_build_object('message', '새 주문이 접수됐어요. 사장님 페이지에서 확인해 주세요.'),
-              jsonb_build_object('Title', 'Hoonie Dangu New Order', 'Priority', 'high', 'Tags', 'bell,strawberry');
+        using 'https://ntfy.sh/',
+              jsonb_build_object('topic', s.notify_topic, 'title', '훈이네 단구점 새 주문', 'priority', 4,
+                                 'tags', jsonb_build_array('bell', 'strawberry'),
+                                 'message', '새 주문이 접수됐어요. 사장님 페이지에서 확인해 주세요.'),
+              jsonb_build_object('Content-Type', 'application/json');
       v_notified := true;
     exception when others then v_notified := false;
     end;
@@ -436,6 +442,8 @@ begin
   -- 손님(anon) 요청이 테이블에 직접 넣을 때만. place_order 안에서 넣는 주문·사장님 쓰기는 손대지 않는다.
   -- (SECURITY DEFINER 안에서는 current_user 가 함수 소유자라서, 요청의 JWT 역할로 판단한다)
   if coalesce(auth.jwt()->>'role', '') <> 'anon' or current_setting('huns.place_order', true) = '1' then return new; end if;
+  -- 예전 화면의 재전송(같은 주문번호): 손대지 않고 넘기면 기본키 중복(409)이 나고, 예전 화면은 그걸 '이미 접수됨'으로 본다.
+  if exists (select 1 from retail_orders where id = new.id) then return new; end if;
   select * into s from sec_settings where id = 1;
   v_phone := sec_digits(new.data->>'phone');
   v_ms := (extract(epoch from clock_timestamp()) * 1000)::bigint;
@@ -490,7 +498,9 @@ begin
       raise exception '직원 계정은 주문 내용을 고칠 수 없어요' using errcode = '42501';
     end if;
   end if;
-  if tg_op = 'INSERT' then
+  -- 사장님 화면은 상태를 바꿀 때 '있으면 고치고 없으면 넣기'(INSERT … ON CONFLICT DO UPDATE)로 보낸다.
+  -- 이때도 INSERT 트리거가 먼저 불리므로, 이미 있는 주문이면 통과시키고 아래 UPDATE 검사에 맡긴다.
+  if tg_op = 'INSERT' and not exists (select 1 from retail_orders where id = new.id) then
     raise exception '직원 계정은 주문을 새로 넣을 수 없어요' using errcode = '42501';
   end if;
   return new;

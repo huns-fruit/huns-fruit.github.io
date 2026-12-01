@@ -2289,8 +2289,9 @@ async function pay(){
   state.orders.unshift(ord);
   rememberMyOrder(ord.no);
   saveOrders();
-  /* 사장님 폰 새 주문 푸시 — 서버가 이미 보냈으면(notified) 다시 보내지 않는다. 재시도(retry)는 이미 알림이 간 주문이다. */
-  if (!sent.notified && sent.code !== "retry") pushNewOrderAlert(ord);
+  /* 사장님 폰 새 주문 푸시 — 서버가 이미 보냈으면(notified) 다시 보내지 않는다.
+     재시도(retry)도 보낸다: 첫 요청의 응답만 끊긴 경우 아직 아무도 알림을 안 보냈을 수 있다(중복 알림이 놓치는 것보다 낫다). */
+  if (!sent.notified) pushNewOrderAlert(ord);
   saveRecent();
   decStock(sent.via !== "rpc");   /* 서버 함수로 접수되면 재고는 서버가 줄였다 */
   showDone(ord);
