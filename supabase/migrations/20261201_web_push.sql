@@ -120,7 +120,7 @@ create or replace function public.push_subscribe(
   p_endpoint text, p_p256dh text, p_auth text,
   p_platform text default null, p_ua text default null,
   p_consent_ad boolean default false, p_consent_version text default null,
-  p_is_test boolean default false, p_secret uuid default null
+  p_is_test boolean default false, p_secret uuid default null   -- p_is_test 는 무시(예전 호출 호환용)
 ) returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   r public.push_subscriptions;
@@ -144,16 +144,16 @@ begin
       consent_ad = p_consent_ad or (consent_ad and revoked_at is null),
       consent_at = case when p_consent_ad then now() else consent_at end,
       consent_version = case when p_consent_ad then p_consent_version else consent_version end,
-      revoked_at = null, is_test = is_test or p_is_test, fail_count = 0, updated_at = now()
+      revoked_at = null, fail_count = 0, updated_at = now()   -- is_test 는 손님 쪽에서 못 바꾼다(관리자 함수만)
     where id = r.id returning * into r;
     if p_consent_ad then
       insert into public.push_consent_log(subscription_id, action, consent_version, ua)
       values (r.id, case when was_consent then 'reconsent' else 'consent' end, p_consent_version, left(p_ua,300));
     end if;
   else
-    insert into public.push_subscriptions(endpoint, p256dh, auth, platform, ua, consent_ad, consent_at, consent_version, is_test)
+    insert into public.push_subscriptions(endpoint, p256dh, auth, platform, ua, consent_ad, consent_at, consent_version)
     values (p_endpoint, p_p256dh, p_auth, p_platform, left(p_ua,300), p_consent_ad,
-            case when p_consent_ad then now() end, case when p_consent_ad then p_consent_version end, p_is_test)
+            case when p_consent_ad then now() end, case when p_consent_ad then p_consent_version end)
     returning * into r;
     insert into public.push_consent_log(subscription_id, action, consent_version, ua)
     values (r.id, case when p_consent_ad then 'consent' else 'push_only' end, p_consent_version, left(p_ua,300));

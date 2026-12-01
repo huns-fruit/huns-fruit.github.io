@@ -44,7 +44,7 @@ var PushAdmin = (function(){
       +   '<div class="pa-row"><label>알림 종류</label><select id="paKind">'
       +     '<option value="ad">특가·행사 (광고 수신 동의한 손님 전체)</option>'
       +     '<option value="restock">재입고 알림 (그 상품 재입고 신청한 손님)</option>'
-      +     '<option value="interest">관심 상품 알림 (그 상품 관심 담은 손님)</option></select></div>'
+      +     '<option value="interest">관심 상품 알림 (관심 담고 광고 수신 동의한 손님)</option></select></div>'
       +   '<div class="pa-row"><label>상품 고르기 (고르면 이름·가격·사진·링크가 자동으로 들어가요)</label><select id="paProd"><option value="">— 상품 없이 직접 쓰기 —</option></select></div>'
       +   '<div class="pa-row"><label>제목 (맨 앞에 "(광고) 훈이네과일야채"가 자동으로 붙어요)</label><input id="paTitle" maxlength="70" placeholder="딸기 폭탄세일!"></div>'
       +   '<div class="pa-row"><label>내용</label><textarea id="paBody" maxlength="200" placeholder="딸기 500g 8,500원! 한정수량, 소진 시 종료."></textarea></div>'
@@ -105,7 +105,7 @@ var PushAdmin = (function(){
   function finalTitle(){
     var t = $("#paTitle").value.trim().replace(/^\(광고\)\s*/, "");
     var k = $("#paKind").value;
-    if (k === "ad" || mode() === "test"){
+    if (k === "ad" || k === "interest" || mode() === "test"){
       if (t.indexOf("훈이네") < 0) t = "훈이네과일야채 " + t;
       t = "(광고) " + t;
     }
@@ -113,7 +113,7 @@ var PushAdmin = (function(){
   }
   function finalBody(){
     var b = $("#paBody").value.trim(), k = $("#paKind").value;
-    if ((k === "ad" || mode() === "test") && b.indexOf("수신거부") < 0) b += "\n수신거부: 사이트 하단 '알림 설정'";
+    if ((k === "ad" || k === "interest" || mode() === "test") && b.indexOf("수신거부") < 0) b += "\n수신거부: 사이트 하단 '알림 설정'";
     return b;
   }
 
@@ -188,7 +188,12 @@ var PushAdmin = (function(){
       toast(window.PushClient && PushClient.ios && !PushClient.standalone ? "아이폰은 이 화면을 홈 화면에 추가한 뒤 그 아이콘으로 열어서 등록해 주세요" : "이 브라우저는 알림을 받을 수 없어요");
       return;
     }
-    PushClient.registerTestDevice().then(function(){ toast("이 기기를 시험 기기로 등록했어요"); paintTest(); refreshCount(); load(); },
+    PushClient.registerTestDevice().then(function(s){
+      return call("mark-test", { endpoint: s.endpoint, on: true }).then(function(r){
+        if (!r.ok) throw new Error("서버에서 기기를 못 찾았어요");
+        s.test = true; try { localStorage.setItem("hoonie_push_sub_v1", JSON.stringify(s)); } catch(e){}
+      });
+    }).then(function(){ toast("이 기기를 시험 기기로 등록했어요"); paintTest(); refreshCount(); load(); },
       function(e){ toast(e && e.denied ? "알림이 차단돼 있어요. 브라우저 설정에서 허용해 주세요" : "등록 실패: " + (e && e.message)); });
   }
   function paintTest(){
@@ -247,6 +252,7 @@ var PushAdmin = (function(){
 
   function render(){
     if (!built) build();
+    if (window.PushClient && PushClient.prepare) PushClient.prepare();   /* 아이폰: 버튼 누를 때 바로 구독되게 미리 준비 */
     preview(); load();
   }
   return { render: render };

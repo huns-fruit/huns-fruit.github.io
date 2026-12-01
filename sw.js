@@ -42,7 +42,8 @@ self.addEventListener("notificationclick", function(e){
     for (var i = 0; i < list.length; i++){
       var c = list[i];
       if (c.url.indexOf(base()) === 0 && "navigate" in c){
-        return c.navigate(u).then(function(w){ return w && w.focus(); });
+        return c.navigate(u).then(function(w){ return w ? w.focus() : self.clients.openWindow(u); })
+          .catch(function(){ return self.clients.openWindow(u); });
       }
     }
     return self.clients.openWindow(u);

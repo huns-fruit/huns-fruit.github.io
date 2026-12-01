@@ -91,7 +91,7 @@
         p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth,
         p_platform: platform(), p_ua: ua.slice(0, 300),
         p_consent_ad: !!opt.consentAd, p_consent_version: CONSENT_VERSION,
-        p_is_test: !!opt.test || IS_TEST_SITE, p_secret: old.secret || null
+        p_secret: old.secret || null
       }).then(function(res){
         var s = { endpoint: j.endpoint, secret: res.secret, consentAd: !!res.consent_ad,
                   consentAt: res.consent_at ? Date.parse(res.consent_at) : (old.consentAt || null),
@@ -161,14 +161,14 @@
       + (w ? '<p class="psh-p"><b>' + esc(w.name || "") + '</b> ' + (w.kind === "restock" ? "재입고" : "가격·행사") + ' 소식을 알림으로 보내 드려요.</p>'
            : '<p class="psh-p">원가세일, 한정수량 특가, 신상품 입고 소식을 무료로 알려드립니다.</p>')
       + '<label class="psh-agree"><input type="checkbox" id="pushAgree"' + (s && s.consentAd ? ' checked' : '') + '>'
-      +   '<span><b>[' + (w ? '선택' : '필수') + '] 광고성 정보(특가·행사·신상품 알림) 수신 동의</b><br>'
+      +   '<span><b>[' + (w && w.kind === "restock" ? '선택' : '필수') + '] 광고성 정보(특가·행사·신상품 알림) 수신 동의</b><br>'
       +   '<small>보내는 곳: 훈이네과일야채 단구점 · 받는 방법: 이 기기의 웹 알림 · 보관: 동의 철회 시까지(2년마다 다시 확인) · '
       +   '알림은 오전 8시~오후 9시에만 보내요 · 동의하지 않아도 주문은 그대로 할 수 있어요 · 언제든 화면 아래 ‘🔔 특가 알림 설정’에서 끌 수 있어요</small></span></label>'
       + '<button type="button" class="psh-main" id="pushGo">' + (w ? '알림 받기' : '무료 특가 알림 받기') + '</button>'
       + '<button type="button" class="psh-sub" data-plater>나중에 받기</button>'
     );
     var go = $("#pushGo", el), agree = $("#pushAgree", el);
-    function sync(){ go.disabled = !w && !agree.checked; }
+    function sync(){ go.disabled = !(w && w.kind === "restock") && !agree.checked; }   /* 재입고 알림만 동의 없이 가능 */
     agree.addEventListener("change", sync); sync();
     go.addEventListener("click", function(){
       var consent = agree.checked;
@@ -312,7 +312,8 @@
     var pid = b.getAttribute("data-pwatch"), kind = b.getAttribute("data-kind");
     var p = (typeof PRODUCTS !== "undefined") ? PRODUCTS.find(function(x){ return x.id === pid; }) : null;
     var name = p ? p.name + " " + p.unit : "";
-    if (!sub()) return openStart({ pid: pid, kind: kind, name: name });
+    var cur = sub();
+    if (!cur || (kind === "interest" && !cur.consentAd)) return openStart({ pid: pid, kind: kind, name: name });
     var on = !watching(pid, kind);
     setWatch(pid, kind, on).then(function(){
       toast2(on ? (kind === "restock" ? "다시 들어오면 알림으로 알려 드릴게요" : "관심 상품에 담았어요 · 행사하면 알려 드려요") : "알림 신청을 취소했어요");
@@ -426,6 +427,7 @@
   window.PushClient = {
     supported: SUPPORTED, ios: IOS, standalone: STANDALONE,
     current: sub,
+    prepare: function(){ return SUPPORTED ? prepare().catch(function(){}) : Promise.resolve(); },
     registerTestDevice: function(){ return subscribe({ consentAd: true, test: true }); },
     unsubscribe: unsubscribe
   };

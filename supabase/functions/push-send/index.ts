@@ -13,7 +13,6 @@ import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
-const SB_ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SB_SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const db = createClient(SB_URL, SB_SERVICE, { auth: { persistSession: false } });
 
@@ -64,10 +63,10 @@ async function secrets() {
 /* ── 관리자 확인 (Supabase 로그인 토큰) ── */
 async function adminUser(req: Request) {
   const tok = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
-  if (!tok || tok === SB_ANON) return null;
-  const r = await fetch(SB_URL + "/auth/v1/user", { headers: { apikey: SB_ANON, Authorization: "Bearer " + tok } });
-  if (!r.ok) return null;
-  const u = await r.json();
+  if (!tok || tok.split(".").length !== 3) return null;          // 로그인 토큰(JWT)이 아니면 거절
+  const { data, error } = await db.auth.getUser(tok);
+  if (error || !data || !data.user) return null;
+  const u: any = data.user;
   const email = String(u.email || "").toLowerCase();
   const role = (u.app_metadata && u.app_metadata.role) || "";
   if (ADMIN_EMAILS.includes(email) || role === "admin") return { email };
@@ -90,7 +89,28 @@ async function productState(pid: string): Promise<ProdState> {
     const sold = !!o.soldout || (stock !== null && stock <= 0) || !lib.productAvailable(p);
     return { ok: true, name: p.name, unit: p.unit, price, sold };
   } catch (e) {
-    return { ok: false, why: "가격 확인 실패: " + String(e).slice(0, 120) };
+    return await productStateByText(pid, String(e));
+  }
+}
+/* 예비: catalog.js 를 실행하지 않고 글자로 가격만 찾는다 (옵션 상품·코드 쪽 판매중지 표시는 판단 못 하면 실패 처리) */
+async function productStateByText(pid: string, why: string): Promise<ProdState> {
+  try {
+    const src = await (await fetch(SITE + "/js/catalog.js?t=" + Date.now())).text();
+    const i = src.indexOf('P({id:"' + pid + '"');
+    if (i < 0) return { ok: true, sold: true, why: "상품이 목록에 없어요" };
+    const chunk = src.slice(i, src.indexOf("}),", i) + 3);
+    if (/opts:\s*\[/.test(chunk) || /endsOnSale|startsOnSale|endsOnDate|startsOnDate|availTo/.test(chunk))
+      return { ok: false, why: "가격 확인 실패(" + why.slice(0, 60) + ")" };
+    const m = chunk.match(/price:(\d+)/);
+    const base = m ? Number(m[1]) : 0;
+    const { data } = await db.from("app_state").select("value").eq("key", "retail_catalog").maybeSingle();
+    const o = (data && data.value && data.value.items && data.value.items[pid]) || {};
+    const rev = (src.match(/PRICE_REVISION\s*=\s*"([^"]+)"/) || [])[1];
+    const price = (o.priceRevision === rev && typeof o.price === "number" && o.price > 0) ? o.price : base;
+    const sold = !!o.soldout || (typeof o.stock === "number" && o.stock <= 0);
+    return { ok: !!price, price, sold, why: price ? undefined : "가격 확인 실패" };
+  } catch (e2) {
+    return { ok: false, why: "가격 확인 실패: " + String(e2).slice(0, 100) };
   }
 }
 
@@ -101,7 +121,16 @@ async function recipients(c: any) {
       .select("id, push_subscriptions!inner(id, endpoint, p256dh, auth, revoked_at)")
       .eq("product_id", c.product_id).eq("kind", c.kind === "interest" ? "interest" : "restock")
       .is("notified_at", null).is("push_subscriptions.revoked_at", null);
-    return (data || []).map((w: any) => ({ watchId: w.id, ...w.push_subscriptions }));
+    let rows = (data || []).map((w: any) => ({ watchId: w.id, ...w.push_subscriptions }));
+    if (c.kind === "interest") {   // 관심 상품 알림은 홍보라서 광고 동의(2년 이내)한 기기만
+      const ids = rows.map((r: any) => r.id);
+      if (!ids.length) return [];
+      const cut = new Date(Date.now() - 730 * 86400_000).toISOString();
+      const { data: ok } = await db.from("push_subscriptions").select("id").in("id", ids).eq("consent_ad", true).gte("consent_at", cut);
+      const okSet = new Set((ok || []).map((r: any) => r.id));
+      rows = rows.filter((r: any) => okSet.has(r.id));
+    }
+    return rows;
   }
   let q = db.from("push_subscriptions").select("id, endpoint, p256dh, auth").is("revoked_at", null).lt("fail_count", 5);
   /* 광고 동의는 2년(730일) 지나면 다시 동의할 때까지 보내지 않는다 */
@@ -173,7 +202,7 @@ async function createCampaign(req: Request, b: any, who: string) {
   let body = String(b.body || "").trim().slice(0, 240);
   if (!title || !body) return json(req, { error: "제목과 내용을 넣어 주세요" }, 400);
   if (b.confirm !== true) return json(req, { error: "최종 확인이 필요해요" }, 400);
-  if (kind === "ad" || mode === "test") { title = adTitle(title); if (body.indexOf("수신거부") < 0) body += "\n" + AD_OPT_OUT; }
+  if (kind === "ad" || kind === "interest" || mode === "test") { title = adTitle(title); if (body.indexOf("수신거부") < 0) body += "\n" + AD_OPT_OUT; }
   if ((kind === "restock" || kind === "interest") && !b.product_id) return json(req, { error: "상품을 골라 주세요" }, 400);
   const url = (String(b.url || "/").startsWith("/") ? b.url : "/") || "/";
   const image = String(b.image || "").startsWith(SITE + "/") || String(b.image || "").startsWith("/") ? b.image : null;
@@ -186,10 +215,10 @@ async function createCampaign(req: Request, b: any, who: string) {
     if (!inAdHours(t)) return json(req, { error: "예약 시간도 오전 8시~오후 9시 전이어야 해요" }, 400);
     scheduled_at = t.toISOString();
   }
-  if (mode !== "test" && kind === "ad") {
+  if (mode !== "test" && (kind === "ad" || kind === "interest")) {
     const since = new Date(Date.now() - AD_GAP_MIN * 60_000).toISOString();
     const { count } = await db.from("push_campaigns").select("id", { count: "exact", head: true })
-      .eq("kind", "ad").in("status", ["sent", "sending"]).gte("sent_at", since);
+      .in("kind", ["ad", "interest"]).in("status", ["sent", "sending"]).gte("sent_at", since);
     if ((count || 0) > 0 && mode === "now") return json(req, { error: `광고 알림은 ${AD_GAP_MIN}분에 한 번만 보낼 수 있어요` }, 429);
   }
   const dayKey = kstDate(scheduled_at ? new Date(scheduled_at) : new Date());
@@ -291,6 +320,11 @@ Deno.serve(async (req) => {
         return json(req, { count: list.length });
       }
       case "product": return json(req, await productState(String(b.product_id || "")));
+      case "mark-test": { // 사장님 기기를 시험 기기로 (손님은 스스로 시험 기기가 될 수 없음)
+        const { data } = await db.from("push_subscriptions").update({ is_test: b.on !== false, updated_at: new Date().toISOString() })
+          .eq("endpoint", String(b.endpoint || "")).is("revoked_at", null).select("id");
+        return json(req, { ok: !!(data && data.length) });
+      }
       case "create": return await createCampaign(req, b, admin.email);
       case "cancel": {
         const { data } = await db.from("push_campaigns").update({ status: "canceled", dedupe_key: null, updated_at: new Date().toISOString() })
