@@ -115,18 +115,26 @@ language sql immutable as $$
   from (select regexp_replace(coalesce(v, ''), '[^0-9]', '', 'g') as d) x
 $$;
 
--- 접속 IP: 손님이 보낸 값은 쓰지 않는다. Supabase 앞단(Cloudflare)이 넣는 cf-connecting-ip 를 먼저 쓰고,
--- 없을 때만 x-forwarded-for 의 첫 값. ⚠️ 시험 프로젝트에서 위조 헤더를 보내 실제로 덮이는지 확인한 뒤 운영 반영.
+-- 접속 IP: 손님이 보낸 값은 쓰지 않는다. (2026-12-01 시험 프로젝트에서 실제 도달 헤더 확인)
+--   1) cf-connecting-ip — Cloudflare 가 붙임. 손님이 이 헤더를 보내면 Cloudflare 가 요청 자체를 403 으로 거부한다.
+--   2) sb-forwarded-for — Supabase 가 붙임
+--   3) x-forwarded-for 의 '마지막' 값 — 첫 값은 손님이 보낸 위조값이 그대로 남으므로 쓰지 않는다
+--   ⚠️ Supabase 기본 주소(*.supabase.co, Cloudflare 경유)를 쓸 때 기준. 커스텀 도메인으로 바꾸면 다시 확인한다.
 create or replace function public.sec_client_ip() returns text
 language plpgsql stable as $$
-declare h jsonb; v text;
+declare h jsonb; v text; xff text[];
 begin
   begin
     h := nullif(current_setting('request.headers', true), '')::jsonb;
   exception when others then h := null;
   end;
   if h is null then return null; end if;
-  v := coalesce(nullif(trim(h->>'cf-connecting-ip'), ''), nullif(trim(split_part(h->>'x-forwarded-for', ',', 1)), ''));
+  v := nullif(trim(h->>'cf-connecting-ip'), '');
+  if v is null then v := nullif(trim(split_part(h->>'sb-forwarded-for', ',', 1)), ''); end if;
+  if v is null and nullif(h->>'x-forwarded-for', '') is not null then
+    xff := string_to_array(h->>'x-forwarded-for', ',');
+    v := nullif(trim(xff[array_length(xff, 1)]), '');
+  end if;
   if v is null or v !~ '^[0-9a-fA-F:.]{3,64}$' then return null; end if;
   return v;
 end $$;

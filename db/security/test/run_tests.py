@@ -143,6 +143,15 @@ def _():
     place(order(), extra_headers={"x-forwarded-for": "6.6.6.6"})
     assert q("select ip from order_security_log") == "203.0.113.10"
 
+@test("IP: cf-connecting-ip 가 없으면 sb-forwarded-for, 그것도 없으면 x-forwarded-for 마지막 값 (첫 값=위조값은 무시)")
+def _():
+    place(order(), ip=None, extra_headers={"x-forwarded-for": "6.6.6.6,54.186.193.111", "sb-forwarded-for": "54.186.193.111"})
+    backdate(60)
+    place(order(phone="010-2000-0001"), ip=None, extra_headers={"x-forwarded-for": "6.6.6.6, 54.186.193.112"})
+    backdate(60)
+    place(order(phone="010-2000-0002"), ip=None, extra_headers={"x-forwarded-for": "6.6.6.6"})   # 혼자뿐이면 그 값(앞단이 붙인 값)
+    assert q("select string_agg(coalesce(ip,'-'), ',' order by id) from order_security_log") == "54.186.193.111,54.186.193.112,6.6.6.6"
+
 @test("차단 번호(사장님 표) 차단 + 기록 남음")
 def _():
     psql("insert into sec_blocked_phones(phone, reason) values ('01012345678', '허위 주문')")
