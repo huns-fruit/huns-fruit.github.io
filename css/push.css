@@ -1,0 +1,73 @@
+/* push.css — 특가 알림 안내 카드 · 시트 · 재입고/관심 버튼 · 사장님 알림 탭 (2026-12-01) */
+.pbanner{margin:12px 16px 4px;padding:14px 14px 12px;border-radius:14px;background:var(--mint-l2,#F3FBFA);border:1px solid #CDEFEC;display:flex;flex-direction:column;gap:10px}
+.pbanner .pb-t b{display:block;font-size:15px;font-weight:800;color:#1b1b1b}
+.pbanner .pb-t p{margin:4px 0 0;font-size:13px;color:#555;line-height:1.45}
+.pbanner .pb-a{display:flex;gap:8px}
+.pbanner .pb-go{flex:1;border:0;border-radius:10px;background:var(--mint,#2AC1BC);color:#fff;font-weight:800;font-size:14px;padding:11px 10px;cursor:pointer}
+.pbanner .pb-later{border:1px solid #d7e6e5;border-radius:10px;background:#fff;color:#666;font-size:13px;padding:11px 12px;cursor:pointer}
+
+.psheet{position:fixed;inset:0;z-index:9000;display:flex;align-items:flex-end;justify-content:center}
+.psheet .psh-bg{position:absolute;inset:0;background:rgba(0,0,0,.42);opacity:0;transition:opacity .18s}
+.psheet .psh-card{position:relative;width:100%;max-width:520px;max-height:88vh;overflow:auto;background:#fff;border-radius:18px 18px 0 0;
+  padding:22px 18px calc(18px + env(safe-area-inset-bottom));transform:translateY(24px);opacity:0;transition:transform .2s,opacity .2s}
+.psheet.on .psh-bg{opacity:1}
+.psheet.on .psh-card{transform:none;opacity:1}
+.psh-x{position:absolute;right:10px;top:10px;border:0;background:none;font-size:18px;color:#999;padding:6px;cursor:pointer}
+.psh-ic{font-size:34px;text-align:center}
+.psh-card h3{margin:6px 0 8px;text-align:center;font-size:18px;font-weight:800;line-height:1.35}
+.psh-h4{margin:14px 0 6px;font-size:14px}
+.psh-p{margin:6px 0 12px;font-size:14px;color:#444;line-height:1.55;text-align:center}
+.psh-p small,.psh-agree small{color:#888;font-size:12px;line-height:1.5}
+.psh-agree{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid #e5e5e5;border-radius:12px;margin:10px 0 14px;font-size:13.5px;line-height:1.45;cursor:pointer}
+.psh-agree input{width:20px;height:20px;margin-top:1px;flex:none;accent-color:var(--mint,#2AC1BC)}
+.psh-main{display:block;width:100%;box-sizing:border-box;text-align:center;text-decoration:none;border:0;border-radius:12px;background:var(--mint,#2AC1BC);color:#fff;font-weight:800;font-size:15.5px;padding:14px;cursor:pointer}
+.psh-main:disabled{background:#c9d6d5;cursor:default}
+.psh-sub{display:block;width:100%;margin-top:8px;border:0;background:none;color:#777;font-size:14px;padding:10px;cursor:pointer}
+.psh-sub.danger{color:#d9534f}
+.psh-steps{margin:8px 0 14px;padding-left:22px;font-size:14px;line-height:1.75;color:#333}
+.psh-k{display:inline-block;border:1px solid #ccc;border-radius:5px;padding:0 5px;font-size:12px}
+.psh-box{background:#F7F9F9;border-radius:12px;padding:10px 12px;margin:6px 0 12px;font-size:13.5px;line-height:1.6}
+.psh-box p{margin:0}
+.psh-watch{list-style:none;margin:0 0 10px;padding:0}
+.psh-watch li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f0f0f0;font-size:13.5px}
+.psh-watch button{border:1px solid #ddd;background:#fff;border-radius:8px;padding:4px 10px;font-size:12.5px;cursor:pointer}
+
+.pwatch{display:block;margin:6px auto 0;border:1px solid #dfe7e6;background:#fff;color:#4a6f6d;border-radius:999px;padding:4px 9px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+.pwatch.on{background:var(--mint-l,#E8F8F7);border-color:#bfe9e6;color:var(--mint-d,#159C97)}
+.mrow.sold .pwatch{border-color:#f0d9b5;color:#b7791f;background:#FFF9EF}
+.mrow.sold .pwatch.on{background:#FFF1D6}
+.pfoot{display:block;width:100%;margin:12px 0 0;border:1px solid #dcebea;background:#fff;border-radius:10px;padding:11px;font-size:14px;font-weight:700;color:var(--mint-d,#159C97);cursor:pointer}
+
+/* ── 사장님 페이지 · 푸시 알림 관리 ── */
+.pa-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:10px 0 14px}
+.pa-stat{background:#fff;border:1px solid #e6eceb;border-radius:12px;padding:10px 12px}
+.pa-stat b{display:block;font-size:20px;font-weight:800}
+.pa-stat span{font-size:12px;color:#777}
+.pa-card{background:#fff;border:1px solid #e6eceb;border-radius:14px;padding:14px;margin:0 0 14px}
+.pa-card h3{margin:0 0 10px;font-size:16px}
+.pa-row{display:flex;flex-direction:column;gap:4px;margin:0 0 10px}
+.pa-row label{font-size:12.5px;color:#666;font-weight:700}
+.pa-row input,.pa-row select,.pa-row textarea{font:inherit;font-size:14px;padding:9px 10px;border:1px solid #d9e1e0;border-radius:9px;background:#fff}
+.pa-row textarea{min-height:70px;resize:vertical}
+.pa-modes{display:flex;gap:6px;flex-wrap:wrap}
+.pa-modes label{display:flex;gap:5px;align-items:center;border:1px solid #d9e1e0;border-radius:999px;padding:6px 11px;font-size:13px;cursor:pointer}
+.pa-btns{display:flex;gap:8px;flex-wrap:wrap}
+.pa-btns button{border:0;border-radius:10px;padding:10px 14px;font-weight:800;font-size:14px;cursor:pointer;background:#eef3f3;color:#333}
+.pa-btns button.go{background:var(--mint,#2AC1BC);color:#fff}
+.pa-btns button:disabled{opacity:.5;cursor:default}
+.pa-preview{display:flex;gap:10px;align-items:flex-start;background:#2b2b2b;color:#fff;border-radius:14px;padding:12px;margin:10px 0}
+.pa-preview img.ic{width:36px;height:36px;border-radius:8px;flex:none}
+.pa-preview .tx{flex:1;min-width:0}
+.pa-preview .tx b{display:block;font-size:14px}
+.pa-preview .tx p{margin:3px 0 0;font-size:13px;color:#ddd;white-space:pre-line}
+.pa-preview img.big{display:block;width:100%;max-height:180px;object-fit:cover;border-radius:10px;margin-top:8px}
+.pa-note{font-size:12.5px;color:#777;line-height:1.5;margin:6px 0}
+.pa-warn{font-size:13px;color:#b7791f;background:#FFF9EF;border-radius:9px;padding:8px 10px;margin:6px 0}
+.pa-hist{width:100%;border-collapse:collapse;font-size:13px}
+.pa-hist th,.pa-hist td{border-bottom:1px solid #eef1f1;padding:7px 6px;text-align:left;vertical-align:top}
+.pa-hist .st{font-weight:800;white-space:nowrap}
+.pa-hist .st.sent{color:#159C97}.pa-hist .st.scheduled{color:#2b6cb0}.pa-hist .st.blocked,.pa-hist .st.failed{color:#d9534f}.pa-hist .st.canceled{color:#999}
+.pa-watch li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f1f1f1;font-size:13.5px}
+.pa-watch{list-style:none;margin:0;padding:0}
+.mrow.pflash{animation:pflash 2.4s ease}
+@keyframes pflash{0%,40%{background:#FFF6D9}100%{background:transparent}}

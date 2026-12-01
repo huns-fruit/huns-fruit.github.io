@@ -1812,14 +1812,16 @@ function renderProducts(){
 
 /* ── 탭 ────────────────────────────────── */
 function setTab(t){
-  if (isStaff() && t === "claims") t = "orders";
+  if (isStaff() && (t === "claims" || t === "push")) t = "orders";
   state.tab = t;
   $$("#tabs button").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-tab") === t); });
   $("#tabOrders").hidden = t !== "orders";
   $("#tabClaims").hidden = t !== "claims";
   $("#tabProducts").hidden = t !== "products";
+  if ($("#tabPush")) $("#tabPush").hidden = t !== "push";
   if (t === "orders") renderOrders();
   else if (t === "claims") renderClaims();
+  else if (t === "push"){ if (window.PushAdmin) PushAdmin.render(); }
   else renderProducts();
   window.scrollTo(0, 0);
 }

@@ -10,7 +10,10 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="css/base.css?v=20261125-sale1">
-<link rel="stylesheet" href="css/admin.css?v=20261130-paid1">
+<link rel="stylesheet" href="css/admin.css?v=20261201-push1">
+<link rel="stylesheet" href="css/push.css?v=20261201-push1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon/apple-touch-icon.png">
 </head>
 <body class="locked">
 
@@ -63,6 +66,7 @@
     <button data-tab="orders" class="on">🔔 오늘 주문 <span class="num" id="tabOrderNum">0</span></button>
     <button data-tab="claims">📷 사진 접수 <span class="num" id="tabClaimNum">0</span></button>
     <button data-tab="products">🍎 상품·품절</button>
+    <button data-tab="push">📣 푸시 알림</button>
   </div>
 </header>
 
@@ -124,6 +128,8 @@
   <div class="syncbar" id="syncbar">고친 내용은 이 기기 저장소에 저장돼 손님 화면과 함께 씁니다.</div>
 </main>
 
+<main id="tabPush" hidden></main>
+
 </div>
 <div class="alarmmodal" id="alarmModal" hidden></div>
 <div class="cxmodal" id="cxModal" hidden></div>
@@ -131,6 +137,8 @@
 
 <script src="js/core.js?v=20261130-block1"></script>
 <script src="js/catalog.js?v=20261201-tofu3"></script>
-<script src="js/admin.js?v=20261130-paid1"></script>
+<script src="js/admin.js?v=20261201-push1"></script>
+<script src="js/push.js?v=20261201-push1"></script>
+<script src="js/push-admin.js?v=20261201-push1"></script>
 </body>
 </html>

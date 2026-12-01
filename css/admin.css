@@ -324,6 +324,8 @@ body.locked .app{display:none}
 body.staff .sumsales,
 body.staff #tabs [data-tab="claims"],
 body.staff #tabClaims,
+body.staff #tabs [data-tab="push"],
+body.staff #tabPush,
 body.staff .pload,
 body.staff #orphanBar{display:none !important}
 body.staff #tabOrders .sums{grid-template-columns:repeat(2,1fr)}
