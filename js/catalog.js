@@ -177,8 +177,9 @@ var PRODUCTS = [
   P({id:"tangerine-seogwipo-s", name:"서귀포 감귤 B급", unit:"5kg · S", cats:["fruit"], img:"tangerine", grade:"B", origin:"제주 서귀포", price:16800, tags:["귤 감귤"]}),
   P({id:"apple-15", name:"안동 부사사과", unit:"15알", cats:["fruit"], img:"apple", grade:"normal",
      origin:"안동", desc:"가정용 15알", price:7900, tip:"흐르는 물에 씻어 껍질째 드세요", tags:["사과 부사"]}),
-  P({id:"persimmon", name:"부유 단감", unit:"20알", cats:["fruit"], img:"persimmon", grade:"home",
-     badges:[["정품","fresh"]], origin:"국내산", desc:"아삭한 부유 단감 20알", price:7900, tags:["감 부유"]}),
+  /* 2026-12-01 사장님: 부유 단감 20알 → 15알 (가격 7,900원 그대로) */
+  P({id:"persimmon", name:"부유 단감", unit:"15알", cats:["fruit"], img:"persimmon", grade:"home",
+     badges:[["정품","fresh"]], origin:"국내산", desc:"아삭한 부유 단감 15알", price:7900, tags:["감 부유"]}),
   P({id:"banana-deal", name:"바나나", unit:"1송이", cats:["deal"], img:"banana", grade:"normal",
      badges:[["행사","hot"]], origin:"베트남/필리핀산", desc:"일반 바나나 · 1송이 1,000원", price:1000, stock:8,
      tip:"노랗게 익으면 냉장 보관하세요", tags:["일반 바나나 행사"]}),
@@ -376,17 +377,20 @@ var PRODUCTS = [
   P({id:"lettuce", name:"양상추", unit:"1통", cats:["veg"], img:"lettuce", badges:[], origin:"국내산", desc:"1통", price:2000, tags:["상추"]}),
   P({id:"sangchu", name:"상추", unit:"1봉지", cats:["veg"], img:"sangchu", badges:[], origin:"국내산", desc:"1봉지", price:2000, tags:["상추"]}),
   P({id:"perilla", name:"깻잎", unit:"1봉지", cats:["veg"], img:"perilla", badges:[], origin:"국내산", desc:"1봉지", price:1500, tags:["깻잎"], tip:"씻지 말고 냉장 보관하세요"}),
-  P({id:"gangneung-tofu-850g", name:"강릉심해 두부", unit:"900g", cats:["veg"], origin:"외국산(미국·캐나다·호주 등)", price:2700, tags:["두부","강릉두부","강릉심해두부"]}),
-  P({id:"gangneung-tofu-domestic-300g", name:"강릉두부 국산", unit:"300g", cats:["veg"], origin:"국산", price:2900, tags:["두부","국산두부"]}),
-  P({id:"gangneung-chodang-tofu-550g", name:"강릉초당두부", unit:"550g", cats:["veg"], origin:"외국산(미국·캐나다·중국 등)", price:2700, tags:["두부","초당두부"]}),
+  /* 2026-12-01 사장님 "두부·콩나물 보류 — 가격이 다르대": 두부 6종·콩나물 4종 판매 보류(손님 화면 숨김).
+     품목·가격은 지우지 않았다. 다시 팔 때는 endsOnSale 을 빼면 그대로 살아나고, 가격은 새 단가로 고치면 된다.
+     숙주(chamsari-mung-sprouts-400g)는 보류 대상이 아니라 그대로 판다. */
+  P({id:"gangneung-tofu-850g", endsOnSale:true, name:"강릉심해 두부", unit:"900g", cats:["veg"], origin:"외국산(미국·캐나다·호주 등)", price:2700, tags:["두부","강릉두부","강릉심해두부"]}),
+  P({id:"gangneung-tofu-domestic-300g", endsOnSale:true, name:"강릉두부 국산", unit:"300g", cats:["veg"], origin:"국산", price:2900, tags:["두부","국산두부"]}),
+  P({id:"gangneung-chodang-tofu-550g", endsOnSale:true, name:"강릉초당두부", unit:"550g", cats:["veg"], origin:"외국산(미국·캐나다·중국 등)", price:2700, tags:["두부","초당두부"]}),
   P({id:"dotori-muk-400g", name:"도토리묵", unit:"400g", cats:["veg"], price:1300, tags:["묵","도토리묵"]}),
-  P({id:"gangneung-soft-tofu-350g", name:"강릉순두부", unit:"350g", cats:["veg"], origin:"외국산(미국·호주·캐나다 등)", price:600, tags:["두부","순두부"]}),
-  P({id:"gangneung-chodang-soft-tofu-400g", name:"강릉초당순두부", unit:"400g", cats:["veg"], origin:"외국산(미국·캐나다·중국 등)", price:1800, tags:["두부","순두부","초당순두부"]}),
-  P({id:"haechunsu-tofu-3kg", name:"해천수 두부", unit:"3kg", cats:["veg"], origin:"외국산(미국·캐나다·호주 등)", price:6500, tags:["두부","해천수"]}),
-  P({id:"kong-sari-sprouts-600g", name:"콩살이 콩나물", unit:"600g", cats:["veg"], origin:"외국산(중국·미국·캐나다 등)", price:1800, tags:["콩나물","콩살이"]}),
-  P({id:"chamsari-sprouts-300g", name:"참살이 콩나물", unit:"300g", cats:["veg"], origin:"외국산(중국·미국·캐나다 등)", price:1000, tags:["콩나물","참살이"]}),
-  P({id:"chamsari-domestic-sprouts-300g", name:"참살이 국산콩나물", unit:"300g", cats:["veg"], origin:"국산", price:1800, tags:["콩나물","국산콩나물","참살이"]}),
-  P({id:"seasoned-soup-sprouts-340g", name:"양념스프담은 콩나물", unit:"340g", cats:["veg"], origin:"외국산(미국·중국·캐나다 등)", price:1600, tags:["콩나물","양념스프"]}),
+  P({id:"gangneung-soft-tofu-350g", endsOnSale:true, name:"강릉순두부", unit:"350g", cats:["veg"], origin:"외국산(미국·호주·캐나다 등)", price:600, tags:["두부","순두부"]}),
+  P({id:"gangneung-chodang-soft-tofu-400g", endsOnSale:true, name:"강릉초당순두부", unit:"400g", cats:["veg"], origin:"외국산(미국·캐나다·중국 등)", price:1800, tags:["두부","순두부","초당순두부"]}),
+  P({id:"haechunsu-tofu-3kg", endsOnSale:true, name:"해천수 두부", unit:"3kg", cats:["veg"], origin:"외국산(미국·캐나다·호주 등)", price:6500, tags:["두부","해천수"]}),
+  P({id:"kong-sari-sprouts-600g", endsOnSale:true, name:"콩살이 콩나물", unit:"600g", cats:["veg"], origin:"외국산(중국·미국·캐나다 등)", price:1800, tags:["콩나물","콩살이"]}),
+  P({id:"chamsari-sprouts-300g", endsOnSale:true, name:"참살이 콩나물", unit:"300g", cats:["veg"], origin:"외국산(중국·미국·캐나다 등)", price:1000, tags:["콩나물","참살이"]}),
+  P({id:"chamsari-domestic-sprouts-300g", endsOnSale:true, name:"참살이 국산콩나물", unit:"300g", cats:["veg"], origin:"국산", price:1800, tags:["콩나물","국산콩나물","참살이"]}),
+  P({id:"seasoned-soup-sprouts-340g", endsOnSale:true, name:"양념스프담은 콩나물", unit:"340g", cats:["veg"], origin:"외국산(미국·중국·캐나다 등)", price:1600, tags:["콩나물","양념스프"]}),
   P({id:"chamsari-mung-sprouts-400g", name:"참살이 숙주", unit:"400g", cats:["veg"], origin:"외국산(중국·미얀마·페루 등)", price:1700, tags:["숙주","참살이"]}),
 
   /* ── 계란 (행사) ──
