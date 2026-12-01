@@ -286,9 +286,10 @@ def _():
     assert upd("status='accepted', data=jsonb_set(data,'{status}','\"accepted\"')").returncode == 0
     for expr, msg in [("status='canceled'", "취소"), ("data=jsonb_set(data,'{paid}','true')", "입금"),
                       ("data=jsonb_set(data,'{total}','1')", "내용")]:
-        r = upd(expr); assert r.returncode != 0 and msg in r.stderr, (expr, r.stderr)
-    r = as_role("authenticated", "delete from retail_orders where id='%s'" % no, email="daon1531@naver.com", check=False)
-    assert r.returncode != 0 and "지울 수 없" in r.stderr, r.stderr
+        r = upd(expr); assert r.returncode != 0 and (msg in r.stderr or "row-level security" in r.stderr), (expr, r.stderr)
+    # 삭제: 운영 RLS 에 직원 삭제 정책이 없어 0건 삭제로 끝난다 (오류 없이 아무것도 안 지워짐)
+    as_role("authenticated", "delete from retail_orders where id='%s'" % no, email="daon1531@naver.com", check=False)
+    assert q("select count(*) from retail_orders where id='%s'" % no) == "1"
     assert q("select action||'@'||actor from order_security_log where kind='admin'") == "상태 변경 received→accepted@daon1531@naver.com"
 
 @test("사장님 취소·입금 확인·수정·삭제 이력 기록 (인쇄 요청만 바뀐 건 기록 안 함)")
@@ -332,7 +333,7 @@ def _():
                        % (lit(no), lit(json.dumps(d2, ensure_ascii=False)), lit(status)), email=email, check=False)
     r = upsert("accepted"); assert r.returncode == 0, r.stderr
     r = upsert("delivering"); assert r.returncode == 0, r.stderr
-    r = upsert("canceled"); assert r.returncode != 0 and "취소" in r.stderr, r.stderr
+    r = upsert("canceled"); assert r.returncode != 0 and ("취소" in r.stderr or "row-level security" in r.stderr), r.stderr
     # 직원이 없는 주문을 새로 넣는 것은 여전히 막힘
     r = as_role("authenticated", "insert into retail_orders(id,data,status) values ('HN20261201-999999','{}','received')", email="daon1531@naver.com", check=False)
     assert r.returncode != 0 and "새로 넣을 수 없" in r.stderr, r.stderr

@@ -21,17 +21,8 @@ begin;
 
 -- ── 1. 표 ───────────────────────────────────────────────────────────────
 
--- 사장님·직원 계정 (admin.js 의 ADMIN_EMAILS / STAFF_EMAILS 와 같게). 바꾸려면 SQL 편집기에서만.
-create table if not exists public.sec_staff (
-  email text primary key check (email = lower(email)),
-  role  text not null check (role in ('admin', 'staff'))
-);
-insert into public.sec_staff(email, role) values
-  ('admin@huns-fruit.kr', 'admin'),
-  ('hhh3350@naver.com', 'admin'),
-  ('daon1531@naver.com', 'staff'),
-  ('daon1531@huns-fruit.kr', 'staff')
-on conflict (email) do nothing;
+-- 사장님·직원 구분은 운영 DB 에 이미 있는 public.app_role() 을 그대로 쓴다
+-- (기존 RLS 정책과 같은 기준: app_metadata.role 또는 계정 이메일 명단 → 'admin' | 'staff' | null)
 
 -- 보안 설정 (한 줄)
 create table if not exists public.sec_settings (
@@ -92,12 +83,11 @@ create index if not exists osl_ip_idx     on public.order_security_log (ip, at d
 create index if not exists osl_order_idx  on public.order_security_log (order_no);
 
 -- ── 2. 권한: 손님(anon)은 새 표를 전혀 못 본다. 사장님만 읽는다. 쓰기는 함수로만. ──
-alter table public.sec_staff          enable row level security;
 alter table public.sec_settings       enable row level security;
 alter table public.sec_blocked_phones enable row level security;
 alter table public.sec_blocked_ips    enable row level security;
 alter table public.order_security_log enable row level security;
-revoke all on public.sec_staff, public.sec_settings, public.sec_blocked_phones,
+revoke all on public.sec_settings, public.sec_blocked_phones,
               public.sec_blocked_ips, public.order_security_log from public, anon, authenticated;
 revoke all on sequence public.order_security_log_id_seq from public, anon, authenticated;
 grant select on public.sec_settings, public.sec_blocked_phones,
@@ -106,12 +96,7 @@ grant select on public.sec_settings, public.sec_blocked_phones,
 -- ── 3. 도우미 함수 ──────────────────────────────────────────────────────
 
 create or replace function public.sec_role() returns text
-language sql stable security definer set search_path = public as $$
-  select coalesce(
-    (select s.role from sec_staff s where s.email = lower(coalesce(auth.jwt()->>'email', ''))),
-    case auth.jwt()->'app_metadata'->>'role' when 'admin' then 'admin' when 'staff' then 'staff' end
-  )
-$$;
+language sql stable set search_path = public as $$ select public.app_role() $$;
 create or replace function public.sec_is_admin() returns boolean
 language sql stable as $$ select coalesce(public.sec_role() = 'admin', false) $$;
 

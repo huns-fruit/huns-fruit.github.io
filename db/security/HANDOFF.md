@@ -28,30 +28,23 @@
 | `js/admin.js`, `admin.html`, `css/admin.css` | '🛡️ 주문 보안 로그' 탭(사장님만), 주문 카드 '⚠️ 확인 필요' 표시 |
 | `index.html`, `admin.html` | 캐시 버전 `20261201-sec1` |
 
-## 4. 운영 DB 에서 확인된 사실 (공개 키로 읽기만 해서 확인)
-- anon: `retail_orders`·`retail_claims` 는 INSERT 만(조회·수정·삭제 불가), `app_state` 는 SELECT 만
-- 회원가입 막힘(`disable_signup: true`)
-- `app_state` 의 `bangok_catalog_v1`(반곡점 도매가)가 로그인 없이 공개됨 — 별도 과제
-- **아직 모름**: 실제 RLS 정책 본문, `decrement_catalog_stock` 본문, 테이블 열 구조, pg_cron/pg_net 사용 여부
-  → 사장님이 Supabase SQL Editor 에서 아래 조회 SQL 을 실행해 결과를 받아야 함 (읽기 전용)
-
-```sql
-select json_build_object(
-  'rls', (select json_agg(json_build_object('t',c.relname,'rls',c.relrowsecurity)) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r'),
-  'policies', (select json_agg(json_build_object('t',tablename,'name',policyname,'roles',roles,'cmd',cmd,'using',qual,'check',with_check)) from pg_policies where schemaname='public'),
-  'grants', (select json_agg(json_build_object('role',grantee,'t',table_name,'priv',privilege_type)) from information_schema.role_table_grants where table_schema='public' and grantee in ('anon','authenticated')),
-  'functions', (select json_agg(json_build_object('name',p.proname,'args',pg_get_function_identity_arguments(p.oid),'definer',p.prosecdef,'anon',has_function_privilege('anon',p.oid,'execute'),'def',pg_get_functiondef(p.oid))) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prokind='f'),
-  'triggers', (select json_agg(json_build_object('t',event_object_table,'name',trigger_name,'when',action_timing,'on',event_manipulation,'do',action_statement)) from information_schema.triggers where trigger_schema='public'),
-  'columns', (select json_agg(json_build_object('t',table_name,'c',column_name,'type',data_type,'default',column_default)) from information_schema.columns where table_schema='public'),
-  'extensions', (select json_agg(extname) from pg_extension)
-) as report;
-```
+## 4. 운영 DB 구조 (2026-12-01 사장님이 조회 SQL 실행 → 결과 반영 완료)
+- 역할 함수 `app_role()` 이 이미 있음(이메일 명단·app_metadata) → `001` 은 별도 직원표 없이 이것을 그대로 씀
+- 기존 RLS: 직원은 주문 취소·삭제 불가, 상품표는 품절·수량만 수정 가능(`staff_catalog_guard`) — 이미 DB 에서 막혀 있음.
+  남은 직원 구멍은 **입금 표시·주문 내용 수정** → `001` 의 `sec_orders_staff_guard` 가 막음
+- `decrement_catalog_stock`(anon 실행 가능): DB 에 수량이 있는 상품은 줄이기만 되지만 0 으로 만들 수 있고(품절 테러),
+  수량이 없는 상품·없는 키에는 아무 값이나 넣을 수 있음(상품표에 쓰레기 키 추가 가능) → 3단계에서 anon 실행 회수
+- `bulk_orders`(반곡점 도매 주문)도 anon INSERT 무제한 — 같은 종류의 허위 주문 위험, 별도 과제
+- `bangok_catalog_v1`·`bangok_recommend_v1` 은 정책(`bangok_anon_read`)으로 일부러 공개됨 — 도매가 공개 여부는 사장님 결정
+- 확장: pg_cron·pg_net **꺼져 있음** → `002_enable_extensions.sql` 로 켬(자동 삭제·서버 알림)
+- 시험 DB(`test/00_mock_supabase.sql`)는 위 결과의 테이블·정책·함수·트리거를 그대로 옮겼고, 시험 32개 통과,
+  되돌리기 후 운영과 같은 구조로 복원되는 것까지 확인
 
 ## 5. 남은 일 (순서대로)
-1. 위 SQL 결과로 `001_order_security.sql` 을 실제 구조에 맞춤 (특히 `retail_orders` 열, 기존 RLS, `decrement_catalog_stock`)
+1. ~~SQL 결과로 실제 구조에 맞춤~~ (완료)
 2. 무료 Supabase **시험 프로젝트**에 구조만 복사 → `001` 적용 → **IP 위조 확인**
    (`sec_client_ip()` 는 `cf-connecting-ip` → `x-forwarded-for` 첫 값 순. 위조 헤더를 보내 실제 IP 가 기록되는지)
-3. 사장님 승인 → 운영 백업 → 운영 DB 에 `001` → 브랜치를 `main` 에 합쳐 배포 → ntfy 새 주제 설정·폰 구독 변경
+3. 사장님 승인 → 운영 백업 → 운영 DB 에 `001` → `002` → 브랜치를 `main` 에 합쳐 배포 → ntfy 새 주제 설정·폰 구독 변경
 4. 며칠 뒤 3단계: anon 의 `retail_orders` INSERT 권한과 `decrement_catalog_stock` 공개 실행 회수
 5. 2단계: 가격 원본(`catalog.js` 기본가·`shop.js` 행사가)을 DB 로 옮겨 서버 금액 검증을 '표시'→'차단'으로, IP 기준 확정
 
@@ -59,7 +52,6 @@ select json_build_object(
 - **로그 폭탄**: 차단된 요청도 1건마다 1줄 기록 → 같은 IP·같은 사유 1분 내 반복은 한 줄로 합치기 제안(사장님 답 대기)
 - 보안 탭에서 막은 번호는 주문 카드의 '막은 손님' 표시에 안 나옴(서버 차단은 정상)
 - '가격 너무 쌈' 표시가 옵션 상품에서 잘못 뜰 수 있음(표시만)
-- 직원 계정의 가격 수정(`app_state`)은 아직 화면에서만 막힘
 - 예전 화면 캐시 손님의 차단 시도는 기록이 안 남음(전환 기간 한정)
 
 ## 7. 주의

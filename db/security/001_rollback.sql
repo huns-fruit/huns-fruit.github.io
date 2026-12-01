@@ -39,6 +39,5 @@ drop table if exists public.sec_settings;
 
 drop function if exists public.sec_is_admin();
 drop function if exists public.sec_role();
-drop table if exists public.sec_staff;
 
 commit;
