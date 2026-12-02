@@ -62,11 +62,26 @@ function runCatalogSave(){
       var doc = { items: JSON.parse(JSON.stringify(base.items || {})), updatedAt: 0 };
       batch.forEach(function(fn){ fn(doc); });
       doc.updatedAt = Math.max(Date.now(), Number(base.updatedAt || 0) + 1, Number(readCatalog().updatedAt || 0));
-      return sbCall("app_state", {
-        method: "POST",
-        headers: { "Prefer": "resolution=merge-duplicates,return=minimal" },
-        body: JSON.stringify([{ key: SB_CATALOG, value: {items: doc.items, updatedAt: doc.updatedAt}, updated_at: isoAt() }])
-      }).then(function(){ return doc; });
+      var row = { value: doc, updated_at: isoAt() };
+      if (!v){
+        row.key = SB_CATALOG;
+        return sbCall("app_state", {
+          method: "POST",
+          headers: { "Prefer": "return=minimal" },
+          body: JSON.stringify([row])
+        }).then(function(){ return doc; });
+      }
+      var revision = v.updatedAt == null ? "is.null" : "eq." + encodeURIComponent(String(v.updatedAt));
+      var path = "app_state?key=eq." + encodeURIComponent(SB_CATALOG)
+        + "&value->>updatedAt=" + revision + "&select=key";
+      return sbCall(path, {
+        method: "PATCH",
+        headers: { "Prefer": "return=representation" },
+        body: JSON.stringify(row)
+      }).then(function(rows){
+        if (!Array.isArray(rows) || rows.length !== 1) throw new Error("Catalog changed before save");
+        return doc;
+      });
     }).catch(function(e){
       if (i + 1 < CAT_RETRY_WAIT.length) return attempt(i + 1);
       throw e;
