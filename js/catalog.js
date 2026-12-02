@@ -368,7 +368,7 @@ var PRODUCTS = [
   P({"id":"napa-mini","name":"알배기","unit":"1통","cats":["veg"],"price":2000,"tags":["알배기"]}),
   P({"id":"spinach","name":"시금치","unit":"1단","cats":["veg"],"price":5000,"tags":["시금치"]}),
   P({"id":"enoki-3","name":"팽이버섯","unit":"3개","cats":["veg"],"price":1000,"tags":["팽이버섯"]}),
-  P({"id":"broccoli-local","name":"브로콜리","unit":"1개","cats":["veg"],"price":1500,"origin":"국내산","tags":["브로콜리"]}),
+  P({"id":"broccoli-local","name":"브로콜리","unit":"1개","cats":["veg"],"price":1500,"origin":"중국산","tags":["브로콜리"]}),
   P({"id":"king-oyster","name":"새송이버섯","unit":"1팩","cats":["veg"],"price":2000,"tags":["새송이버섯"]}),
   P({"id":"oyster-mushroom","name":"느타리버섯","unit":"1팩","cats":["veg"],"price":1500,"tags":["느타리버섯"]}),
   P({"id":"paprika","name":"파프리카","unit":"1팩","cats":["veg"],"price":2980,"tags":["파프리카"]}),
