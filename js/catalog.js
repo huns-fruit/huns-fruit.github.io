@@ -364,6 +364,16 @@ var PRODUCTS = [
      badges:[], desc:"달콤한 복숭아향 스테비아 3팩", price:9900, tags:["스테비아","토마토","방울토마토","복숭아향"]}),
 
   /* ── 신선 채소 ── */
+  P({"id":"eggplant","name":"가지","unit":"1봉","cats":["veg"],"price":2000,"tags":["가지"]}),
+  P({"id":"napa-mini","name":"알배기","unit":"1통","cats":["veg"],"price":2000,"tags":["알배기"]}),
+  P({"id":"spinach","name":"시금치","unit":"1단","cats":["veg"],"price":5000,"tags":["시금치"]}),
+  P({"id":"enoki-3","name":"팽이버섯","unit":"3개","cats":["veg"],"price":1000,"tags":["팽이버섯"]}),
+  P({"id":"broccoli-local","name":"브로콜리","unit":"1개","cats":["veg"],"price":1500,"origin":"국내산","tags":["브로콜리"]}),
+  P({"id":"king-oyster","name":"새송이버섯","unit":"1팩","cats":["veg"],"price":2000,"tags":["새송이버섯"]}),
+  P({"id":"oyster-mushroom","name":"느타리버섯","unit":"1팩","cats":["veg"],"price":1500,"tags":["느타리버섯"]}),
+  P({"id":"paprika","name":"파프리카","unit":"1팩","cats":["veg"],"price":2980,"tags":["파프리카"]}),
+  P({"id":"seaweed-stem","name":"미역줄기","unit":"1팩","cats":["veg"],"price":1500,"tags":["미역줄기"]}),
+  P({"id":"hongmaehyang-pack","name":"홍매향","unit":"1팩","cats":["fruit"],"price":8000,"tags":["홍매향"]}),
   P({id:"cabbage", endsOnSale:true, name:"배추", unit:"1망 · 55사이즈 정품", cats:["veg"], img:"cabbage",
      badges:[], origin:"국내산", desc:"김장 배추 1망", price:7900, tags:["배추 김장"],
      tip:"김장 배추는 4일 전 예약하세요"}),
