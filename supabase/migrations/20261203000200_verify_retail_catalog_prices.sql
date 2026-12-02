@@ -106,7 +106,7 @@ values ('2026-11-24', '20261129-retail2', $catalog$
   "cheonggat": {"price":3000},
   "jjokpa": {"price":2000,"supersede":{"was":[3000],"price":2000}},
   "byeongma": {"price":3000,"startsOnSale":true},
-  "daepa": {"price":1000,"supersede":{"was":[2000],"price":1000}},
+  "daepa": {"price":2000,"supersede":{"was":[1000],"price":2000}},
   "buchu": {"price":4500},
   "cheongyang": {"price":2000},
   "kkwari": {"price":2000},
