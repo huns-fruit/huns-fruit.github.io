@@ -71,7 +71,7 @@ var PRICE_SUPERSEDE = {
      그대로 두면 손님 화면에 12,800원이 뜨다. DB 가 아래 옛 가격 그대로일 때만 9,900원을 쓰고,
      사장님이 페이지에서 다른 값으로 고치면 그 값이 이긴다. */
   "daebong-gift": {was:[15000,12800], price:9900},
-  "tangerine-seogwipo-s": {was:16800, price:18800}
+  "tangerine-seogwipo-s": {was:18800, price:16800}
 };
 /* 옵션 없는 상품의 한 개 가격 — o = 사장님이 고친 값(공용 DB) */
 /* 11/29 저녁 확정 가격표: 기존 DB 가격만 초기화하고 이후 관리자 수정은 그대로 적용한다. */
@@ -175,12 +175,15 @@ var PRODUCTS = [
      양배추·고구마는 assets/img 에 맞는 사진이 아직 없어 사진 없이 올린다(사진이 들어오면 img 를 채우면 된다). */
   P({id:"emperor", name:"중문 황제귤", unit:"5kg · M", cats:["fruit"], img:"tangerine", grade:"A",
      badges:[["프리미엄","gift"]], origin:"제주 중문", desc:"중문 명품 귤 M 사이즈", price:35000, tags:["귤 감귤"]}),
+  P({id:"tangerine-haesol-ozbe-s", name:"해솔/오즈베귤", unit:"S · 1박스", cats:["fruit"], img:"tangerine", desc:"중문 황제귤급 품질", price:36000, tags:["귤","감귤"]}),
+  P({id:"tangerine-dalgona", name:"달고나 귤", unit:"1박스", cats:["fruit"], img:"tangerine", grade:"A", desc:"A급 · 품질보증", price:25000, tags:["귤","감귤"]}),
+  P({id:"tangerine-gyullo-5kg", name:"귤로장생 귤", unit:"5kg", cats:["fruit"], img:"tangerine", grade:"A", desc:"5kg 정품", price:19800, tags:["귤","감귤"]}),
   P({id:"tangerine-home-2l", name:"행사용 귤", unit:"5kg · 2L", cats:["deal","fruit"], img:"tangerine",
      grade:"B", origin:"제주산", price:7900, badges:[["특가","hot"]], tags:["귤 감귤"]}),
   P({id:"tangerine-seogwipo-m", name:"서귀포 감귤 B급", unit:"5kg · M", cats:["fruit"], img:"tangerine",
      grade:"B", origin:"제주 서귀포", price:12800, startsOnSale:true}),
   P({id:"tangerine-wimi-m", name:"위미 감귤", unit:"5kg · M", cats:["fruit"], img:"tangerine", origin:"제주 위미", price:16800, tags:["귤 감귤"]}),
-  P({id:"tangerine-seogwipo-s", name:"서귀포 감귤 B급", unit:"5kg · S", cats:["fruit"], img:"tangerine", grade:"B", origin:"제주 서귀포", price:18800, tags:["귤 감귤"]}),
+  P({id:"tangerine-seogwipo-s", name:"서귀포 감귤 B급", unit:"5kg · S", cats:["fruit"], img:"tangerine", grade:"B", origin:"제주 서귀포", price:16800, tags:["귤 감귤"]}),
   P({id:"apple-15", name:"안동 부사사과", unit:"15알", cats:["fruit"], img:"apple", grade:"normal",
      origin:"안동", desc:"가정용 15알", price:7900, tip:"흐르는 물에 씻어 껍질째 드세요", tags:["사과 부사"]}),
   /* 2026-12-01 저녁: 단감 20알 7,900원 */
