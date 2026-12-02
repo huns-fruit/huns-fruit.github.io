@@ -73,7 +73,7 @@
           try {
             r[1].showNotification("🔔 특가 알림 신청 완료", {
               body: STORE_NAME + " 광고성 정보 수신에 동의했어요 (" + stamp(res.at) + "). 끄려면 소매몰 위쪽 🔔 버튼을 눌러 주세요.",
-              icon: "/assets/icons/icon-192.png", badge: "/assets/icons/badge-72.png", tag: "huns-optin", data: { url: "/" }
+              icon: "/assets/icons/icon-192.png?v=20261202-icon1", badge: "/assets/icons/badge-72.png", tag: "huns-optin", data: { url: "/" }
             });
           } catch(e){}
           return res;
