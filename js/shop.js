@@ -2275,6 +2275,15 @@ async function pay(){
     }
     /* 서버가 거절한 주문 (차단 번호·연속 주문·같은 주문 중복 등) — 서버 보안 로그에 남는다 */
     failedOrder = null;
+    if (sent.code === "price_changed"){
+      try {
+        var latestCatalog = await corePullCatalogValue();
+        if (latestCatalog) writeCatalogDoc(latestCatalog);
+      } catch(e){}
+      if (state.view === "checkout") renderCheckout();
+      alert(sent.msg);
+      return;
+    }
     if (state.view === "checkout") updatePayBtn();
     if (sent.code === "blocked_phone" || sent.code === "blocked_ip"){
       /* 손님 화면 명단에도 있는 번호면 예전처럼 안내 화면, 서버 명단에만 있으면(사장님 보안 탭에서 막은 번호·IP) 안내 창 */
