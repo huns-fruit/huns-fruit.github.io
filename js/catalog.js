@@ -66,7 +66,7 @@ var PRICE_SUPERSEDE = {
   "aehobak": {was:1000, price:1500},
   "mu":      {was:2000, price:2500},
   "jjokpa":  {was:3000, price:2000},
-  "daepa":   {was:2000, price:1000},
+  "daepa":   {was:1000, price:2000},
   /* 대봉감 4kg 12/1 세일 9,900원 — 공용 DB 에 사장님 페이지로 잡아 둔 12,800원(11/29 revision)이 남아 있어
      그대로 두면 손님 화면에 12,800원이 뜨다. DB 가 아래 옛 가격 그대로일 때만 9,900원을 쓰고,
      사장님이 페이지에서 다른 값으로 고치면 그 값이 이긴다. */
@@ -399,7 +399,7 @@ var PRODUCTS = [
   P({id:"jjokpa", name:"흙쪽파", unit:"1단", cats:["veg"], img:"daepa", badges:[], origin:"국내산", desc:"흙 묻은 쪽파 1단", price:2000, tags:["쪽파 파 김장"]}),
   P({id:"byeongma", name:"병마", unit:"1kg", cats:["veg"],
      price:3000, startsOnSale:true}),
-  P({id:"daepa", name:"대파", unit:"1단", cats:["veg"], img:"daepa", badges:[], origin:"국내산", desc:"1단", price:1000, stock:20, tags:["파"], tip:"뿌리째 세워 두면 오래가요"}),
+  P({id:"daepa", name:"대파", unit:"1단", cats:["veg"], img:"daepa", badges:[], origin:"국내산", desc:"1단", price:2000, stock:20, tags:["파"], tip:"뿌리째 세워 두면 오래가요"}),
   P({id:"buchu", name:"부추", unit:"1단", cats:["veg"], img:"buchu", badges:[], origin:"국내산", desc:"1단", price:4500, tags:["부추"]}),
   P({id:"cheongyang", name:"청양고추", unit:"1팩", cats:["veg"], img:"cheongyang", badges:[], origin:"국내산", desc:"매콤한 청양고추", price:2000, tags:["고추"]}),
   P({id:"kkwari", name:"꽈리고추", unit:"1팩", cats:["veg"], img:"kkwari", badges:[], origin:"국내산", desc:"1팩", price:2000, tags:["고추"]}),
