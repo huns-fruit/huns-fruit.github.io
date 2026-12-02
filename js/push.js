@@ -126,14 +126,15 @@
     + '<dt>내용</dt><dd>특가·할인·행사·신상품 소식 (광고)</dd>'
     + '<dt>방법</dt><dd>이 기기의 웹 푸시 알림</dd>'
     + '<dt>시간</dt><dd>아침 8시 ~ 밤 9시 사이에만 보내요</dd>'
-    + '<dt>해지</dt><dd>언제든 이 버튼의 ‘알림 끄기’ 또는 휴대폰 알림 설정에서</dd></dl>'
+    + '<dt>해지</dt><dd>언제든 이 버튼의 ‘알림 끄기’ 또는 휴대폰 알림 설정에서</dd>'
+    + '<dt>받는 정보</dt><dd>이 기기의 알림 구독 정보·기기 종류·접속 IP·브라우저 정보, 동의·해지 일시 — 알림 발송과 해지 처리에만 쓰고, 해지하면 30일 안에 지워요 (동의·해지 기록은 3년 보관)</dd></dl>'
     + '<p>동의하지 않아도 주문은 지금처럼 이용할 수 있어요. 알림 신청에 이름·전화번호는 필요 없어요.</p></div>';
 
   function viewConsent(){
     openSheet('<h2 id="pushTitle">🔔 특가·행사 알림 받기</h2>'
       + '<p class="plead">오늘 들어온 특가, 반짝 행사 소식을 가장 먼저 알려드려요.</p>'
       + CONSENT_HTML
-      + '<label class="pagree"><input type="checkbox" id="pushAgreeCk"><span>[선택] 위 광고성 정보 수신에 동의합니다</span></label>'
+      + '<label class="pagree"><input type="checkbox" id="pushAgreeCk"><span>[선택] 위 광고성 정보 수신과 받는 정보 처리에 동의합니다</span></label>'
       + '<button type="button" class="pbtn" id="pushAgreeBtn" disabled>동의하고 알림 받기</button>'
       + '<p class="pmsg" id="pushMsg" hidden></p>');
   }
