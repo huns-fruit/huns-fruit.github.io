@@ -830,7 +830,7 @@ function readCatalog(){
 /* 상품 한 개 고치기 — patch 는 {price: 1000} 같은 값(undefined = 지우기)이거나 function(it){…} */
 function patchItem(pid, patch){
   if (typeof patch !== "function"){
-    if (Object.prototype.hasOwnProperty.call(patch, "price") || Object.prototype.hasOwnProperty.call(patch, "opts")) patch.priceRevision = PRICE_REVISION;
+    if (Object.prototype.hasOwnProperty.call(patch, "price") || Object.prototype.hasOwnProperty.call(patch, "opts")) { patch.priceRevision = PRICE_REVISION; if (Object.prototype.hasOwnProperty.call(patch, "price")) patch.priceExplicit = patch.price !== undefined ? true : undefined; }
     if (Object.prototype.hasOwnProperty.call(patch, "stock") || Object.prototype.hasOwnProperty.call(patch, "soldout")) patch.stockRevision = PRICE_REVISION;
   }
   var doc = readCatalog();
