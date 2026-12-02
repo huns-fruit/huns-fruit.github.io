@@ -70,7 +70,7 @@ function pullCatalog(){
     renderAll();
     if (state.view === "cart") renderCart();
     maintCheck();
-  }).catch(function(){});
+  }).catch(function(e){ console.warn("Catalog sync failed", e && e.status ? e.status : "network"); });
 }
 
 
