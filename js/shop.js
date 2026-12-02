@@ -176,10 +176,11 @@ function syncStart(){
 /* 결제 수단 — ① 무통장입금(기본값, 기존 그대로) ② 카드·간편결제(토스페이먼츠 결제창)
    2026-11-30 토스페이먼츠 PG 심사 보완: 결제창을 토스페이먼츠 결제창으로 연동했다. */
 var PAY_ONLY = "bank";          /* 기본 결제수단 = 무통장입금 */
+var CARD_PAYMENT_ENABLED = false; // PG 정식 승인 전 고객 결제 차단
 var PAYS = [
   {key:"bank", label:"무통장입금", icon:"🏦"},
   {key:"card", label:"카드·간편결제", icon:"💳", toss:true}
-];
+].filter(function(p){ return CARD_PAYMENT_ENABLED || p.key === "bank"; });
 
 /* ── 토스페이먼츠 결제창 ──────────────────────────────
    결제창형(팝업/오버레이) SDK — index.html 이 https://js.tosspayments.com/v2/standard 를 불러온다.
@@ -1925,7 +1926,7 @@ function renderCheckout(){
   if (state.view !== "checkout") return;
   var f = state.form, z = zoneInfo();
   /* 결제수단은 무통장입금·카드·간편결제 둘뿐 — 다른 값이 남아 있으면 기본값(무통장입금)으로 되돌린다 */
-  if (f.pay !== "bank" && f.pay !== "card") f.pay = PAY_ONLY;
+  if (!CARD_PAYMENT_ENABLED || (f.pay !== "bank" && f.pay !== "card")) f.pay = PAY_ONLY;
 
   var h = '<section class="csec"><h3><span class="sn">1</span>주문자 정보</h3>'
     + '<div class="field" id="fName"><label for="ckName">이름</label>'
@@ -1987,7 +1988,7 @@ function renderCheckout(){
 
   h += '<div class="band"></div>'
     + '<section class="csec"><h3><span class="sn">4</span>결제 수단</h3>'
-    + '<p class="hint">무통장입금은 아래 계좌로 입금하시면 사장님이 확인한 뒤 준비해서 보내드려요. 카드·간편결제는 <b>토스페이먼츠 결제창</b>으로 결제해요.</p><div class="pays">';
+    + '<p class="hint">무통장입금은 아래 계좌로 입금하시면 사장님이 확인한 뒤 준비해서 보내드려요.</p><div class="pays">';
   for (var j=0;j<PAYS.length;j++){
     var py = PAYS[j];
     h += '<button class="paybtn' + (f.pay===py.key ? ' on' : '') + '" data-pay="' + py.key + '">'
@@ -2204,6 +2205,7 @@ async function pay(){
   }
 
   /* 카드·간편결제 → 토스페이먼츠 결제창. 주문은 결제창에서 돌아온 뒤(정식 오픈 시 결제 승인 후) 접수한다. */
+  if (f.pay === "card" && !CARD_PAYMENT_ENABLED){ f.pay = PAY_ONLY; renderCheckout(); toast("현재 무통장입금만 가능해요. 주문 내용을 다시 확인해 주세요."); return; }
   if (f.pay === "card"){
     var cb = $("#payBtn");
     cb.disabled = true;
@@ -2648,7 +2650,7 @@ function bind(){
     }
     var payB = e.target.closest("[data-pay]");
     if (payB){
-      state.form.pay = (payB.getAttribute("data-pay") === "card") ? "card" : PAY_ONLY;
+      state.form.pay = (CARD_PAYMENT_ENABLED && payB.getAttribute("data-pay") === "card") ? "card" : PAY_ONLY;
       renderCheckout(); return;
     }
     var rcB = e.target.closest("[data-rcpt]");
