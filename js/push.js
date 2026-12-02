@@ -219,7 +219,9 @@
   /* 주문 완료 화면에 작게 한 줄 — 아이폰 Safari, 아직 홈 화면 앱이 아니고, 2주 안에 '괜찮아요' 안 누른 손님만 */
   function afterDone(){
     try {
-      if (!ready || !isIOS || standalone() || inApp || (iosVer && iosVer < 16.04)) return;
+      if (!ready) return;
+      if (!isIOS || standalone()) { pushCard(); return; }     /* 안드로이드·PC·아이폰 홈 화면 앱: '🔔 특가 알림 받기' */
+      if (inApp || (iosVer && iosVer < 16.04)) return;
       if (readState().on || (readState().a2hsSkipUntil || 0) > Date.now()) return;
       var ok = document.getElementById("doneOk");
       if (!ok || document.getElementById("a2hsCard")) return;
@@ -233,6 +235,30 @@
         else if (ev.target.closest("#a2CardSkip")) skipA2hs();
       });
     } catch(e){}
+  }
+  /* 주문 완료 화면 '🔔 특가 알림 받기' — 알림을 바로 받을 수 있는 기기에서, 아직 신청 안 했고, 2주 안에 '괜찮아요' 안 누른 손님만.
+     누르면 동의 화면이 열린다(동의해야만 신청). 주문 흐름과는 상관없다. */
+  function pushCard(){
+    if (inApp || !supported()) return;
+    if (readState().on || (readState().pushSkipUntil || 0) > Date.now()) return;
+    try { if (Notification.permission === "denied") return; } catch(e){ return; }
+    var ok = document.getElementById("doneOk");
+    if (!ok || document.getElementById("pushCard")) return;
+    currentSub().then(function(sub){
+      if (sub || document.getElementById("pushCard") || !document.getElementById("doneOk")) return;
+      var c = document.createElement("div");
+      c.id = "pushCard"; c.className = "a2card";
+      c.innerHTML = '<p><b>🔔 특가 알림 받아 보실래요?</b><span>오늘 들어온 특가·반짝 행사를 가장 먼저 알려드려요 (아침 8시~밤 9시)</span></p>'
+        + '<div><button type="button" id="pushCardGo">알림 받기</button><button type="button" class="ghost" id="pushCardSkip">괜찮아요</button></div>';
+      var k = document.getElementById("doneOk"); k.parentNode.insertBefore(c, k);
+      c.addEventListener("click", function(ev){
+        if (ev.target.closest("#pushCardGo")) viewConsent();
+        else if (ev.target.closest("#pushCardSkip")) {
+          var st = readState(); st.pushSkipUntil = Date.now() + 14 * 86400e3; saveState(st);
+          if (c.parentNode) c.parentNode.removeChild(c);
+        }
+      });
+    });
   }
   function viewUnsupported(){
     openSheet('<h2 id="pushTitle">🔔 특가 알림 받기</h2>'
@@ -256,6 +282,7 @@
     try { p = subscribe(); } catch(e){ p = Promise.reject(e); }
     p.then(function(res){
       renderBtn();
+      var pc = document.getElementById("pushCard"); if (pc && pc.parentNode) pc.parentNode.removeChild(pc);
       openSheet('<h2 id="pushTitle">✅ 특가 알림 신청 완료</h2>'
         + '<p class="plead">이제 특가·행사 소식을 이 기기로 보내드릴게요.</p>'
         + '<div class="presult"><div><span>보내는 곳</span><b>' + e$(STORE_NAME) + '</b></div>'
