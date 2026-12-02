@@ -83,6 +83,7 @@ var PRICE_SUPERSEDE = {
 var PRICE_REVISION = "20261129-retail2";
 function singlePrice(p, o){
   /* 공용 DB 에 예전 가격(was)이 그대로 남아 있으면 코드에 적어 둔 새 가격을 보여 준다 (was 는 값 하나 또는 여럿) */
+  if (o.priceExplicit === true && typeof o.price === "number" && o.price > 0) return o.price;
   var s = PRICE_SUPERSEDE[p.id];
   if (s && typeof o.price === "number"){
     var olds = Array.isArray(s.was) ? s.was : [s.was];

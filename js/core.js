@@ -68,6 +68,7 @@ function sbHead(extra){
 function sbCall(path, opt){
   opt = opt || {};
   opt.headers = sbHead(opt.headers);
+  if (!opt.method || opt.method.toUpperCase() === "GET") opt.cache = "no-store";
   return fetch(SB_URL + "/rest/v1/" + path, opt).then(function(r){
     if (!r.ok){
       if ((r.status === 401 || r.status === 403) && sbAuthFail){ try { sbAuthFail(r.status); } catch(e){} }
@@ -273,30 +274,12 @@ function coreGradeChip(key, small){
 var ORDER_RETRY_WAIT = [0, 1500, 4000];
 function pushOrder(o){
   if (!sbOn()) return Promise.resolve({ ok: true, code: "ok", via: "local" });
-  /* 서버 함수가 아직 없을 때(DB 반영 전)만 예전처럼 테이블에 직접 넣는다 — 배포 순서가 바뀌어도 주문이 막히지 않게 */
-  function legacy(){
-    return sbCall("retail_orders", {
-      method: "POST",
-      headers: { "Prefer": "return=minimal" },
-      body: JSON.stringify([{
-        id: o.no, data: o, status: oStatus(o),
-        created_at: isoAt(o.at),
-        updated_at: isoAt()
-      }])
-    }).then(function(){ return { ok: true, code: "ok", via: "legacy" }; }, function(e){
-      if (e && e.status === 409) return { ok: true, code: "retry", via: "legacy" };
-      throw e;
-    });
-  }
   function once(){
     return sbRpc("place_order", { p_order: o }).then(function(r){
       r = r || {};
       if (r.ok) return { ok: true, code: r.code || "ok", no: r.no || o.no, notified: !!r.notified, via: "rpc" };
       /* 서버가 거절한 주문은 다시 보내도 같으므로 재시도하지 않는다 */
       return { ok: false, code: r.code || "error", msg: r.msg || "", via: "rpc", final: true };
-    }, function(e){
-      if (e && e.status === 404) return legacy();
-      throw e;
     });
   }
   function attempt(i){

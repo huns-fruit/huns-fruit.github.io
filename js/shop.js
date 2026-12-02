@@ -60,17 +60,17 @@ function catalogStamp(){
 function pullCatalog(){
   if (!sbOn()) return Promise.resolve();
   return catalogStamp().then(function(u){
-    if (u !== null && isFinite(u) && u <= Number(catalogDoc().updatedAt || 0)) return undefined;
+    if (u !== null && isFinite(u) && u === Number(catalogDoc().updatedAt || 0)) return undefined;
     return corePullCatalogValue();
   }).then(function(v){
     if (!v) return;
     var local = catalogDoc();
-    if (Number(v.updatedAt || 0) <= Number(local.updatedAt || 0)) return;
+    if (Number(v.updatedAt || 0) === Number(local.updatedAt || 0)) return;
     writeCatalogDoc(v);
     renderAll();
     if (state.view === "cart") renderCart();
     maintCheck();
-  }).catch(function(){});
+  }).catch(function(e){ console.warn("Catalog sync failed", e && e.status ? e.status : "network"); });
 }
 
 
@@ -2275,6 +2275,15 @@ async function pay(){
     }
     /* 서버가 거절한 주문 (차단 번호·연속 주문·같은 주문 중복 등) — 서버 보안 로그에 남는다 */
     failedOrder = null;
+    if (sent.code === "price_changed"){
+      try {
+        var latestCatalog = await corePullCatalogValue();
+        if (latestCatalog) writeCatalogDoc(latestCatalog);
+      } catch(e){}
+      if (state.view === "checkout") renderCheckout();
+      alert(sent.msg);
+      return;
+    }
     if (state.view === "checkout") updatePayBtn();
     if (sent.code === "blocked_phone" || sent.code === "blocked_ip"){
       /* 손님 화면 명단에도 있는 번호면 예전처럼 안내 화면, 서버 명단에만 있으면(사장님 보안 탭에서 막은 번호·IP) 안내 창 */
@@ -2315,7 +2324,8 @@ function decStock(pushToServer){
   if (!changed) return;
   try {
     var d = JSON.parse(localStorage.getItem(CATALOG_KEY) || "{}") || {};
-    d.items = state.catalog; d.updatedAt = Date.now();
+    /* Local stock adjustment is not a new server catalog revision. */
+    d.items = state.catalog;
     localStorage.setItem(CATALOG_KEY, JSON.stringify(d));
   } catch(e){}
   if (pushToServer) pushStockPatch(patch);    /* 예전 방식으로 접수된 경우만 — 서버 함수(place_order)는 재고를 직접 줄인다 */

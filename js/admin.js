@@ -62,11 +62,26 @@ function runCatalogSave(){
       var doc = { items: JSON.parse(JSON.stringify(base.items || {})), updatedAt: 0 };
       batch.forEach(function(fn){ fn(doc); });
       doc.updatedAt = Math.max(Date.now(), Number(base.updatedAt || 0) + 1, Number(readCatalog().updatedAt || 0));
-      return sbCall("app_state", {
-        method: "POST",
-        headers: { "Prefer": "resolution=merge-duplicates,return=minimal" },
-        body: JSON.stringify([{ key: SB_CATALOG, value: {items: doc.items, updatedAt: doc.updatedAt}, updated_at: isoAt() }])
-      }).then(function(){ return doc; });
+      var row = { value: doc, updated_at: isoAt() };
+      if (!v){
+        row.key = SB_CATALOG;
+        return sbCall("app_state", {
+          method: "POST",
+          headers: { "Prefer": "return=minimal" },
+          body: JSON.stringify([row])
+        }).then(function(){ return doc; });
+      }
+      var revision = v.updatedAt == null ? "is.null" : "eq." + encodeURIComponent(String(v.updatedAt));
+      var path = "app_state?key=eq." + encodeURIComponent(SB_CATALOG)
+        + "&value->>updatedAt=" + revision + "&select=key";
+      return sbCall(path, {
+        method: "PATCH",
+        headers: { "Prefer": "return=representation" },
+        body: JSON.stringify(row)
+      }).then(function(rows){
+        if (!Array.isArray(rows) || rows.length !== 1) throw new Error("Catalog changed before save");
+        return doc;
+      });
     }).catch(function(e){
       if (i + 1 < CAT_RETRY_WAIT.length) return attempt(i + 1);
       throw e;
@@ -830,7 +845,7 @@ function readCatalog(){
 /* 상품 한 개 고치기 — patch 는 {price: 1000} 같은 값(undefined = 지우기)이거나 function(it){…} */
 function patchItem(pid, patch){
   if (typeof patch !== "function"){
-    if (Object.prototype.hasOwnProperty.call(patch, "price") || Object.prototype.hasOwnProperty.call(patch, "opts")) patch.priceRevision = PRICE_REVISION;
+    if (Object.prototype.hasOwnProperty.call(patch, "price") || Object.prototype.hasOwnProperty.call(patch, "opts")) { patch.priceRevision = PRICE_REVISION; if (Object.prototype.hasOwnProperty.call(patch, "price")) patch.priceExplicit = patch.price !== undefined ? true : undefined; }
     if (Object.prototype.hasOwnProperty.call(patch, "stock") || Object.prototype.hasOwnProperty.call(patch, "soldout")) patch.stockRevision = PRICE_REVISION;
   }
   var doc = readCatalog();
