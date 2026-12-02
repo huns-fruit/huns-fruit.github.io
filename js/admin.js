@@ -2170,7 +2170,7 @@ function pushConfirm(opts){
     + '<div class="pcsum"><div><span>받는 사람</span><b>' + esc(who) + '</b></div>'
     + '<div><span>보내는 시간</span><b>' + esc(opts.when ? opts.whenText : "지금 바로") + '</b></div>'
     + '<div><span>누르면 열 화면</span><b>' + esc(opts.url) + '</b></div></div>'
-    + '<div class="ppreview"><img src="assets/icons/icon-192.png" alt=""><div><b>' + esc(opts.titleView) + '</b><span>' + esc(opts.body) + '</span><em>huns-fruit.github.io</em></div></div>'
+    + '<div class="ppreview"><img src="assets/icons/icon-192.png?v=20261202-icon1" alt=""><div><b>' + esc(opts.titleView) + '</b><span>' + esc(opts.body) + '</span><em>huns-fruit.github.io</em></div></div>'
     + (opts.target === "all" && !opts.when ? '<p class="cxp">보낸 알림은 <b>되돌릴 수 없어요.</b> 내용을 한 번 더 확인해 주세요.</p>' : '')
     + '<div class="pcbtns"><button type="button" class="cxno" id="pcNo">그만두기</button><button type="button" class="go" id="pcYes">' + (opts.when ? "예약하기" : "보내기") + '</button></div></div>';
   box.hidden = false;

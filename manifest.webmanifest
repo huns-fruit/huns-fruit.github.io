@@ -2,15 +2,16 @@
   "name": "훈이네과일야채 단구점",
   "short_name": "훈이네",
   "description": "원주 단구동 훈이네과일야채 배달·포장 주문",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
+  "background_color": "#FAF4E4",
   "theme_color": "#2AC1BC",
   "lang": "ko",
   "icons": [
-    { "src": "/assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "/assets/icons/icon-192.png?v=20261202-icon1", "sizes": "192x192", "type": "image/png" },
+    { "src": "/assets/icons/icon-512.png?v=20261202-icon1", "sizes": "512x512", "type": "image/png" },
+    { "src": "/assets/icons/icon-maskable-512.png?v=20261202-icon1", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

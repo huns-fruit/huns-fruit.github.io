@@ -21,7 +21,7 @@ export function classify(statusCode) {
 export async function runSend(send, { rpc, sendNotification, concurrency = 10, now = new Date(), log = () => {} }) {
   const payload = JSON.stringify({
     title: send.title, body: send.body, url: send.url || "/", sendId: send.id,
-    icon: "/assets/icons/icon-192.png", badge: "/assets/icons/badge-72.png", tag: "huns-" + send.id
+    icon: "/assets/icons/icon-192.png?v=20261202-icon1", badge: "/assets/icons/badge-72.png", tag: "huns-" + send.id
   });
   const options = { TTL: send.kind === "ad" ? adTtlSeconds(now) : 24 * 3600, urgency: "normal" };
   let sent = 0;

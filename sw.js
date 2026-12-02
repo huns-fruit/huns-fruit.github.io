@@ -2,6 +2,8 @@
    - 알림을 받고(push), 누르면 소매몰이나 행사 위치로 연다(notificationclick).
    - 페이지·파일을 캐시하지 않는다(fetch 처리 없음) → 기존 주문 화면이 불러와지는 방식은 그대로.
    - 손님이 '특가 알림 받기'에 동의했을 때만 등록된다. */
+/* 버전 20261202-icon1 — 딸기 로고 아이콘 (바뀌면 휴대폰이 서비스 워커를 새로 받는다) */
+var SW_VERSION = "20261202-icon1";
 var SB_URL = "https://hiulxicbowkffoxjtvye.supabase.co";
 var SB_KEY = "sb_publishable_89p69vS6pSVQBJfImjKMrw__mvxKVg3";
 
@@ -22,7 +24,7 @@ self.addEventListener("push", function(e){
   var title = String(d.title || "훈이네과일야채 단구점").slice(0, 80);
   e.waitUntil(self.registration.showNotification(title, {
     body: String(d.body || "").slice(0, 300),
-    icon: d.icon || "/assets/icons/icon-192.png",
+    icon: d.icon || "/assets/icons/icon-192.png?v=20261202-icon1",
     badge: d.badge || "/assets/icons/badge-72.png",
     tag: d.tag || undefined,
     data: { url: d.url || "/", sendId: d.sendId || null }

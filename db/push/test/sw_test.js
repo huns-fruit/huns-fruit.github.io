@@ -31,7 +31,7 @@ function boot({ clients = [], sub = { endpoint: 'https://fcm.googleapis.com/fcm/
   ok(!('fetch' in s.L), '페이지·파일 캐시 처리(fetch) 없음 — 기존 화면 불러오기에 영향 없음');
   await s.fire('push', { data: { json: () => ({ title: '(광고) 딸기 특가', body: '9,900원', url: '/#deals', sendId: 12, tag: 'huns-12' }) } });
   const n = s.out.shown[0];
-  ok(n && n.t === '(광고) 딸기 특가' && n.o.body === '9,900원' && n.o.data.url === '/#deals' && n.o.data.sendId === 12 && n.o.icon.endsWith('icon-192.png'),
+  ok(n && n.t === '(광고) 딸기 특가' && n.o.body === '9,900원' && n.o.data.url === '/#deals' && n.o.data.sendId === 12 && /icon-192\.png(\?v=[\w-]+)?$/.test(n.o.icon),
      '알림 받기: 제목·내용·아이콘·이동 주소 그대로 표시', n);
   await s.fire('push', { data: { json: () => { throw new Error('x'); }, text: () => '그냥 글자' } });
   ok(s.out.shown[1].t === '훈이네과일야채 단구점' && s.out.shown[1].o.body === '그냥 글자', '이상한 데이터여도 기본 제목으로 표시');
