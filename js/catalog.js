@@ -71,7 +71,12 @@ var PRICE_SUPERSEDE = {
      그대로 두면 손님 화면에 12,800원이 뜨다. DB 가 아래 옛 가격 그대로일 때만 9,900원을 쓰고,
      사장님이 페이지에서 다른 값으로 고치면 그 값이 이긴다. */
   "daebong-gift": {was:[15000,12800], price:9900},
-  "tangerine-seogwipo-s": {was:18800, price:16800}
+  "tangerine-seogwipo-s": {was:18800, price:16800},
+  "strawberry-4x5": {was:[6900,8500,13800], price:7900},
+  "strawberry-3x5": {was:[9900,11800], price:8500},
+  "strawberry-3x4-2dan": {was:[11800,12800,13800], price:9900},
+  "strawberry-schi-1kg": {was:[22800,23800,24800,21800], price:20000},
+  "tomato": {was:15000, price:25000}
 };
 /* 옵션 없는 상품의 한 개 가격 — o = 사장님이 고친 값(공용 DB) */
 /* 11/29 저녁 확정 가격표: 기존 DB 가격만 초기화하고 이후 관리자 수정은 그대로 적용한다. */
@@ -124,7 +129,7 @@ function productAvailable(p){
 }
 
 var PRODUCTS = [
-  /* ── 12/1 딸기 특가 5종. 다른 딸기는 판매 중지하되 과거 주문 ID는 유지 ── */
+  /* ── 12/2 저녁 딸기 가격 및 품목 업데이트 ── */
   P({id:"strawberry-won-3x3x4", name:"원형 딸기 3×3~4", unit:"500g · 1팩", cats:["fruit","deal"], img:"strawberry", grade:"normal", badges:[["특가","hot"]],
      origin:"국내산", desc:"원형 딸기 3×3~4 크기 · 500g 한 팩", price:9900,
      tip:"냉장 2시간 뒤 드시면 더 달아요", tags:["딸기","원형","3x3","3x4"]}),
@@ -134,18 +139,20 @@ var PRODUCTS = [
   P({id:"strawberry-4x5", name:"하동 딸기 4×5", unit:"500g · 1팩", cats:["fruit","deal"], img:"strawberry", grade:"normal", badges:[["특가","hot"]],
      origin:"하동", desc:"4×5 크기 · 500g 한 팩", price:7900,
      tip:"냉장 2시간 뒤 드시면 더 달아요", tags:["딸기","4x5"]}),
-  P({id:"strawberry-3x4-2dan", name:"딸기 3×4", unit:"500g · 1팩", cats:["fruit"], img:"strawberry", grade:"normal",
-     origin:"국내산", desc:"3×4 크기 · 500g 한 팩", price:11800,
+  P({id:"strawberry-3x4-2dan", name:"딸기 3×4 행사", unit:"500g · 1팩", cats:["fruit","deal"], img:"strawberry", grade:"normal", badges:[["행사","hot"]],
+     origin:"국내산", desc:"3×4 크기 · 500g 한 팩", price:9900,
      tip:"냉장 2시간 뒤 드시면 더 달아요", tags:["딸기","3x4"]}),
   P({id:"strawberry-3x4-n", endsOnSale:true, name:"딸기 3×3", unit:"500g · 1팩", cats:["fruit"], img:"strawberry", grade:"normal",
      origin:"국내산", desc:"3×3 크기 · 500g 한 팩", price:9900, maxQty:2, badges:[["1인 2팩 제한","hot"]],
      tip:"냉장 2시간 뒤 드시면 더 달아요", tags:["딸기","3x3"]}),
-  P({id:"strawberry-3x5", name:"하동/논산 딸기 3×5", unit:"500g · 1팩", cats:["fruit"], img:"strawberry", grade:"normal",
-     origin:"하동/논산", desc:"3×5 크기 · 500g 한 팩", price:9900,
+  P({id:"strawberry-3x5", name:"하동·논산 금실 딸기 3×5", unit:"500g · 1팩", cats:["fruit"], img:"strawberry", grade:"normal",
+     origin:"하동/논산", desc:"금실 딸기 3×5 크기 · 500g 한 팩", price:8500,
      tip:"냉장 2시간 뒤 드시면 더 달아요", tags:["딸기","3x5"]}),
-  P({id:"strawberry-schi-1kg", name:"스치딸기 2번", unit:"1kg", cats:["fruit"], img:"strawberry", grade:"normal",
-     origin:"국내산", desc:"스치딸기 2번 · 1kg", price:22800,
+  P({id:"strawberry-schi-1kg", name:"스치딸기 2번 정품", unit:"1kg", cats:["fruit"], img:"strawberry", grade:"normal",
+     origin:"국내산", desc:"스치딸기 2번 정품 · 1kg", price:20000,
      tip:"냉장 2시간 뒤 드시면 더 달아요", tags:["딸기","스치"]}),
+
+  P({id:"strawberry-schi-1kg-clearance-1202", name:"스치딸기 2번 떨이", unit:"1kg", cats:["fruit","deal"], img:"strawberry", badges:[["떨이","hot"]], origin:"국내산", desc:"스치딸기 2번 떨이 · 1kg", price:15000, tags:["딸기","스치"]}),
 
   P({id:"chestnut-1kg-1201", name:"밤", unit:"1kg", cats:["fruit"], img:"chestnut", price:7000, desc:"또 가져왔다!", tags:["밤"]}),
   P({id:"hongmaehyang-3kg", name:"홍매향", unit:"3kg", cats:["fruit"], price:18000, tags:["홍매향","귤"]}),
@@ -357,13 +364,16 @@ var PRODUCTS = [
      badges:[], origin:"국내산", price:9900, tags:["키위"]}),
 
   P({id:"tomato", name:"완숙 토마토", unit:"5kg · 1번", cats:["fruit"], img:"tomato", grade:"home",
-     badges:[], origin:"국내산", desc:"완숙 토마토 1번과", price:15000, tags:["토마토"],
+     badges:[], origin:"국내산", desc:"완숙 토마토 1번과", price:25000, tags:["토마토"],
      tip:"상온에서 하루 두면 더 익어요"}),
   /* 2026-12-01 사장님: 스테비아[복숭아향] 3팩 9,900원 신규 */
   P({id:"stevia-peach-3", name:"스테비아 [복숭아향]", unit:"3팩", cats:["fruit"], img:"tomato",
      badges:[], desc:"달콤한 복숭아향 스테비아 3팩", price:9900, tags:["스테비아","토마토","방울토마토","복숭아향"]}),
 
   /* ── 신선 채소 ── */
+  P({id:"carrot-1kg-1202", name:"흙당근", unit:"1kg", cats:["veg"], img:"carrot", origin:"국내산", price:2000, tags:["당근"]}),
+  P({id:"sangchu-2kg-1202", name:"상추", unit:"2kg", cats:["veg"], img:"sangchu", price:15000, tags:["상추"]}),
+  P({id:"ssukgat-4kg-1202", name:"쑥갓", unit:"4kg", cats:["veg"], price:15000, tags:["쑥갓"]}),
   P({"id":"eggplant","name":"가지","unit":"1봉","cats":["veg"],"price":2000,"tags":["가지"]}),
   P({"id":"napa-mini","name":"알배기","unit":"1통","cats":["veg"],"price":2000,"tags":["알배기"]}),
   P({"id":"spinach","name":"시금치","unit":"1단","cats":["veg"],"price":5000,"tags":["시금치"]}),
