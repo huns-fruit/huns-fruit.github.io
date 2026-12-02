@@ -60,12 +60,12 @@ function catalogStamp(){
 function pullCatalog(){
   if (!sbOn()) return Promise.resolve();
   return catalogStamp().then(function(u){
-    if (u !== null && isFinite(u) && u <= Number(catalogDoc().updatedAt || 0)) return undefined;
+    if (u !== null && isFinite(u) && u === Number(catalogDoc().updatedAt || 0)) return undefined;
     return corePullCatalogValue();
   }).then(function(v){
     if (!v) return;
     var local = catalogDoc();
-    if (Number(v.updatedAt || 0) <= Number(local.updatedAt || 0)) return;
+    if (Number(v.updatedAt || 0) === Number(local.updatedAt || 0)) return;
     writeCatalogDoc(v);
     renderAll();
     if (state.view === "cart") renderCart();
@@ -2315,7 +2315,8 @@ function decStock(pushToServer){
   if (!changed) return;
   try {
     var d = JSON.parse(localStorage.getItem(CATALOG_KEY) || "{}") || {};
-    d.items = state.catalog; d.updatedAt = Date.now();
+    /* Local stock adjustment is not a new server catalog revision. */
+    d.items = state.catalog;
     localStorage.setItem(CATALOG_KEY, JSON.stringify(d));
   } catch(e){}
   if (pushToServer) pushStockPatch(patch);    /* 예전 방식으로 접수된 경우만 — 서버 함수(place_order)는 재고를 직접 줄인다 */
