@@ -72,9 +72,9 @@ var PRICE_SUPERSEDE = {
      사장님이 페이지에서 다른 값으로 고치면 그 값이 이긴다. */
   "daebong-gift": {was:[15000,12800], price:9900},
   "tangerine-seogwipo-s": {was:18800, price:16800},
-  "strawberry-4x5": {was:[6900,8500,13800], price:7900},
+  "strawberry-4x5": {was:[7900,8500,13800], price:6900},
   "strawberry-3x5": {was:[9900,11800], price:8500},
-  "strawberry-3x4-2dan": {was:[11800,12800,13800], price:9900},
+  "strawberry-3x4-2dan": {was:[9900,11800,12800,13800], price:9000},
   "strawberry-schi-1kg": {was:[22800,23800,24800,21800], price:20000},
   "tomato": {was:15000, price:25000}
 };
@@ -137,10 +137,10 @@ var PRODUCTS = [
      origin:"국내산", desc:"원형 딸기 3×4~5 크기 · 500g 한 팩", price:13800,
      tip:"냉장 2시간 뒤 드시면 더 달아요", tags:["딸기","원형","3x4","3x5"]}),
   P({id:"strawberry-4x5", name:"하동 딸기 4×5", unit:"500g · 1팩", cats:["fruit","deal"], img:"strawberry", grade:"normal", badges:[["특가","hot"]],
-     origin:"하동", desc:"4×5 크기 · 500g 한 팩", price:7900,
+     origin:"하동", desc:"4×5 크기 · 500g 한 팩", price:6900,
      tip:"냉장 2시간 뒤 드시면 더 달아요", tags:["딸기","4x5"]}),
   P({id:"strawberry-3x4-2dan", name:"딸기 3×4 행사", unit:"500g · 1팩", cats:["fruit","deal"], img:"strawberry", grade:"normal", badges:[["행사","hot"]],
-     origin:"국내산", desc:"3×4 크기 · 500g 한 팩", price:9900,
+     origin:"국내산", desc:"3×4 크기 · 500g 한 팩", price:9000,
      tip:"냉장 2시간 뒤 드시면 더 달아요", tags:["딸기","3x4"]}),
   P({id:"strawberry-3x4-n", endsOnSale:true, name:"딸기 3×3", unit:"500g · 1팩", cats:["fruit"], img:"strawberry", grade:"normal",
      origin:"국내산", desc:"3×3 크기 · 500g 한 팩", price:9900, maxQty:2, badges:[["1인 2팩 제한","hot"]],
