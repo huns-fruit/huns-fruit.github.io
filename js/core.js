@@ -68,6 +68,7 @@ function sbHead(extra){
 function sbCall(path, opt){
   opt = opt || {};
   opt.headers = sbHead(opt.headers);
+  if (!opt.method || opt.method.toUpperCase() === "GET") opt.cache = "no-store";
   return fetch(SB_URL + "/rest/v1/" + path, opt).then(function(r){
     if (!r.ok){
       if ((r.status === 401 || r.status === 403) && sbAuthFail){ try { sbAuthFail(r.status); } catch(e){} }
