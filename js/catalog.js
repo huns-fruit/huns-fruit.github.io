@@ -75,7 +75,7 @@ var PRICE_SUPERSEDE = {
   "strawberry-4x5": {was:[7900,8500,13800], price:6900},
   "strawberry-3x5": {was:[9900,11800], price:8500},
   "strawberry-3x4-2dan": {was:[9900,11800,12800,13800], price:9000},
-  "strawberry-schi-1kg": {was:[22800,23800,24800,21800], price:20000},
+  "strawberry-schi-1kg": {was:[22800,23800,24800,21800], price:22800},
   "tomato": {was:15000, price:25000}
 };
 /* 옵션 없는 상품의 한 개 가격 — o = 사장님이 고친 값(공용 DB) */
@@ -132,12 +132,12 @@ function productAvailable(p){
 var PRODUCTS = [
   /* 12/3 매장 픽업 특가 · 판매 수량은 공용 DB에서 관리 */
   P({"id":"strawberry-4x5-2pack-1203","name":"딸기 4×5","unit":"2팩 · 1세트","stockUnit":"세트","img":"strawberry","price":10000,"tags":["딸기","4x5"],"cats":["fruit","deal"],"stock":10,"badges":[["떨이","hot"]],"pickupSpecial":true}),
-  P({"id":"strawberry-chungju-4x6-1203","name":"충주딸기 1줄 4×6","unit":"1팩","img":"strawberry","price":7000,"tags":["딸기","충주","4x6"],"cats":["fruit","deal"],"stock":20,"badges":[["픽업 특가","hot"]],"pickupSpecial":true}),
+  P({"id":"strawberry-chungju-4x6-1203","name":"충주 1단 딸기","unit":"500g · 1팩","img":"strawberry","price":8500,"tags":["딸기","충주","4x6"],"cats":["fruit","deal"],"stock":20,"badges":[["픽업 특가","hot"]],"pickupSpecial":true}),
   P({"id":"tangerine-wimi-m","name":"위미귤","unit":"5kg · 1박스","img":"tangerine","price":13800,"origin":"제주 위미","tags":["귤","감귤","위미"],"cats":["fruit","deal"],"stock":50,"badges":[["픽업 특가","hot"]],"pickupSpecial":true}),
   P({"id":"tangerine-gyullo-s-1203","name":"귤로장생","unit":"5kg · S · 1박스","img":"tangerine","price":12800,"tags":["귤","감귤","귤로장생"],"cats":["fruit","deal"],"stock":20,"badges":[["특가","hot"]],"pickupSpecial":true}),
   /* ── 12/2 저녁 딸기 가격 및 품목 업데이트 ── */
-  P({id:"strawberry-won-3x3x4", name:"원형 딸기 3×3~4", unit:"500g · 1팩", cats:["fruit","deal"], img:"strawberry", grade:"normal", badges:[["특가","hot"]],
-     origin:"국내산", desc:"원형 딸기 3×3~4 크기 · 500g 한 팩", price:9900,
+  P({id:"strawberry-won-3x3x4", name:"원형딸기 2번", unit:"500g · 1팩", cats:["fruit","deal"], img:"strawberry", grade:"normal", badges:[["특가","hot"]],
+     origin:"국내산", desc:"원형딸기 2번 · 500g 한 팩", price:7900,
      tip:"냉장 2시간 뒤 드시면 더 달아요", tags:["딸기","원형","3x3","3x4"]}),
   P({id:"strawberry-won-3x4x5", endsOnSale:true, name:"원형 딸기 3×4~5", unit:"500g · 1팩", cats:["fruit"], img:"strawberry", grade:"normal",
      origin:"국내산", desc:"원형 딸기 3×4~5 크기 · 500g 한 팩", price:13800,
@@ -145,17 +145,17 @@ var PRODUCTS = [
   P({id:"strawberry-4x5", name:"하동 딸기 4×5", unit:"500g · 1팩", cats:["fruit","deal"], img:"strawberry", grade:"normal", badges:[["특가","hot"]],
      origin:"하동", desc:"4×5 크기 · 500g 한 팩", price:6900,
      tip:"냉장 2시간 뒤 드시면 더 달아요", tags:["딸기","4x5"]}),
-  P({id:"strawberry-3x4-2dan", name:"딸기 3×4 행사", unit:"500g · 1팩", cats:["fruit","deal"], img:"strawberry", grade:"normal", badges:[["행사","hot"]],
+  P({id:"strawberry-3x4-2dan", name:"딸기 3×4 (행사용)", unit:"500g · 1팩", cats:["fruit","deal"], img:"strawberry", grade:"normal", badges:[["행사","hot"]],
      origin:"국내산", desc:"3×4 크기 · 500g 한 팩", price:9000,
      tip:"냉장 2시간 뒤 드시면 더 달아요", tags:["딸기","3x4"]}),
   P({id:"strawberry-3x4-n", endsOnSale:true, name:"딸기 3×3", unit:"500g · 1팩", cats:["fruit"], img:"strawberry", grade:"normal",
      origin:"국내산", desc:"3×3 크기 · 500g 한 팩", price:9900, maxQty:2, badges:[["1인 2팩 제한","hot"]],
      tip:"냉장 2시간 뒤 드시면 더 달아요", tags:["딸기","3x3"]}),
-  P({id:"strawberry-3x5", name:"하동·논산 금실 딸기 3×5", unit:"500g · 1팩", cats:["fruit"], img:"strawberry", grade:"normal",
+  P({id:"strawberry-3x5", name:"딸기 3×5 (행사용)", unit:"500g · 1팩", cats:["fruit","deal"], img:"strawberry", grade:"normal", badges:[["행사","hot"]],
      origin:"하동/논산", desc:"금실 딸기 3×5 크기 · 500g 한 팩", price:8500,
      tip:"냉장 2시간 뒤 드시면 더 달아요", tags:["딸기","3x5"]}),
-  P({id:"strawberry-schi-1kg", name:"스치딸기 2번 정품", unit:"1kg", cats:["fruit"], img:"strawberry", grade:"normal",
-     origin:"국내산", desc:"스치딸기 2번 정품 · 1kg", price:20000,
+  P({id:"strawberry-schi-1kg", name:"스치딸기 2번 (디저트가게용)", unit:"1kg", cats:["fruit"], img:"strawberry", grade:"normal",
+     origin:"국내산", desc:"디저트가게용 스치딸기 2번 · 1kg", price:22800,
      tip:"냉장 2시간 뒤 드시면 더 달아요", tags:["딸기","스치"]}),
 
   P({id:"strawberry-schi-1kg-clearance-1202", name:"스치딸기 2번 떨이", unit:"1kg", cats:["fruit","deal"], img:"strawberry", badges:[["떨이","hot"]], origin:"국내산", desc:"스치딸기 2번 떨이 · 1kg", price:15000, tags:["딸기","스치"]}),
