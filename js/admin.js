@@ -1810,9 +1810,25 @@ function savePickup(pid, oi, raw){
 }
 /* 입/블러·클릭 이벤트 중에 innerHTML 을 갈아치우면 방금 누른 버튼이 사라지므로 한 박자 늦춘다 */
 function deferRender(){ setTimeout(renderProducts, 0); }
+function orderAdminProducts(products){
+  var families = [/딸기/, /귤|홍매향|황금향|한라봉|천혜향|레드향/, /사과/, /수박/, /샤인머스켓|포도/, /키위/, /바나나/, /두부/, /콩나물|숙주/, /왕란|대란|특란/];
+  var available = new Map(), soldOut = new Map();
+  products.forEach(function(p){
+    var group = families.findIndex(function(pattern){ return pattern.test(p.name); });
+    var key = group === -1 ? p.id : group;
+    var sections = isSold(p) ? soldOut : available;
+    if (!sections.has(key)) sections.set(key, []);
+    sections.get(key).push(p);
+  });
+  var ordered = [];
+  [available, soldOut].forEach(function(sections){
+    sections.forEach(function(group){ ordered.push.apply(ordered, group); });
+  });
+  return ordered;
+}
 function renderProducts(){
   var visible = PRODUCTS.filter(function(p){ return !p.endsOnSale || productAvailable(p); });
-  var list = visible.filter(prodMatches);
+  var list = orderAdminProducts(visible.filter(prodMatches));
   $("#prodList").innerHTML = list.map(prodRowHtml).join("");
   var soldN = 0, lowN = 0;
   visible.forEach(function(p){
