@@ -132,8 +132,8 @@ function productAvailable(p){
 var PRODUCTS = [
   /* 12/3 매장 픽업 특가 · 판매 수량은 공용 DB에서 관리 */
   P({"id":"strawberry-4x5-2pack-1203","name":"딸기 4×5","unit":"2팩 · 1세트","stockUnit":"세트","img":"strawberry","price":10000,"tags":["딸기","4x5"],"cats":["fruit","deal"],"stock":10,"badges":[["떨이","hot"]],"pickupSpecial":true}),
-  P({"id":"strawberry-chungju-4x6-1203","name":"충주 1단 딸기","unit":"500g · 1팩","img":"strawberry","price":8500,"tags":["딸기","충주","4x6"],"cats":["fruit","deal"],"stock":20,"badges":[["픽업 특가","hot"]],"pickupSpecial":true}),
-  P({"id":"tangerine-wimi-m","name":"위미귤","unit":"5kg · 1박스","img":"tangerine","price":16800,"origin":"제주 위미","tags":["귤","감귤","위미"],"cats":["fruit","deal"],"stock":50,"badges":[["픽업 특가","hot"]],"pickupSpecial":true}),
+  P({"id":"strawberry-chungju-4x6-1203","name":"충주 1단 딸기","unit":"500g · 1팩","img":"strawberry","price":8500,"tags":["딸기","충주","4x6"],"cats":["fruit","deal"],"stock":20,"badges":[["특가","hot"]]}),
+  P({"id":"tangerine-wimi-m","name":"위미귤","unit":"5kg · 1박스","img":"tangerine","price":16800,"origin":"제주 위미","tags":["귤","감귤","위미"],"cats":["fruit","deal"],"stock":50,"badges":[["특가","hot"]]}),
   P({"id":"tangerine-gyullo-s-1203","name":"귤로장생","unit":"5kg · S · 1박스","img":"tangerine","price":19800,"tags":["귤","감귤","귤로장생"],"cats":["fruit","deal"],"stock":20,"badges":[["특가","hot"]],"pickupSpecial":true}),
   /* ── 12/2 저녁 딸기 가격 및 품목 업데이트 ── */
   P({id:"strawberry-won-3x3x4", name:"원형딸기 2번", unit:"500g · 1팩", cats:["fruit","deal"], img:"strawberry", grade:"normal", badges:[["특가","hot"]],
