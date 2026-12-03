@@ -443,9 +443,11 @@ function orderPauseMsg(){ return orderPauseRange() + pauseRangeParticle() + " �
    포장은 평소대로(오후 8시까지), 8시~9시는 위의 전체 주문 쉼이 함께 걸린다. */
 var DELIV_PAUSE_FROM_H = 18, DELIV_PAUSE_TO_H = 21;
 function delivPauseToMin(){ return pauseExtendsToday() ? 21*60 + 30 : DELIV_PAUSE_TO_H*60; }
-function deliveryPaused(){ var d = kstDate(), m = d.getHours()*60 + d.getMinutes(); return m >= DELIV_PAUSE_FROM_H*60 && m < delivPauseToMin(); }
-function delivPauseMsg(){ return delivPauseRange() + pauseRangeParticle() + " 재고 확인 시간이라 배달 주문을 잠시 받지 않아요 · " + pauseUntilText() + "부터 다시 배달 주문할 수 있어요"; }
+function emergencyDeliveryPaused(){ return todayStr() === "2026-12-03" && kstMin() < 21*60; }
+function deliveryPaused(){ var d = kstDate(), m = d.getHours()*60 + d.getMinutes(); return emergencyDeliveryPaused() || (m >= DELIV_PAUSE_FROM_H*60 && m < delivPauseToMin()); }
+function delivPauseMsg(){ if (emergencyDeliveryPaused()) return "배달 주문 폭주로 오늘 배달 접수를 마감했어요. 매장 픽업은 가능합니다."; return delivPauseRange() + pauseRangeParticle() + " 재고 확인 시간이라 배달 주문을 잠시 받지 않아요 · " + pauseUntilText() + "부터 다시 배달 주문할 수 있어요"; }
 function deliveryPauseBannerHtml(pad){
+  if (emergencyDeliveryPaused()) return '<div class="banner closed"><b>배달 주문 폭주로 오늘 배달 접수 마감</b><small>매장 픽업은 정상적으로 이용하실 수 있어요. 배달 예약은 오후 9시부터 다시 가능합니다.</small><div class="chips"><button data-mode="pickup">🏪 포장으로 바꾸기</button></div></div>';
   return '<div class="banner closed"' + (pad === undefined ? '' : ' style="margin:' + (pad ? '12px 0 0' : '10px 16px 0') + '"') + '>'
     + '<b><span class="bn-ico">📦</span>지금은 배달 주문을 잠시 받지 않아요 (' + delivPauseRange() + ')</b>'
     + '<small>내일 배달할 상품의 재고를 확인하고 있어서 수량이 맞지 않을 수 있어요 · ' + pauseUntilText() + '부터 새 가격으로 다시 배달 주문할 수 있어요'
