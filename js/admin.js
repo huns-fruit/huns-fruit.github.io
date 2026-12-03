@@ -2336,7 +2336,7 @@ function historyOrdersFor(date, offset){
   var start = new Date(date + "T00:00:00+09:00");
   var end = new Date(start.getTime() + 86400000);
   var pageSize = 100;
-  var path = "retail_orders?select=id,status,created_at,data->name,data->mode,data->items,data->total"
+  var path = "retail_orders?select=id,status,created_at,data->name,data->phone,data->addr,data->mode,data->items,data->total"
     + "&created_at=gte." + encodeURIComponent(start.toISOString())
     + "&created_at=lt." + encodeURIComponent(end.toISOString())
     + "&order=created_at.desc,id.desc&limit=" + pageSize + "&offset=" + offset;
@@ -2351,6 +2351,8 @@ function historyOrderHtml(row){
   return '<article class="history-order"><b>' + esc(row.name || "손님") + ' · ' + esc(row.id) + '</b>'
     + '<p>' + esc(time.format(new Date(row.created_at))) + ' · ' + (row.mode === "pickup" ? "포장" : "배달")
     + ' · ' + statusLabel(row) + ' · ' + money(row.total) + '원</p>'
+    + '<p>전화번호 ' + esc(row.phone || "미등록") + '</p>'
+    + (row.mode === "pickup" ? '' : '<p>배달 주소 ' + esc(row.addr || "미등록") + '</p>')
     + '<p>' + items.map(function(item){
       return esc(item.name || "") + (item.opt ? ' ' + esc(item.opt) : '') + ' × ' + esc(item.qty);
     }).join(', ') + '</p></article>';
