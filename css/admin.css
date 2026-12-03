@@ -93,6 +93,14 @@
 .olist{padding:10px 16px 0;display:flex;flex-direction:column;gap:10px}
 /* 영수증 인쇄 — 목록 위 일괄 버튼과 카드별 버튼 */
 .printbar{display:flex;align-items:center;gap:8px;padding:10px 16px 0}
+.order-history{margin:12px 16px;padding:12px;border:1px solid #DDE1E4;border-radius:12px;background:#fff}
+.order-history summary{cursor:pointer;font-weight:800}
+.order-history form{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px}
+.order-history form button,.order-history input{min-height:38px;padding:4px 10px;border:1px solid #DDE1E4;border-radius:8px;background:#fff;color:var(--ink);font:inherit}
+.order-history button[type="submit"]{background:var(--mint-l);color:var(--mint-d);font-weight:800}
+.order-history p:empty{display:none}
+.history-order{padding:10px 0;border-top:1px solid #DDE1E4;overflow-wrap:anywhere}
+.history-order p{margin:4px 0 0;color:var(--ink3)}
 .printbar .pbhint{flex:1 1 auto;min-width:0;font-size:11.5px;color:var(--ink3);font-weight:700;letter-spacing:-.2px;line-height:1.45}
 .printbar button{flex:0 0 auto;height:38px;padding:0 13px;border-radius:10px;border:1.5px solid var(--mint);background:var(--mint-l);color:var(--mint-d);font-size:12.5px;font-weight:800;letter-spacing:-.3px;display:inline-flex;align-items:center;gap:6px}
 .printbar button:active{background:#D7F3F1}

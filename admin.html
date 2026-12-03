@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="css/base.css?v=20261125-sale1">
-<link rel="stylesheet" href="css/admin.css?v=20261201-push1">
+<link rel="stylesheet" href="css/admin.css?v=20261204-order-history">
 </head>
 <body class="locked">
 
@@ -75,6 +75,18 @@
     <div class="sum amber"><b id="sumWait">0</b><span>준비할 주문</span></div>
   </div>
   <div class="orphanbar" id="orphanBar" hidden></div>
+  <details class="order-history" id="orderHistory" hidden>
+    <summary>지난 주문 찾기</summary>
+    <form id="historyForm">
+      <button type="button" data-history-days="1">어제</button>
+      <button type="button" data-history-days="2">그제</button>
+      <label for="historyDate">접수일</label>
+      <input type="date" id="historyDate" required>
+      <button type="submit">조회</button>
+    </form>
+    <p id="historyStatus" role="status"></p>
+    <div id="historyResults"></div>
+  </details>
   <div class="filters" id="filters">
     <button data-f="all" class="on">전체 <em>0</em></button>
     <button data-f="unpaid" title="무통장입금 주문 중 아직 입금 확인이 안 된 주문만 봅니다">💰 미입금 <em>0</em></button>
@@ -195,6 +207,6 @@
 
 <script src="js/core.js?v=20261203-pickup1"></script>
 <script src="js/catalog.js?v=20261203-pickup-release"></script>
-<script src="js/admin.js?v=20261203-product-sort1"></script>
+<script src="js/admin.js?v=20261204-order-history"></script>
 </body>
 </html>

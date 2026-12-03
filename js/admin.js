@@ -2328,8 +2328,68 @@ function setTab(t){
   window.scrollTo(0, 0);
 }
 
+/* 지난 주문은 접수일(한국 시간)로 따로 조회하고, 오늘 주문 목록과 동기화에 섞지 않는다. */
+function historyDate(daysAgo){
+  return new Date(Date.now() + (9 - daysAgo * 24) * 3600000).toISOString().slice(0, 10);
+}
+function historyOrdersFor(date, offset){
+  var start = new Date(date + "T00:00:00+09:00");
+  var end = new Date(start.getTime() + 86400000);
+  var pageSize = 100;
+  var path = "retail_orders?select=id,status,created_at,data->name,data->mode,data->items,data->total"
+    + "&created_at=gte." + encodeURIComponent(start.toISOString())
+    + "&created_at=lt." + encodeURIComponent(end.toISOString())
+    + "&order=created_at.desc,id.desc&limit=" + pageSize + "&offset=" + offset;
+  return sbCall(path).then(function(rows){
+    if (rows.length < pageSize) return rows;
+    return historyOrdersFor(date, offset + pageSize).then(function(rest){ return rows.concat(rest); });
+  });
+}
+function historyOrderHtml(row){
+  var time = new Intl.DateTimeFormat("ko-KR", {timeZone:"Asia/Seoul", hour:"2-digit", minute:"2-digit", hourCycle:"h23"});
+  var items = Array.isArray(row.items) ? row.items : [];
+  return '<article class="history-order"><b>' + esc(row.name || "손님") + ' · ' + esc(row.id) + '</b>'
+    + '<p>' + esc(time.format(new Date(row.created_at))) + ' · ' + (row.mode === "pickup" ? "포장" : "배달")
+    + ' · ' + statusLabel(row) + ' · ' + money(row.total) + '원</p>'
+    + '<p>' + items.map(function(item){
+      return esc(item.name || "") + (item.opt ? ' ' + esc(item.opt) : '') + ' × ' + esc(item.qty);
+    }).join(', ') + '</p></article>';
+}
+function bindOrderHistory(){
+  if (isStaff()) return;
+  var panel = $("#orderHistory"), form = $("#historyForm"), input = $("#historyDate");
+  var status = $("#historyStatus"), results = $("#historyResults"), request = 0;
+  panel.hidden = false;
+  input.value = historyDate(1);
+  function search(){
+    var date = input.value;
+    var current = ++request;
+    results.textContent = "";
+    if (date > historyDate(0)){
+      status.textContent = "오늘 또는 지난 날짜를 선택해 주세요.";
+      return;
+    }
+    status.textContent = "주문을 불러오는 중이에요.";
+    historyOrdersFor(date, 0).then(function(rows){
+      if (current !== request) return;
+      results.innerHTML = rows.map(historyOrderHtml).join("");
+      status.textContent = date + " 접수 주문 " + rows.length + "건";
+    }).catch(function(){
+      if (current === request) status.textContent = "주문을 불러오지 못했어요. 다시 조회해 주세요.";
+    });
+  }
+  form.addEventListener("submit", function(e){ e.preventDefault(); search(); });
+  form.addEventListener("click", function(e){
+    var button = e.target.closest("[data-history-days]");
+    if (!button) return;
+    input.value = historyDate(Number(button.getAttribute("data-history-days")));
+    search();
+  });
+}
+
 /* ── 이벤트 ─────────────────────────────── */
 function bind(){
+  bindOrderHistory();
   $("#alarmBtn").addEventListener("click", function(){ setAlarm(!alarm.on); });
   $("#keepBtn").addEventListener("click", toggleWake);
   $("#alarmModal").addEventListener("click", function(e){
