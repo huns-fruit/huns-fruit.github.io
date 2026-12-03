@@ -133,8 +133,8 @@ var PRODUCTS = [
   /* 12/3 매장 픽업 특가 · 판매 수량은 공용 DB에서 관리 */
   P({"id":"strawberry-4x5-2pack-1203","name":"딸기 4×5","unit":"2팩 · 1세트","stockUnit":"세트","img":"strawberry","price":10000,"tags":["딸기","4x5"],"cats":["fruit","deal"],"stock":10,"badges":[["떨이","hot"]],"pickupSpecial":true}),
   P({"id":"strawberry-chungju-4x6-1203","name":"충주 1단 딸기","unit":"500g · 1팩","img":"strawberry","price":8500,"tags":["딸기","충주","4x6"],"cats":["fruit","deal"],"stock":20,"badges":[["픽업 특가","hot"]],"pickupSpecial":true}),
-  P({"id":"tangerine-wimi-m","name":"위미귤","unit":"5kg · 1박스","img":"tangerine","price":13800,"origin":"제주 위미","tags":["귤","감귤","위미"],"cats":["fruit","deal"],"stock":50,"badges":[["픽업 특가","hot"]],"pickupSpecial":true}),
-  P({"id":"tangerine-gyullo-s-1203","name":"귤로장생","unit":"5kg · S · 1박스","img":"tangerine","price":12800,"tags":["귤","감귤","귤로장생"],"cats":["fruit","deal"],"stock":20,"badges":[["특가","hot"]],"pickupSpecial":true}),
+  P({"id":"tangerine-wimi-m","name":"위미귤","unit":"5kg · 1박스","img":"tangerine","price":16800,"origin":"제주 위미","tags":["귤","감귤","위미"],"cats":["fruit","deal"],"stock":50,"badges":[["픽업 특가","hot"]],"pickupSpecial":true}),
+  P({"id":"tangerine-gyullo-s-1203","name":"귤로장생","unit":"5kg · S · 1박스","img":"tangerine","price":19800,"tags":["귤","감귤","귤로장생"],"cats":["fruit","deal"],"stock":20,"badges":[["특가","hot"]],"pickupSpecial":true}),
   /* ── 12/2 저녁 딸기 가격 및 품목 업데이트 ── */
   P({id:"strawberry-won-3x3x4", name:"원형딸기 2번", unit:"500g · 1팩", cats:["fruit","deal"], img:"strawberry", grade:"normal", badges:[["특가","hot"]],
      origin:"국내산", desc:"원형딸기 2번 · 500g 한 팩", price:7900,
@@ -196,8 +196,8 @@ var PRODUCTS = [
   P({id:"tangerine-seogwipo-m", name:"서귀포 감귤 B급", unit:"5kg · M", cats:["fruit"], img:"tangerine",
      grade:"B", origin:"제주 서귀포", price:12800, startsOnSale:true}),
   P({id:"tangerine-seogwipo-s", name:"서귀포 감귤 B급", unit:"5kg · S", cats:["fruit"], img:"tangerine", grade:"B", origin:"제주 서귀포", price:16800, tags:["귤 감귤"]}),
-  P({id:"apple-15", name:"안동 부사사과", unit:"15알", cats:["fruit"], img:"apple", grade:"normal",
-     origin:"안동", desc:"가정용 15알", price:7900, tip:"흐르는 물에 씻어 껍질째 드세요", tags:["사과 부사"]}),
+  P({id:"apple-15", name:"안동 부사사과", unit:"20알", cats:["fruit"], img:"apple", grade:"normal",
+     origin:"안동", desc:"가정용 20알", price:7900, tip:"흐르는 물에 씻어 껍질째 드세요", tags:["사과 부사"]}),
   /* 2026-12-01 저녁: 단감 20알 7,900원 */
   P({id:"persimmon-10kg-1202", name:"단감", unit:"10kg · 1박스", cats:["deal","fruit"], img:"persimmon", badges:[["특가","hot"]], origin:"국내산", desc:"단감 10kg 한 박스", price:12800, tags:["감","단감"]}),
   P({id:"persimmon", name:"부유 단감", unit:"20알", cats:["fruit"], img:"persimmon", grade:"home",
@@ -210,8 +210,8 @@ var PRODUCTS = [
   P({id:"pineapple-deal", name:"감숙왕 파인애플", unit:"3개", cats:["fruit","deal"], img:"pineapple", grade:"home",
      badges:[["행사","hot"]], origin:"필리핀산", desc:"달콤한 감숙왕 파인애플 3개 · 행사가", price:9900, tags:["파인애플","파인"],
      tip:"뒤집어 하루 두면 더 달아져요"}),
-  P({id:"dragonfruit-white-4-1127", name:"화이트 용과", unit:"4개", cats:["deal","fruit"],
-     badges:[["특가","hot"]], origin:"베트남산", price:9900, tags:["용과 드래곤후르츠"]}),
+  P({id:"dragonfruit-white-4-1127", name:"화이트 용과", get unit(){ return koreanDateKey() >= "2026-12-04" ? "5개" : "4개"; }, cats:["fruit"],
+     badges:[], origin:"베트남산", price:9900, tags:["용과 드래곤후르츠"]}),
   P({id:"newstein", name:"윤홍희 뉴스틴 포도", unit:"2kg", cats:["fruit"], img:"shine", grade:"A",
      badges:[], origin:"국내산", desc:"샤인머스켓과 비슷한 포도 · 망고스틴 맛과 식감", price:5000, tags:["포도 샤인 뉴스틴"],
      tip:"망고스틴을 연상시키는 맛과 식감! 샤인머스켓과 비슷한 포도 · 당도 자신!"}),
