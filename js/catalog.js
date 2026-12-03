@@ -130,6 +130,11 @@ function productAvailable(p){
 }
 
 var PRODUCTS = [
+  /* 12/3 매장 픽업 특가 · 판매 수량은 공용 DB에서 관리 */
+  P({"id":"strawberry-4x5-2pack-1203","name":"딸기 4×5","unit":"2팩 · 1세트","stockUnit":"세트","img":"strawberry","price":10000,"tags":["딸기","4x5"],"cats":["fruit","deal"],"stock":0,"badges":[["떨이","hot"]],"pickupSpecial":true}),
+  P({"id":"strawberry-chungju-4x6-1203","name":"충주딸기 1줄 4×6","unit":"1팩","img":"strawberry","price":7000,"tags":["딸기","충주","4x6"],"cats":["fruit","deal"],"stock":0,"badges":[["픽업 특가","hot"]],"pickupSpecial":true}),
+  P({"id":"tangerine-wimi-m","name":"위미귤","unit":"5kg · M · 1박스","img":"tangerine","price":13800,"origin":"제주 위미","tags":["귤","감귤","위미"],"cats":["fruit","deal"],"stock":0,"badges":[["픽업 특가","hot"]],"pickupSpecial":true}),
+  P({"id":"tangerine-gyullo-s-1203","name":"귤로장생","unit":"5kg · S · 1박스","img":"tangerine","price":12800,"tags":["귤","감귤","귤로장생"],"cats":["fruit","deal"],"stock":0,"badges":[["특가","hot"]],"pickupSpecial":true}),
   /* ── 12/2 저녁 딸기 가격 및 품목 업데이트 ── */
   P({id:"strawberry-won-3x3x4", name:"원형 딸기 3×3~4", unit:"500g · 1팩", cats:["fruit","deal"], img:"strawberry", grade:"normal", badges:[["특가","hot"]],
      origin:"국내산", desc:"원형 딸기 3×3~4 크기 · 500g 한 팩", price:9900,
@@ -190,7 +195,6 @@ var PRODUCTS = [
      grade:"B", origin:"제주산", price:9900, badges:[["특가","hot"]], tags:["귤 감귤"]}),
   P({id:"tangerine-seogwipo-m", name:"서귀포 감귤 B급", unit:"5kg · M", cats:["fruit"], img:"tangerine",
      grade:"B", origin:"제주 서귀포", price:12800, startsOnSale:true}),
-  P({id:"tangerine-wimi-m", name:"위미 감귤", unit:"5kg · M", cats:["fruit"], img:"tangerine", origin:"제주 위미", price:16800, tags:["귤 감귤"]}),
   P({id:"tangerine-seogwipo-s", name:"서귀포 감귤 B급", unit:"5kg · S", cats:["fruit"], img:"tangerine", grade:"B", origin:"제주 서귀포", price:16800, tags:["귤 감귤"]}),
   P({id:"apple-15", name:"안동 부사사과", unit:"15알", cats:["fruit"], img:"apple", grade:"normal",
      origin:"안동", desc:"가정용 15알", price:7900, tip:"흐르는 물에 씻어 껍질째 드세요", tags:["사과 부사"]}),

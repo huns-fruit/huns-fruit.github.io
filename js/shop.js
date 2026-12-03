@@ -263,7 +263,6 @@ function loadCatalog(){ state.catalog = catItems(); }
 var TIMESALE_TO = "2026-11-30 16:00";
 var TIMESALE_NOTE = "11/30 오후 4시까지 웹 주문·매장 픽업 전용 특가 (품절 시 조기 종료)";
 var CLEARANCE = {
-  "tangerine-wimi-m":     {from:"2026-11-30 00:00", to:TIMESALE_TO, price:13800, was:16800, pickupOnly:true, deal:true, flag:"픽업특가", comment:TIMESALE_NOTE},
   "cabbage-retail-deal":  {from:"2026-11-30 00:00", to:TIMESALE_TO, price:4000,  was:5000,  pickupOnly:true, deal:true, flag:"픽업특가", comment:TIMESALE_NOTE},
   "daepa-gwan-1130":      {from:"2026-11-30 00:00", to:TIMESALE_TO, price:3900,              pickupOnly:true, deal:true, flag:"픽업특가", comment:TIMESALE_NOTE},
   "strawberry-won-3x3x4": {from:"2026-11-30 00:00", to:TIMESALE_TO, price:9900,  was:14800, pickupOnly:true, deal:true, flag:"1인 2팩", maxQty:2, badges:[["1인 2팩 한정","hot"]], comment:TIMESALE_NOTE}
@@ -271,6 +270,8 @@ var CLEARANCE = {
 function timesaleOn(){ return Object.keys(CLEARANCE).some(function(id){ var c = clearanceOf(id); return c && c.pickupOnly; }); }
 function kstStamp(){ var d = kstDate(); return d.getFullYear() + "-" + pad2(d.getMonth()+1) + "-" + pad2(d.getDate()) + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()); }
 function clearanceOf(id){
+  var p = byId(id);
+  if (p && p.pickupSpecial) return {price:p.price, pickupOnly:true};
   var c = CLEARANCE[id];
   if (!c) return null;
   var now = kstStamp();
@@ -412,7 +413,7 @@ function pickupOnlyCardHtml(){
 function stockBadgeHtml(p){
   if (isSold(p)) return "";
   var s = stockOf(p);
-  if (s === null || s > 5) return "";
+  if (s === null || (s > 5 && !p.pickupSpecial)) return "";
   var unit = unitWord(p);
   return '<span class="stockb' + (s <= 2 ? '' : ' soon') + '">오늘 ' + s + unit + ' 남음</span>';
 }
@@ -1219,7 +1220,8 @@ function dealCardHtml(p){
     +   (q ? '<span class="dcnt">' + q + '</span>' : '') + '</div>'
     + '<div class="dt"><h3>' + esc(p.name) + '</h3>'
     +   '<p>' + esc((p.origin ? p.origin + " · " : "") + p.unit) + '</p>'
-    +   '<div class="dprice">' + price + '</div>' + pickupTagHtml(p) + '</div>'
+    +   (p.pickupSpecial ? '<p>🏪 픽업 전용</p>' : '')
+    +   '<div class="dprice">' + price + (p.pickupSpecial ? stockBadgeHtml(p) : '') + '</div>' + pickupTagHtml(p) + '</div>'
     + '<div class="dact">' + rowAction(p) + '</div>'
     + '</article>';
 }

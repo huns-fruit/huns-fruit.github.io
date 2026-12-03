@@ -247,6 +247,7 @@ function clearCancelFields(o){
 function ov(pid){ return state.catalog[pid] || {}; }
 
 function unitWord(p){
+  if (p.stockUnit) return p.stockUnit;
   var u = String(p.unit || "");
   var ws = ["박스","팩","단","봉지","판","송이","알","통","망"];
   for (var i=0;i<ws.length;i++) if (u.indexOf(ws[i]) > -1) return ws[i];
