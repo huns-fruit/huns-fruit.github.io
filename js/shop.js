@@ -271,7 +271,7 @@ function timesaleOn(){ return Object.keys(CLEARANCE).some(function(id){ var c = 
 function kstStamp(){ var d = kstDate(); return d.getFullYear() + "-" + pad2(d.getMonth()+1) + "-" + pad2(d.getDate()) + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()); }
 function clearanceOf(id){
   var p = byId(id);
-  if (p && p.pickupSpecial) return {price:p.price, pickupOnly:true};
+  if (p && p.pickupSpecial) return {price:singlePrice(p, ov(p.id)), pickupOnly:true};
   var c = CLEARANCE[id];
   if (!c) return null;
   var now = kstStamp();
