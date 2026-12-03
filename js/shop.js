@@ -1107,7 +1107,7 @@ function renderMode(){
    7. 카테고리 · 메뉴 목록
    ──────────────────────────────────────────────── */
 function matches(p){
-  if (!productAvailable(p)) return false;
+  if (isSold(p)) return false;
   if (state.filter !== "all" && p.cats.indexOf(state.filter) < 0
       && !(state.filter === "deal" && clearanceOf(p.id) && clearanceOf(p.id).deal)) return false;
   var q = state.q.trim().toLowerCase();
@@ -1202,7 +1202,7 @@ function renderMenu(){
 function dealProducts(){
   var list = PRODUCTS.filter(function(p){
     var cl = clearanceOf(p.id);
-    return productAvailable(p) && (p.cats.indexOf("deal") > -1 || (cl && cl.deal));
+    return !isSold(p) && (p.cats.indexOf("deal") > -1 || (cl && cl.deal));
   });
   /* 시간 정해 둔 픽업 특가를 맨 앞으로 */
   var ts = list.filter(function(p){ var c = clearanceOf(p.id); return c && c.deal; });
