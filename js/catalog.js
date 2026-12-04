@@ -447,6 +447,106 @@ var PRODUCTS = [
   P({id:"egg-xl", endsOnSale:true, name:"특란", unit:"1판 (30구)", cats:["egg"], img:"egg", badges:[], origin:"국내산", desc:"30구 1판", price:6000, stock:8, tags:["계란 달걀"], tip:"냉장고 안쪽 칸에 두세요"})
 ];
 
+/* 12/4 저녁 소매몰 가격표 반영 */
+var RETAIL_PRICE_SHEET_1204 = {
+  "strawberry-won-3x3x4": {
+    "name": "원형 딸기",
+    "price": 7500,
+    "desc": "500g 한 팩"
+  },
+  "strawberry-3x5": {
+    "name": "행사 딸기 3×5",
+    "price": 7900,
+    "desc": "3×5 크기 · 500g 한 팩"
+  },
+  "strawberry-3x4-2dan": {
+    "name": "행사 딸기 3×4",
+    "price": 8500
+  },
+  "strawberry-schi-1kg": {
+    "name": "윤택한 스치딸기 (디저트가게용)",
+    "price": 18800
+  },
+  "tangerine-home-2l": {
+    "price": 7900
+  },
+  "tangerine-seogwipo-m": {
+    "price": 9900
+  },
+  "tangerine-seogwipo-s": {
+    "price": 12800
+  },
+  "apple-10kg": {
+    "price": 25000
+  },
+  "daebong-gift": {
+    "name": "대봉감 B급",
+    "price": 7900,
+    "grade": "home",
+    "desc": "대봉감 B급 · 4kg"
+  },
+  "banana-brand": {
+    "price": 2000
+  },
+  "greenkiwi": {
+    "price": 9900
+  },
+  "daepa": {
+    "price": 1000
+  },
+  "aehobak": {
+    "price": 1000
+  },
+  "broccoli-local": {
+    "price": 1000,
+    "origin": "중국산"
+  },
+  "buchu": {
+    "price": 6000
+  },
+  "cabbage-yang-1": {
+    "price": 7900
+  },
+  "cabbage-retail-deal": {
+    "name": "배추",
+    "price": 9900,
+    "desc": "배추 1망"
+  },
+  "daepa-gwan-1130": {
+    "price": 7900
+  },
+  "lettuce": {
+    "price": 3000
+  }
+};
+PRODUCTS.forEach(function(p){
+  if (Object.prototype.hasOwnProperty.call(RETAIL_PRICE_SHEET_1204, p.id)) Object.assign(p, RETAIL_PRICE_SHEET_1204[p.id]);
+});
+PRODUCTS.push(
+  P({"id":"strawberry-hadong-3x4-1204","name":"하동 딸기 3×4","unit":"500g · 1팩","price":9000,"cats":["fruit"],"img":"strawberry","origin":"하동","tags":["하동 딸기 3×4"]}),
+  P({"id":"daebong-a-4kg-1204","name":"대봉감 A급","unit":"4kg","price":9900,"cats":["fruit"],"img":"daebong","tags":["대봉감 A급"]}),
+  P({"id":"tomato-event-5kg-1204","name":"행사용 토마토","unit":"5kg · 1박스","price":19800,"cats":["fruit"],"img":"tomato","tags":["행사용 토마토"]}),
+  P({"id":"tomato-lee-5kg-1204","name":"이길호 토마토","unit":"5kg · 1박스","price":25000,"cats":["fruit"],"img":"tomato","tags":["이길호 토마토"]}),
+  P({"id":"garlic-scapes-cn-1204","name":"마늘쫑","unit":"1단","price":3500,"cats":["veg"],"origin":"중국산","tags":["마늘쫑"]}),
+  P({"id":"green-bell-pepper-1kg-1204","name":"청피망","unit":"1kg","price":8500,"cats":["veg"],"tags":["청피망"]}),
+  P({"id":"paprika-red-1kg-1204","name":"빨간파프리카","unit":"1kg","price":7500,"cats":["veg"],"tags":["빨간파프리카"]}),
+  P({"id":"paprika-yellow-1kg-1204","name":"노란파프리카","unit":"1kg","price":7500,"cats":["veg"],"tags":["노란파프리카"]}),
+  P({"id":"peeled-garlic-1kg-1204","name":"깐마늘","unit":"1kg","price":11800,"cats":["veg"],"tags":["깐마늘"]}),
+  P({"id":"onion-n1-15kg-1204","name":"양파 1번","unit":"15kg · 1망","price":23800,"cats":["veg"],"tags":["양파 1번"]}),
+  P({"id":"cheongyang-1kg-1204","name":"청양고추","unit":"1kg","price":7500,"cats":["veg"],"img":"cheongyang","tags":["청양고추"]}),
+  P({"id":"napa-mini-case-1204","name":"알배기","unit":"1박스","price":20000,"cats":["veg"],"img":"cabbage","tags":["알배기"]}),
+  P({"id":"king-oyster-2kg-1204","name":"새송이","unit":"2kg","price":12800,"cats":["veg"],"tags":["새송이"]}),
+  P({"id":"bokchoy-case-1204","name":"청경채","unit":"1박스","price":18000,"cats":["veg"],"badges":[["선주문","hot"]],"desc":"선주문 상품입니다.","tags":["청경채"]}),
+  P({"id":"lettuce-case-1204","name":"양상추","unit":"1박스","price":35000,"cats":["veg"],"badges":[["선주문","hot"]],"desc":"선주문 상품입니다.","tags":["양상추"]}),
+  P({"id":"red-cabbage-case-1204","name":"적채","unit":"1박스","price":20000,"cats":["veg"],"tags":["적채"]}),
+  P({"id":"carrot-cn-case-1204","name":"수입당근","unit":"1박스","price":9900,"cats":["veg"],"origin":"중국산","tags":["수입당근"]}),
+  P({"id":"paprika-red-case-1204","name":"빨간 파프리카","unit":"1박스","price":28000,"cats":["veg"],"badges":[["선주문","hot"]],"desc":"선주문 상품입니다.","tags":["빨간 파프리카"]}),
+  P({"id":"paprika-yellow-case-1204","name":"노란 파프리카","unit":"1박스","price":29000,"cats":["veg"],"badges":[["선주문","hot"]],"desc":"선주문 상품입니다.","tags":["노란 파프리카"]}),
+  P({"id":"sprouts-curly-case-1204","name":"곱슬이","unit":"1박스","price":3500,"cats":["veg"],"badges":[["선주문","hot"]],"desc":"선주문 상품입니다.","tags":["곱슬이"]}),
+  P({"id":"sprouts-straight-case-1204","name":"일자콩나물","unit":"1박스","price":3500,"cats":["veg"],"badges":[["선주문","hot"]],"desc":"선주문 상품입니다.","tags":["일자콩나물"]}),
+  P({"id":"mung-sprouts-4kg-1204","name":"숙주","unit":"4kg · 1박스","price":5500,"cats":["veg"],"badges":[["선주문","hot"]],"desc":"선주문 상품입니다.","tags":["숙주"]})
+);
+
 /* 식자재 채소·과일은 2026-11-26 사장님 지시로 소매몰에서 뺐다 (식자재 전용 사이트를 따로 만드는 중).
    예전 목록(BULK_VEGETABLES · BULK_FRUITS)은 git 기록에 남아 있다. */
 
