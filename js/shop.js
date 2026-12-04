@@ -460,7 +460,6 @@ function deliveryPauseBannerHtml(pad){
     + (orderPaused() ? '' : '<div class="chips"><button data-mode="pickup">🏪 포장으로 바꾸기</button></div>') + '</div>';
 }
 function orderPauseBannerHtml(){
-  if (pauseExtendsToday()) return '<div class="banner closed" role="status"><b>서비스 점검 연장 안내</b><small>현재 점검이 예상보다 늦어지고 있습니다. 오늘 오후 9시 15분에 오픈합니다. 이용에 불편을 드려 죄송합니다.</small></div>';
   return '<div class="banner closed"><b><span class="bn-ico">🌙</span>지금은 주문 준비 시간이에요 (' + orderPauseRange() + ')</b>'
     + '<small>내일 판매할 상품과 가격을 정리하고 있어요 · ' + pauseUntilText() + '부터 다시 주문할 수 있어요 · 장바구니에 담아 두셔도 돼요</small></div>';
 }
@@ -1100,8 +1099,11 @@ function renderMode(){
       + slotBoxHtml(true)
       + '</div>';
   }
-  if (orderPaused()) el.insertAdjacentHTML("afterbegin", orderPauseBannerHtml());
-  else if (state.mode === "delivery" && deliveryPaused()) el.insertAdjacentHTML("afterbegin", deliveryPauseBannerHtml());
+  if (orderPaused()){
+    if (!pauseExtendsToday()) el.insertAdjacentHTML("afterbegin", orderPauseBannerHtml());
+  } else if (state.mode === "delivery" && deliveryPaused()){
+    el.insertAdjacentHTML("afterbegin", deliveryPauseBannerHtml());
+  }
 }
 
 /* ────────────────────────────────────────────────
@@ -2710,6 +2712,8 @@ function bind(){
    16. 시작
    ──────────────────────────────────────────────── */
 function init(){
+  var maintenanceNotice = $("#maintenanceNotice");
+  if (pauseExtendsToday() && orderPaused()) maintenanceNotice.showModal();
   load();
   loadCatalog();
   loadOrders();
@@ -2772,6 +2776,7 @@ function init(){
     var pz = orderPaused();
     if (pz !== wasPaused){
       wasPaused = pz;
+      if (!pz && maintenanceNotice.open) maintenanceNotice.close();
       renderAll();
       toast(pz ? orderPauseMsg() : pauseUntilSubject() + " 됐어요 · 지금부터 다시 주문할 수 있어요");
     }

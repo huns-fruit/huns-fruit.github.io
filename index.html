@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="css/base.css?v=20261125-sale1">
-<link rel="stylesheet" href="css/shop.css?v=20261130-ts1">
+<link rel="stylesheet" href="css/shop.css?v=20261204-maint-popup">
 <link rel="stylesheet" href="css/push.css?v=20261201-push4">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png?v=20261202-icon1">
@@ -182,10 +182,16 @@
 <div class="toast" id="toast"></div>
 </div>
 
+<dialog class="maintenance-notice" id="maintenanceNotice" aria-labelledby="maintenanceTitle" aria-describedby="maintenanceMessage">
+  <h2 id="maintenanceTitle">서비스 점검 연장 안내</h2>
+  <p id="maintenanceMessage">현재 서비스 점검 중입니다.<br><strong>오늘 오후 9시 15분부터 주문하실 수 있어요.</strong></p>
+  <form method="dialog"><button class="cta" autofocus>확인</button></form>
+</dialog>
+
 <script src="https://js.tosspayments.com/v2/standard"></script>
 <script src="js/core.js?v=20261203-pickup1"></script>
 <script src="js/catalog.js?v=20261204-shine-copy"></script>
-<script src="js/shop.js?v=20261204-pause2115"></script>
+<script src="js/shop.js?v=20261204-maint-popup"></script>
 <script src="js/push.js?v=20261202-policy1" defer></script>
 
 <!-- 네이버 애널리틱스 -->
