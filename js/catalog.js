@@ -517,6 +517,10 @@ var RETAIL_PRICE_SHEET_1204 = {
   },
   "lettuce": {
     "price": 3000
+  },
+  "paprika": {
+    "unit": "1팩 · 빨간색 1개 + 노란색 1개",
+    "price": 2980
   }
 };
 PRODUCTS.forEach(function(p){
