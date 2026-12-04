@@ -12,7 +12,7 @@ var ZONES = {
     hint:"단구로 398, 상가동2동 1층 101호 · 최소주문 없음 · 포장 09:00~20:00 (일요일 10:00~20:00)", eta:"포장 가능 시간 09:00~20:00 (일요일 10:00~20:00) · 준비되면 바로 수령" },
   city:   { key:"city", name:"원주 시내권 배달", short:"원주 시내권", icon:"🛵", min:30000,
     hint:"30,000원 이상 무료배달 · 낮 12시 마감", eta:"낮 12시 이전 주문 → 당일 또는 익일 배달" },
-  outer:  { key:"outer", name:"기업도시·태장·우산동 배달", short:"기업·태장·우산동", icon:"🚛", min:50000,
+  outer:  { key:"outer", name:"기업도시·태장·우산동·흥업면 배달", short:"기업·태장·우산동·흥업면", icon:"🚛", min:50000,
     hint:"50,000원 이상 무료배달 · 전날 발주 → 다음날 오전배송", eta:"전날 주문 → 다음날 오전 배송" }
 };
 
@@ -1090,10 +1090,10 @@ function renderMode(){
     el.innerHTML = (deliveryPaused() ? '' : (sundayNightOpen() ? sundayNightBannerHtml() : (sunNote ? sundayBannerHtml() : (deliveryClosed() ? deliveryClosedBannerHtml() : ''))))
       + '<div class="banner deliv">'
       + '<b><span class="bn-ico">🛵</span>무료배달 최소주문</b>'
-      + '<small>원주 시내 30,000원 이상 · 기업·태장·우산 50,000원 이상 · 계란 금액 제외 · 낮 12시 마감 · 일요일 배달 쉼</small>'
+      + '<small>원주 시내 30,000원 이상 · 기업·태장·우산·흥업면 50,000원 이상 · 계란 금액 제외 · 낮 12시 마감 · 일요일 배달 쉼</small>'
       + '<div class="chips">'
       +   '<button data-zone="city"' + (state.zone === "city" ? ' class="on"' : '') + '>원주 시내권 <em>3만원 이상</em></button>'
-      +   '<button data-zone="outer"' + (state.zone === "outer" ? ' class="on"' : '') + '>기업·태장·우산동 <em>5만원 이상</em></button>'
+      +   '<button data-zone="outer"' + (state.zone === "outer" ? ' class="on"' : '') + '>기업·태장·우산동·흥업면 <em>5만원 이상</em></button>'
       + '</div>'
       + slotBoxHtml(true)
       + '</div>';
@@ -1355,7 +1355,7 @@ function modeSegHtml(){
 function zoneChipsHtml(){
   return '<div class="chips carts">'
     + '<button data-zone="city"' + (state.zone==="city" ? ' class="on"' : '') + '>원주 시내권 <em>3만원 이상</em></button>'
-    + '<button data-zone="outer"' + (state.zone==="outer" ? ' class="on"' : '') + '>기업·태장·우산동 <em>5만원 이상</em></button>'
+    + '<button data-zone="outer"' + (state.zone==="outer" ? ' class="on"' : '') + '>기업·태장·우산동·흥업면 <em>5만원 이상</em></button>'
     + '</div>';
 }
 function cartRowHtml(l){
@@ -1522,7 +1522,7 @@ function renderCart(){
   var h = modeSegHtml();
   h += '<p class="seghint">' + (state.mode === "pickup"
       ? "🏪 단구로 398 상가동 101호에서 받아 가세요 · 최소주문 없음<br>🕒 포장 가능 " + pickupHoursNow()
-      : (state.zone === "city" ? "🛵 원주 시내권 · 30,000원 이상 무료배달 · 계란 금액 제외" : "🚛 기업·태장·우산동 · 50,000원 이상 무료배달 · 계란 금액 제외")) + '</p>';
+      : (state.zone === "city" ? "🛵 원주 시내권 · 30,000원 이상 무료배달 · 계란 금액 제외" : "🚛 기업·태장·우산동·흥업면 · 50,000원 이상 무료배달 · 계란 금액 제외")) + '</p>';
   if (state.mode === "delivery"){
     h += zoneChipsHtml();
     if (deliveryPaused()) h += deliveryPauseBannerHtml(false);
@@ -1651,7 +1651,7 @@ var POLICIES = {
     body: '<p class="polmeta">시행일 2026년 11월 22일 · 훈이네과일야채 단구점</p>'
       + '<h4>제1조 (목적)</h4><p>이 약관은 훈이네과일야채 단구점(이하 “가게”)이 운영하는 소매 주문 화면(이하 “사이트”)에서 과일·채소·계란 등 신선식품을 주문하고 받는 데 필요한 조건과 절차를 정합니다.</p>'
       + '<h4>제2조 (상품과 가격)</h4><ul><li>표시 가격은 원화이며 부가세를 포함합니다.</li><li>신선식품은 입고 시세에 따라 가격이 바뀔 수 있고, 주문한 시점의 가격이 적용됩니다.</li><li>품절·입고 중단된 상품은 주문이 취소될 수 있으며, 이때는 고객센터로 먼저 연락드리고 결제 금액을 환불해 드립니다.</li></ul>'
-      + '<h4>제3조 (주문과 계약 성립)</h4><ul><li>주문서를 보내면 가게가 내용을 확인한 뒤 접수하며, 그때 계약이 성립합니다.</li><li>배달 주문은 낮 12시까지 접수된 건을 당일 또는 익일 배달합니다. 기업도시·태장·우산동은 전날 주문 시 다음날 오전에 배송합니다.</li><li>주문 내용과 다르거나 연락이 닿지 않으면 가게가 주문을 취소할 수 있습니다.</li></ul>'
+      + '<h4>제3조 (주문과 계약 성립)</h4><ul><li>주문서를 보내면 가게가 내용을 확인한 뒤 접수하며, 그때 계약이 성립합니다.</li><li>배달 주문은 낮 12시까지 접수된 건을 당일 또는 익일 배달합니다. 기업도시·태장·우산동·흥업면은 전날 주문 시 다음날 오전에 배송합니다.</li><li>주문 내용과 다르거나 연락이 닿지 않으면 가게가 주문을 취소할 수 있습니다.</li></ul>'
       + '<h4>제4조 (결제)</h4><ul><li>무통장입금(계좌입금)은 입금이 확인된 뒤 상품 준비와 배달이 시작됩니다.</li><li>카드·간편결제는 결제대행사(PG)인 <b>토스페이먼츠 결제창</b>으로 결제합니다. 가게는 카드번호 등 결제 정보를 저장하지 않으며, 결제 처리는 토스페이먼츠가 맡습니다.</li></ul>'
       + '<h4>제5조 (배달과 수령)</h4><p>배달 권역·최소주문 금액·매장 픽업 시간은 <b>배송 및 교환·환불 정책</b>에 따릅니다. 주문서에 적어 주신 연락처로 배달 전에 연락드릴 수 있습니다.</p>'
       + '<h4>제6조 (취소·교환·환불)</h4><p>주문 취소, 교환, 환불은 <b>배송 및 교환·환불 정책</b>에서 정한 기준과 절차에 따릅니다.</p>'
@@ -1681,7 +1681,7 @@ var POLICIES = {
     title: "배송 및 교환·환불 정책",
     body: '<p class="polmeta">시행일 2026년 11월 22일 · 훈이네과일야채 단구점</p>'
       + '<h4>1. 매장 픽업(포장)</h4><ul><li>받는 곳: 강원특별자치도 원주시 단구로 398, 상가동2동 1층 101호</li><li>당일 픽업 주문은 08:00~20:00 접수 · 실제 픽업 가능 시간은 <b>09:00~20:00</b>입니다(일요일은 주문 접수·픽업 모두 <b>10:00~20:00</b>). 오전 9시 이후 준비되면 바로 수령(보통 30분 이내)하거나 오늘 오후 픽업을 선택할 수 있습니다.</li><li>포장 주문은 최소주문 금액이 없습니다.</li></ul>'
-      + '<h4>2. 배달</h4><ul><li><b>원주 시내권</b>: 30,000원 이상 무료배달 · 낮 12시 이전 주문은 당일 또는 익일 배달</li><li>낮 12시가 지나 주문하시면 다음날 오전 배송으로 접수됩니다.</li><li>매일 <b>오후 6시~9시</b>는 재고 확인 시간이라 배달 주문을 받지 않습니다(오후 9시부터 다시 접수). 오후 8시~9시는 포장 주문도 쉽니다.</li><li><b>일요일은 배달하지 않습니다.</b> 토요일 낮 12시 이후부터 일요일 오후 9시 전까지는 배달 주문을 받지 않고, <b>일요일 오후 9시부터</b> 월요일 오전 배달 예약 주문을 받습니다. 일요일에도 매장 포장은 가능합니다. 매장 포장은 영업시간 09:00~20:00(일요일 10:00~20:00) 안에서 가능합니다.</li><li><b>기업도시·태장·우산동</b>: 50,000원 이상 무료배달 · 전날 주문 시 다음날 오전 배송</li><li><b>계란</b>은 행사 상품이라 계란 금액은 최소주문 금액에 포함되지 않습니다. 계란을 빼고 다른 상품 금액으로 최소주문 금액을 채워야 배달 주문이 됩니다(포장 주문에는 적용되지 않습니다).</li><li>최소주문 금액에 못 미치면 배달이 되지 않아 주문 버튼이 잠기고, 포장으로 바꾸는 안내가 나옵니다.</li><li>비·눈이나 도로 사정으로 늦어지면 먼저 연락드립니다.</li></ul>'
+      + '<h4>2. 배달</h4><ul><li><b>원주 시내권</b>: 30,000원 이상 무료배달 · 낮 12시 이전 주문은 당일 또는 익일 배달</li><li>낮 12시가 지나 주문하시면 다음날 오전 배송으로 접수됩니다.</li><li>매일 <b>오후 6시~9시</b>는 재고 확인 시간이라 배달 주문을 받지 않습니다(오후 9시부터 다시 접수). 오후 8시~9시는 포장 주문도 쉽니다.</li><li><b>일요일은 배달하지 않습니다.</b> 토요일 낮 12시 이후부터 일요일 오후 9시 전까지는 배달 주문을 받지 않고, <b>일요일 오후 9시부터</b> 월요일 오전 배달 예약 주문을 받습니다. 일요일에도 매장 포장은 가능합니다. 매장 포장은 영업시간 09:00~20:00(일요일 10:00~20:00) 안에서 가능합니다.</li><li><b>기업도시·태장·우산동·흥업면</b>: 50,000원 이상 무료배달 · 전날 주문 시 다음날 오전 배송</li><li><b>계란</b>은 행사 상품이라 계란 금액은 최소주문 금액에 포함되지 않습니다. 계란을 빼고 다른 상품 금액으로 최소주문 금액을 채워야 배달 주문이 됩니다(포장 주문에는 적용되지 않습니다).</li><li>최소주문 금액에 못 미치면 배달이 되지 않아 주문 버튼이 잠기고, 포장으로 바꾸는 안내가 나옵니다.</li><li>비·눈이나 도로 사정으로 늦어지면 먼저 연락드립니다.</li></ul>'
       + '<h4>3. 신선식품 교환·환불</h4><p>과일·채소는 신선식품이라 받으신 날 상태를 확인해 주세요. 아래 경우에는 <b>사진 접수</b>로 알려 주시면 확인 후 <b>교환 또는 부분환불</b>로 보상해 드립니다.</p><ul><li>받은 날 상한·무른·곰팡이·파손 등 이상이 있는 경우</li><li>주문한 상품과 다르거나 수량이 모자란 경우</li><li>표시된 등급·규격과 현저히 다른 경우</li></ul>'
       + '<h4>4. 접수와 처리 절차</h4><ul><li>화면의 <b>📷 받은 상품 이상하면 사진 접수</b>를 눌러 사진(최대 3장)·품목·사유·연락처를 보내 주세요.</li><li>사장님이 사진을 확인한 뒤 연락드리고, 교환·부분환불·다음 주문 보상 중에서 알맞은 방법으로 처리합니다.</li><li>급하시면 고객센터 010-9142-1531로 전화 주세요. 접수번호(CL…)를 알려 주시면 바로 확인합니다.</li></ul>'
       + '<h4>5. 교환·환불이 어려운 경우</h4><ul><li>수령한 다음 날 이후에 알려 주신 경우(다만 보관 중 이상이 생긴 것이 확인되면 상담해 드립니다)</li><li>이미 드셨거나 조리하신 경우, 손질·보관을 잘못하신 경우</li><li>단순 변심으로 받으신 날 이후에 요청하신 경우</li></ul>'
@@ -1932,8 +1932,19 @@ function renderOrderStrip(){
 /* ────────────────────────────────────────────────
    13. 주문서
    ──────────────────────────────────────────────── */
+/* 흥업면 또는 법정리 이름이 주소에 명시되면 기존 5만원 배달권으로 안내한다. */
+function isHeungeopAddress(address){
+  return /(^|[^가-힣])(흥업면|흥업리|대안리|매지리|사제리)(?=$|[^가-힣])/.test(String(address || "").normalize("NFKC"));
+}
+function syncHeungeopZone(){
+  if (state.mode !== "delivery" || state.zone === "outer" || !isHeungeopAddress(state.form.addr)) return false;
+  state.zone = "outer";
+  save();
+  return true;
+}
 function renderCheckout(){
   if (state.view !== "checkout") return;
+  syncHeungeopZone();
   var f = state.form, z = zoneInfo();
   /* 결제수단은 무통장입금·카드·간편결제 둘뿐 — 다른 값이 남아 있으면 기본값(무통장입금)으로 되돌린다 */
   if (!CARD_PAYMENT_ENABLED || (f.pay !== "bank" && f.pay !== "card")) f.pay = PAY_ONLY;
@@ -1963,7 +1974,9 @@ function renderCheckout(){
     h += pickupOnlyCardHtml();
     h += '<div class="field" id="fAddr" style="margin-top:12px"><label for="ckAddr">배달 주소</label>'
       + '<input id="ckAddr" value="' + esc(f.addr) + '" placeholder="예: 단구동 ○○아파트 101동 1001호" autocomplete="street-address">'
-      + '<span class="err">배달 주소를 입력해 주세요</span></div>';
+      + '<span class="err">배달 주소를 입력해 주세요</span>'
+      + (isHeungeopAddress(f.addr) ? '<span class="fhint">흥업면(대안리 포함)은 5만원 이상 배달권이에요.</span>' : '')
+      + '</div>';
     /* 공동현관 비밀번호 — 비워 두어도 주문되고, ‘없음’ 칩으로 한 번에 채운다 */
     h += '<div class="field" id="fGate" style="margin-top:10px"><label for="ckGate">공동현관 비밀번호 (선택)</label>'
       + '<div class="gatebox"><input id="ckGate" value="' + esc(f.gate) + '" placeholder="예: #1234* (공동현관 없으면 ‘없음’)" autocomplete="off">'
@@ -2078,6 +2091,17 @@ function bindCheckout(){
   bindBankCopy();
   bindInput("ckPhone", "phone", "fPhone");
   bindInput("ckAddr", "addr", "fAddr");
+  var addrField = $("#ckAddr");
+  if (addrField) addrField.addEventListener("input", function(){
+    if (!syncHeungeopZone()) return;
+    var start = addrField.selectionStart, end = addrField.selectionEnd;
+    renderCheckout();
+    var next = $("#ckAddr");
+    if (next){
+      next.focus({preventScroll:true});
+      if (start !== null && end !== null) next.setSelectionRange(start, end);
+    }
+  });
   /* 공동현관 비밀번호 — 직접 고치면 ‘없음’ 칩 선택은 풀린다 */
   var gt = $("#ckGate");
   if (gt) gt.addEventListener("input", function(){
@@ -2151,6 +2175,13 @@ async function pay(){
   if (state.mode === "delivery" && deliveryPaused()){ toast(delivPauseMsg()); updatePayBtn(); return; }
   if (state.mode === "delivery" && weekendDeliveryOff()){ toast("일요일은 배달을 쉬어요 · 밤 9시부터 월요일 오전 배달 예약을 받아요 · 포장 주문은 가능해요"); updatePayBtn(); return; }
   var f = state.form;
+  var addrField = $("#ckAddr");
+  if (state.mode === "delivery" && addrField) f.addr = addrField.value;
+  if (syncHeungeopZone()){
+    renderCheckout();
+    toast("흥업면(대안리 포함)은 5만원 이상 배달돼요. 받는 시간과 주문 금액을 확인해 주세요.");
+    return;
+  }
   var issue = cartStockIssue();
   if (issue){ toast(issue); return; }
   var po = state.mode === "delivery" ? pickupOnlyIssue() : "";
