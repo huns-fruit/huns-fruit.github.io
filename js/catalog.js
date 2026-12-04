@@ -195,8 +195,8 @@ var PRODUCTS = [
   P({id:"tangerine-seogwipo-m", name:"서귀포 감귤 B급", unit:"5kg · M", cats:["fruit"], img:"tangerine",
      grade:"B", origin:"제주 서귀포", price:12800, startsOnSale:true}),
   P({id:"tangerine-seogwipo-s", name:"서귀포 감귤 B급", unit:"5kg · S", cats:["fruit"], img:"tangerine", grade:"B", origin:"제주 서귀포", price:16800, tags:["귤 감귤"]}),
-  P({id:"apple-15", name:"안동 부사사과", unit:"20알", cats:["fruit"], img:"apple", grade:"normal",
-     origin:"안동", desc:"가정용 20알", price:7900, tip:"흐르는 물에 씻어 껍질째 드세요", tags:["사과 부사"]}),
+  P({id:"apple-15", name:"안동 부사사과", unit:"15개", cats:["fruit"], img:"apple", grade:"normal",
+     origin:"안동", desc:"가정용 15개", price:9900, tip:"흐르는 물에 씻어 껍질째 드세요", tags:["사과 부사"]}),
   /* 2026-12-01 저녁: 단감 20알 7,900원 */
   P({id:"persimmon-10kg-1202", name:"단감", unit:"10kg · 1박스", cats:["deal","fruit"], img:"persimmon", badges:[["특가","hot"]], origin:"국내산", desc:"단감 10kg 한 박스", price:12800, tags:["감","단감"]}),
   P({id:"persimmon", name:"부유 단감", unit:"20알", cats:["fruit"], img:"persimmon", grade:"home",
