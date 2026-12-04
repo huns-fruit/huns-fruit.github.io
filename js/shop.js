@@ -275,7 +275,7 @@ function timesaleOn(){ return Object.keys(CLEARANCE).some(function(id){ var c = 
 function kstStamp(){ var d = kstDate(); return d.getFullYear() + "-" + pad2(d.getMonth()+1) + "-" + pad2(d.getDate()) + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()); }
 function clearanceOf(id){
   var p = byId(id);
-  if (p && p.pickupSpecial) return {price:singlePrice(p, ov(p.id)), pickupOnly:true};
+  if (p && ov(id).pickupOnly === true) return {price:singlePrice(p, ov(p.id)), pickupOnly:true};
   var c = CLEARANCE[id];
   if (!c) return null;
   var now = kstStamp();
@@ -417,7 +417,7 @@ function pickupOnlyCardHtml(){
 function stockBadgeHtml(p){
   if (isSold(p)) return "";
   var s = stockOf(p);
-  if (s === null || (s > 5 && !p.pickupSpecial)) return "";
+  if (s === null || (s > 5 && ov(p.id).pickupOnly !== true)) return "";
   var unit = unitWord(p);
   return '<span class="stockb' + (s <= 2 ? '' : ' soon') + '">오늘 ' + s + unit + ' 남음</span>';
 }
@@ -1224,8 +1224,8 @@ function dealCardHtml(p){
     +   (q ? '<span class="dcnt">' + q + '</span>' : '') + '</div>'
     + '<div class="dt"><h3>' + esc(p.name) + '</h3>'
     +   '<p>' + esc((p.origin ? p.origin + " · " : "") + p.unit) + '</p>'
-    +   (p.pickupSpecial ? '<p>🏪 픽업 전용</p>' : '')
-    +   '<div class="dprice">' + price + (p.pickupSpecial ? stockBadgeHtml(p) : '') + '</div>' + pickupTagHtml(p) + '</div>'
+    +   (dcl && dcl.pickupOnly ? '<p>🏪 픽업 전용</p>' : '')
+    +   '<div class="dprice">' + price + (dcl && dcl.pickupOnly ? stockBadgeHtml(p) : '') + '</div>' + pickupTagHtml(p) + '</div>'
     + '<div class="dact">' + rowAction(p) + '</div>'
     + '</article>';
 }
