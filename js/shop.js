@@ -263,7 +263,6 @@ function loadCatalog(){ state.catalog = catItems(); }
 var TIMESALE_TO = "2026-11-30 16:00";
 var TIMESALE_NOTE = "11/30 오후 4시까지 웹 주문·매장 픽업 전용 특가 (품절 시 조기 종료)";
 var CLEARANCE = {
-  "apple-15": {"from":"2026-12-03 00:00","to":"2026-12-05 00:00","price":7900,"deal":true,"flag":"12/4까지 행사","comment":"사과 가격이 많이 올랐습니다. 12/4까지 행사합니다."},
   "dragonfruit-white-4-1127": {"from":"2026-12-04 00:00","to":"2026-12-05 00:00","price":9900,"deal":true,"flag":"12/4 행사"},
   "danhobak": {"from":"2026-12-04 00:00","to":"2026-12-05 00:00","price":1000,"deal":true,"flag":"12/4 행사"},
   "aehobak": {"from":"2026-12-04 00:00","to":"2026-12-05 00:00","price":1000,"deal":true,"flag":"12/4 행사"},
