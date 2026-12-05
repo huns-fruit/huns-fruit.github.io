@@ -22,6 +22,7 @@ try {
  });
  rewrite('js/core.js',s=>once(s,/var BANK\s*=\s*\{[^}]+\};/, 'var BANK = {bank:"테스트 전용",no:"입금하지 마세요",holder:"테스트"};'));
  rewrite('js/shop.js',s=>{
+   s=once(s,/function kstDate\(\)\{\s*var d = new Date\(\);/, 'function kstDate(){ var testClock = location.hostname === "hoonie-retail-test.pages.dev" && new URLSearchParams(location.search).get("qaClock") === "delivery-20261206-2105"; var d = testClock ? new Date("2026-12-06T21:05:00+09:00") : new Date();');
    s=once(s,/var NTFY_URL\s*=\s*"[^"]+";/,'var NTFY_URL = "";');
    s=once(s,/function pushNewOrderAlert\(ord\)\s*\{/, 'function pushNewOrderAlert(ord){ return; // staging: no live order alerts\n');
    return once(s,/var CARD_PAYMENT_ENABLED\s*=\s*(?:true|false);/,'var CARD_PAYMENT_ENABLED = false;');
