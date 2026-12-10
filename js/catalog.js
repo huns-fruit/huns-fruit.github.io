@@ -130,6 +130,7 @@ function productAvailable(p){
 }
 
 var PRODUCTS = [
+  P({id:"dried-persimmon-3pack-1210", name:"감말랭이", unit:"3팩 · 1세트", cats:["deal","fruit"], badges:[["행사","hot"]], desc:"감말랭이 3팩 묶음 행사", price:9900, tags:["감말랭이","감","3팩"]}),
   /* 12/3 매장 픽업 특가 · 판매 수량은 공용 DB에서 관리 */
   P({"id":"strawberry-chungju-4x6-1203","name":"충주 1단 딸기","unit":"500g · 1팩","img":"strawberry","price":8500,"tags":["딸기","충주","4x6"],"cats":["fruit","deal"],"stock":20,"badges":[["특가","hot"]]}),
   P({"id":"tangerine-wimi-m","name":"위미귤","unit":"5kg · 1박스","img":"tangerine","price":16800,"origin":"제주 위미","tags":["귤","감귤","위미"],"cats":["fruit","deal"],"stock":50,"badges":[["특가","hot"]]}),
