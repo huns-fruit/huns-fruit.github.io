@@ -363,7 +363,7 @@ var PRODUCTS = [
      badges:[], origin:"호주산", desc:"1봉지 특가", price:9900, tags:["오렌지"]}),
 
 
-  P({id:"goldkiwi-local-12", name:"국내산 골드키위", unit:"12개", cats:["fruit"], img:"kiwi",
+  P({id:"goldkiwi-local-12", name:"국내산 골드키위", unit:"20알", cats:["fruit"], img:"kiwi",
      badges:[], origin:"국내산", price:9900, tags:["키위"]}),
 
   P({id:"tomato", name:"완숙 토마토", unit:"5kg · 1번", cats:["fruit"], img:"tomato", grade:"home",
