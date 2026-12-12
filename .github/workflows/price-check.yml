@@ -1,0 +1,19 @@
+name: 서버 가격표 확인
+# 상품·가격을 고쳐 올릴 때마다 서버 가격표(supabase/price-snapshot.json)와 화면 상품이 같은지 본다.
+# 빨간 X 가 뜨면: node tools/price-snapshot.mjs --write 로 SQL 을 만들어 Supabase SQL Editor 에서 실행하고 같이 올린다.
+on:
+  push:
+    paths: ["js/**", "tools/**", "supabase/**"]
+  pull_request:
+    paths: ["js/**", "tools/**", "supabase/**"]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/price-snapshot.mjs --check
+      - name: JS 문법 확인
+        run: for f in $(find js -name '*.js'); do node --check "$f" || exit 1; done
