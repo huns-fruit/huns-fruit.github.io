@@ -650,7 +650,7 @@ RETAIL_REMOVED_1206.push("persimmon","bansee-25-deal-1127","bansee");
 PRODUCTS.push(
   P({id:"tangerine-high-brix-m-1207",name:"고당도 감귤",unit:"5kg · M",price:16800,img:"tangerine",cats:["fruit"],tags:["귤","감귤"]}),
   P({id:"persimmon-fuyu-3rows-1207",name:"부유 단감",unit:"3줄",price:5000,img:"persimmon",grade:"home",origin:"국내산",cats:["fruit"]}),
-  P({id:"bansee-25-sm-1207",name:"반시",unit:"2.5kg · S/M",price:3900,img:"persimmon",origin:"국내산",cats:["fruit","deal"]}),
+  P({id:"bansee-25-sm-1207",name:"반시",unit:"2.5kg · S/M",price:5000,img:"persimmon",origin:"국내산",cats:["fruit","deal"]}),
   P({id:"tomato-event-5kg-34-1207",name:"행사용 토마토",unit:"5kg · 3~4번",price:6900,img:"tomato",cats:["fruit","deal"]}),
   P({id:"cherry-tomato-2kg-1208",name:"대추방울토마토",unit:"2kg · 1박스",price:7900,img:"cherryTomato1208",origin:"국내산",cats:["fruit"],tags:["방울토마토"]})
 );
