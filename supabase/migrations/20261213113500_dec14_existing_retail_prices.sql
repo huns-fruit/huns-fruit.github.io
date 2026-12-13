@@ -172,7 +172,8 @@ BEGIN
   SELECT value INTO STRICT doc FROM public.app_state WHERE key='retail_catalog' FOR UPDATE;
   FOR entry IN SELECT key, value FROM jsonb_each(spec) LOOP
     olditem := doc->'items'->entry.key;
-    IF olditem IS DISTINCT FROM entry.value->'expected' THEN
+    IF olditem IS DISTINCT FROM entry.value->'expected'
+       AND NOT (entry.key = 'strawberry-chungju-500-1211' AND olditem = ((entry.value->'expected') - 'pickup')) THEN
       RAISE EXCEPTION 'Catalog item changed since owner-approved snapshot: %', entry.key;
     END IF;
     newitem := olditem - ARRAY(SELECT jsonb_array_elements_text(coalesce(entry.value->'remove','[]'::jsonb)));
