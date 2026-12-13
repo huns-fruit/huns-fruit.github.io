@@ -366,8 +366,17 @@ function warnSaveFail(msg){
 /* ── 사진 접수 ── */
 var claimAdminLoading=false, claimAdminBusy=false, claimAdminError=false, claimAdminReady=false;
 var claimAdminPollAt=0, claimAdminSensitiveTimer=null;
+/* 사진 접수 목록은 사진까지 한 번에 받아서 약 2MB다. 30초마다 받으면 기기 1대가 하루 약 6GB를 써서
+   Supabase 무료 전송량(월 5GB)을 넘겼다 (12/9 하루 20GB).
+   → 접수 탭을 보고 있을 때만 2분마다, 다른 탭이면 10분마다(탭 배지 숫자용), 화면이 가려져 있으면 받지 않는다.
+     탭을 열 때·새로고침 버튼·처리 직후(force)는 바로 받는다. */
+var CLAIM_POLL_OPEN_MS=2*60*1000, CLAIM_POLL_OTHER_MS=10*60*1000;
+function claimPollDue(){
+  if(document.hidden) return false;
+  return Date.now()-claimAdminPollAt >= (state.tab==="claims" ? CLAIM_POLL_OPEN_MS : CLAIM_POLL_OTHER_MS);
+}
 async function pullClaims(force){
-  if(!sbOn() || ROLE!=="admin" || claimAdminLoading || (!force && (claimAdminBusy || Date.now()-claimAdminPollAt<30000))) return;
+  if(!sbOn() || ROLE!=="admin" || claimAdminLoading || (!force && (claimAdminBusy || !claimPollDue()))) return;
   claimAdminLoading=true; claimAdminPollAt=Date.now();
   try {
     var res=await fetch(SB_URL+"/rest/v1/rpc/retail_claim_admin_list_v2",
