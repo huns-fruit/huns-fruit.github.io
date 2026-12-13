@@ -1072,8 +1072,7 @@ var avocadoAnchor1212 = PRODUCTS.findIndex(function(p){return p.id === "banana-s
 PRODUCTS.splice(avocadoAnchor1212 >= 0 ? avocadoAnchor1212+1 : PRODUCTS.length,0,P({"id":"avocado-chile-1-1209","name":"아보카도","unit":"1개","price":1500,"origin":"칠레산","cats":["fruit"],"tags":["아보카도"]}));
 PRODUCTS.sort(function(a,b){return retailFruitGroup(a)-retailFruitGroup(b);});
 
-/* 12/13 21:00: 새 단위 상품은 별도 ID로 두어 과거 5개 묶음 장바구니·주문 내역을 보존한다. */
-var RETAIL_START_1214 = "2026-12-13 21:00";
+/* 12/13 저녁: 새 단위 상품은 별도 ID로 두고, 전체 주문 준비 시간은 기존 설정을 따른다. */
 var RETAIL_NEW_1214 = [
   {
     "id": "strawberry-leftover-500-1214",
@@ -1098,8 +1097,7 @@ var RETAIL_NEW_1214 = [
       "딸기",
       "재고",
       "픽업"
-    ],
-    "retailAvailableFrom": "2026-12-13 21:00"
+    ]
   },
   {
     "id": "strawberry-yanggu-1dan-1214",
@@ -1116,8 +1114,7 @@ var RETAIL_NEW_1214 = [
       "딸기",
       "양구",
       "1단"
-    ],
-    "retailAvailableFrom": "2026-12-13 21:00"
+    ]
   },
   {
     "id": "dragonfruit-white-single-1214",
@@ -1132,14 +1129,12 @@ var RETAIL_NEW_1214 = [
       "용과",
       "화이트용과",
       "드래곤후르츠"
-    ],
-    "retailAvailableFrom": "2026-12-13 21:00"
+    ]
   }
 ];
 PRODUCTS.forEach(function(p){
   if (p.id === "dragonfruit-white-4-1127") {
-    p.retailHiddenFrom = RETAIL_START_1214;
-    p.retailHiddenUntil = "2099-12-31 23:59";
+    p.endsOnSale = true;
   }
   if (p.id === "strawberry-3x5") p.name = "행사 딸기 3×5";
 });

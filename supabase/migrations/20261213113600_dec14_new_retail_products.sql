@@ -6,16 +6,13 @@ DECLARE
   new_products jsonb := $new${
   "strawberry-leftover-500-1214": {
     "price": 6000,
-    "retailAvailableFrom": "2026-12-13 21:00",
     "pickupOnly": true
   },
   "strawberry-yanggu-1dan-1214": {
-    "price": 12800,
-    "retailAvailableFrom": "2026-12-13 21:00"
+    "price": 12800
   },
   "dragonfruit-white-single-1214": {
-    "price": 2000,
-    "retailAvailableFrom": "2026-12-13 21:00"
+    "price": 2000
   }
 }$new$::jsonb;
   entry record;
