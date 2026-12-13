@@ -2,6 +2,7 @@
    사진은 assets/img/*.webp 파일. HTML 안에 base64 로 넣지 않습니다. */
 /* 상품 사진 — 단일 HTML 안 base64(471KB)였던 35장을 파일로 분리 (lazy loading 실제 동작) */
 var IMG = {
+  cherryTomato1208: "assets/img/cherry-tomato-2kg-1208.webp",
   strawberry: "assets/img/strawberry.webp?v=20261125-sale1",
   tangerine: "assets/img/tangerine.webp?v=20261125-sale1",
   goldenhwang: "assets/img/goldenhwang.webp?v=20261125-sale1",
@@ -123,7 +124,10 @@ function koreanStamp(date){
 function productAvailable(p){
   var started = saleStarted();
   var today = koreanDateKey();
-  return (!p.startsOnSale || started) && (!p.endsOnSale || !started)
+  var stamp = koreanStamp();
+  return !(p.retailHiddenFrom && stamp >= p.retailHiddenFrom && stamp < p.retailHiddenUntil)
+    && (!p.retailAvailableFrom || stamp >= p.retailAvailableFrom)
+    && (!p.startsOnSale || started) && (!p.endsOnSale || !started)
     && (!p.startsOnDate || today >= p.startsOnDate)
     && (!p.endsOnDate || today <= p.endsOnDate)
     && (!p.availTo || koreanStamp() < p.availTo);
@@ -132,7 +136,7 @@ function productAvailable(p){
 var PRODUCTS = [
   P({id:"dried-persimmon-3pack-1210", name:"감말랭이", unit:"3팩 · 1세트", cats:["deal","fruit"], badges:[["행사","hot"]], desc:"감말랭이 3팩 묶음 행사", price:9900, tags:["감말랭이","감","3팩"]}),
   /* 12/3 매장 픽업 특가 · 판매 수량은 공용 DB에서 관리 */
-  P({"id":"strawberry-chungju-4x6-1203","name":"충주 1단 딸기","unit":"500g · 1팩","img":"strawberry","price":8500,"tags":["딸기","충주","4x6"],"cats":["fruit","deal"],"stock":20,"badges":[["특가","hot"]]}),
+  P({"id":"strawberry-chungju-4x6-1203","name":"충주 1단 딸기","unit":"500g · 1팩","img":"strawberry","price":7900,"origin":"충주","availTo":"2026-12-08 00:00","tags":["딸기","충주","4x6"],"cats":["fruit","deal"],"stock":20,"badges":[["특가","hot"]]}),
   P({"id":"tangerine-wimi-m","name":"위미귤","unit":"5kg · 1박스","img":"tangerine","price":16800,"origin":"제주 위미","tags":["귤","감귤","위미"],"cats":["fruit","deal"],"stock":50,"badges":[["특가","hot"]]}),
   P({"id":"tangerine-gyullo-s-1203","name":"귤로장생","unit":"5kg · S · 1박스","img":"tangerine","price":19800,"tags":["귤","감귤","귤로장생"],"cats":["fruit","deal"],"stock":20,"badges":[["특가","hot"]]}),
   /* ── 12/2 저녁 딸기 가격 및 품목 업데이트 ── */
@@ -160,8 +164,12 @@ var PRODUCTS = [
 
   P({id:"strawberry-schi-1kg-clearance-1202", name:"스치딸기 2번 떨이", unit:"1kg", cats:["fruit","deal"], img:"strawberry", badges:[["떨이","hot"]], origin:"국내산", desc:"스치딸기 2번 떨이 · 1kg", price:15000, tags:["딸기","스치"]}),
 
-  P({id:"chestnut-1kg-1201", name:"밤", unit:"1kg", cats:["fruit"], img:"chestnut", price:7000, desc:"또 가져왔다!", tags:["밤"]}),
+  P({id:"chestnut-1kg-1201", pickupOnly:true, name:"밤", unit:"1kg", cats:["fruit"], img:"chestnut", price:7000, desc:"또 가져왔다!", tags:["밤"]}),
   P({id:"hongmaehyang-3kg", name:"홍매향", unit:"3kg", cats:["fruit"], price:18000, tags:["홍매향","귤"]}),
+  P({id:"hallabong-3kg-11-1209",name:"한라봉",unit:"3kg · 11수",price:15000,origin:"국내산",cats:["fruit"],tags:["한라봉","감귤","만감류"]}),
+  P({id:"hallabong-3kg-8-1209",name:"한라봉",unit:"3kg · 8수",price:19800,origin:"국내산",cats:["fruit"],tags:["한라봉","감귤","만감류"]}),
+  P({id:"redhyang-3kg-11-1209",name:"레드향",unit:"3kg",price:23800,origin:"국내산",cats:["fruit"],tags:["레드향","감귤","만감류"]}),
+  P({id:"cheonhyehyang-3kg-10-1209",name:"천혜향",unit:"3kg",price:22000,origin:"국내산",cats:["fruit"],tags:["천혜향","감귤","만감류"]}),
   P({id:"goldkiwi-local-5kg", name:"국내산 골드키위", unit:"5kg", cats:["fruit"], img:"kiwi", origin:"국내산", price:25000, tags:["키위","골드키위"]}),
   P({id:"lemon-115", name:"레몬", unit:"115과", cats:["fruit"], price:45000, tags:["레몬"]}),
 
@@ -363,7 +371,7 @@ var PRODUCTS = [
      badges:[], origin:"호주산", desc:"1봉지 특가", price:9900, tags:["오렌지"]}),
 
 
-  P({id:"goldkiwi-local-12", name:"국내산 골드키위", unit:"20알", cats:["fruit"], img:"kiwi",
+  P({id:"goldkiwi-local-12", name:"국내산 골드키위", unit:"12개", cats:["fruit"], img:"kiwi",
      badges:[], origin:"국내산", price:9900, tags:["키위"]}),
 
   P({id:"tomato", name:"완숙 토마토", unit:"5kg · 1번", cats:["fruit"], img:"tomato", grade:"home",
@@ -465,7 +473,7 @@ var RETAIL_PRICE_SHEET_1204 = {
     "price": 8500
   },
   "strawberry-schi-1kg": {
-    "name": "윤택한 스치딸기 (디저트가게용)",
+    "name": "일반 스치딸기",
     "price": 18800
   },
   "tangerine-home-2l": {
@@ -555,6 +563,44 @@ PRODUCTS.push(
 /* 식자재 채소·과일은 2026-11-26 사장님 지시로 소매몰에서 뺐다 (식자재 전용 사이트를 따로 만드는 중).
    예전 목록(BULK_VEGETABLES · BULK_FRUITS)은 git 기록에 남아 있다. */
 
+/* 12/6 일요일 픽업 행사. 토요일 밤 예약부터 일요일 판매 준비에 맞춘다. */
+var SUNDAY_PICKUP_SALE_START = "2026-12-05 21:00";
+var SUNDAY_PICKUP_SALE_END = "2026-12-06 20:00";
+var SUNDAY_PICKUP_BLOCK_END = "2026-12-06 21:00";
+var SUNDAY_HADONG_BUNDLE = "strawberry-hadong-3x4-2pack-1206";
+var SUNDAY_OFF_IDS = [
+  "cabbage-yang-1", "sangchu-2kg-1202", "cabbage-retail-deal", "daepa-gwan-1130",
+  "garlic-scapes-cn-1204", "onion-n1-15kg-1204", "napa-mini-case-1204", "king-oyster-2kg-1204",
+  "bokchoy-case-1204", "lettuce-case-1204", "red-cabbage-case-1204", "carrot-cn-case-1204",
+  "paprika-red-case-1204", "paprika-yellow-case-1204", "sprouts-curly-case-1204",
+  "sprouts-straight-case-1204", "mung-sprouts-4kg-1204", "strawberry-hadong-3x4-1204"
+];
+var SUNDAY_SALE_IDS = [
+  SUNDAY_HADONG_BUNDLE, "strawberry-3x5", "strawberry-3x4-2dan", "strawberry-schi-1kg",
+  "daepa", "danhobak", "aehobak", "carrot-1kg-1202"
+];
+function sundayPickupSaleOn(){
+  var stamp = koreanStamp();
+  return stamp >= SUNDAY_PICKUP_SALE_START && stamp < SUNDAY_PICKUP_SALE_END;
+}
+PRODUCTS.push(P({id:SUNDAY_HADONG_BUNDLE, name:"하동 딸기 3×4", unit:"500g × 2팩", price:10000,
+  stock:20, stockUnit:"세트", cats:["fruit"], img:"strawberry", origin:"하동",
+  desc:"한 세트에 딸기 2팩 · 12/6 일요일 매장 픽업 전용", tags:["하동 딸기 3×4", "일요일 픽업"],
+  badges:[["특가","hot"]], retailAvailableFrom:SUNDAY_PICKUP_SALE_START, availTo:SUNDAY_PICKUP_SALE_END}));
+PRODUCTS.forEach(function(p){
+  if (SUNDAY_OFF_IDS.indexOf(p.id) !== -1){
+    p.retailHiddenFrom = SUNDAY_PICKUP_SALE_START;
+    p.retailHiddenUntil = SUNDAY_PICKUP_BLOCK_END;
+  }
+});
+/* Stable grouping: keep the current relative order inside each group. */
+function retailFruitGroup(p){
+  if (/딸기/.test(p.name) || /^strawberry/.test(p.id)) return 0;
+  if (/귤/.test(p.name) || /^tangerine/.test(p.id)) return 1;
+  return 2;
+}
+PRODUCTS.sort(function(a,b){ return retailFruitGroup(a) - retailFruitGroup(b); });
+
 var CATS = [
   {key:"all", label:"전체", title:"오늘 입고 상품"},
   {key:"deal", label:"🔥 오늘특가", title:"오늘의 특가"},
@@ -562,3 +608,73 @@ var CATS = [
   {key:"veg", label:"🥦 채소", title:"신선 채소"},
   {key:"egg", label:"🥚 계란", title:"계란 · 배달 최소주문금액 제외"}
 ];
+
+/* 12/6 retail price update; preserve historical order IDs. */
+var RETAIL_REMOVED_1206 = ["strawberry-won-3x3x4","strawberry-4x5","strawberry-schi-1kg-clearance-1202","strawberry-hadong-3x4-1204","tangerine-dalgona","tangerine-home-2l","tangerine-small","watermelon-55","watermelon-65","persimmon-10kg-1202","banana-deal","newstein","shine-3kg-7","shine-2kg-3","tomato-5kg-23-home","singobae-10","apple-a-10kg","mango","shine-3kg-4"];
+var RETAIL_SUNDAY_1206 = ["cabbage-yang-1","sangchu-2kg-1202","cabbage-retail-deal","daepa-gwan-1130","garlic-scapes-cn-1204","onion-n1-15kg-1204","napa-mini-case-1204","king-oyster-2kg-1204","bokchoy-case-1204","lettuce-case-1204","red-cabbage-case-1204","carrot-cn-case-1204","paprika-red-case-1204","paprika-yellow-case-1204","sprouts-curly-case-1204","sprouts-straight-case-1204","mung-sprouts-4kg-1204"];
+var RETAIL_CHANGES_1206 = {"strawberry-3x4-2dan":{"grade":"home"},"strawberry-3x5":{"grade":"home"},"strawberry-schi-1kg":{"grade":"C","badges":[["떨이","hot"]],"desc":"떨이 · 매장 픽업 전용"},"tangerine-haesol-ozbe-s":{"grade":"A","badges":[["A급","hot"]]},"tangerine-home-l":{"name":"서귀포 감귤 B급","origin":"제주 서귀포","grade":"B"},"enoki-3":{"unit":"1개"},"pineapple":{"origin":"필리핀산"},"pomegranate":{"origin":"미국산"}};
+var RETAIL_PRICES_1206 = {"strawberry-3x4-2dan":7900,"strawberry-3x5":6500,"strawberry-schi-1kg":9900,"tangerine-wimi-m":16800,"tangerine-gyullo-s-1203":19800,"emperor":35000,"tangerine-haesol-ozbe-s":36000,"tangerine-gyullo-5kg":19800,"tangerine-seogwipo-m":8900,"tangerine-seogwipo-s":11800,"tangerine-home-l":6900,"hongmaehyang-3kg":18000,"hwanggeumhyang":12800,"hongmaehyang-pack":8000,"goldkiwi-local-5kg":25000,"lemon-115":45000,"watermelon-b":9900,"apple-15":9900,"persimmon":7900,"banana-brand":2000,"pineapple-deal":5000,"dragonfruit-white-4-1127":9900,"bansee-25-deal-1127":5000,"greenkiwi":9900,"apple-10kg":25000,"blueberry-chile":5000,"daebong-gift":7900,"bansee":6900,"pineapple":7000,"pomegranate":5000,"orange":9900,"goldkiwi-local-12":9900,"daebong-a-4kg-1204":9900,"tomato-event-5kg-1204":19800,"tomato-lee-5kg-1204":25000,"cabbage-yang-1":7900,"danhobak":1000,"aehobak":1000,"carrot-1kg-1202":2000,"sangchu-2kg-1202":13800,"ssukgat-4kg-1202":15000,"eggplant":2000,"napa-mini":2000,"spinach":5000,"enoki-3":500,"broccoli-local":1000,"king-oyster":2000,"oyster-mushroom":1500,"paprika":2980,"seaweed-stem":1500,"cabbage-retail-deal":9900,"daepa-gwan-1130":7900,"cheonggat":3000,"jjokpa":2000,"byeongma":3000,"daepa":1000,"buchu":6000,"cheongyang":2000,"kkwari":2000,"potato":3000,"carrot":3500,"mu":2500,"kohlrabi-jeju":1000,"onion":3980,"lettuce":3000,"sangchu":2000,"perilla":1500,"gangneung-tofu-850g":2700,"gangneung-tofu-domestic-300g":2900,"gangneung-chodang-tofu-550g":2700,"dotori-muk-400g":1300,"gangneung-soft-tofu-350g":600,"gangneung-chodang-soft-tofu-400g":1800,"haechunsu-tofu-1kg":2900,"gangneung-simhae-tofu-900g":2900,"gangneung-simhae-tofu-550g":2300,"gangneung-tofu-300g":1000,"haechunsu-tofu-3kg":6500,"kong-sari-sprouts-600g":1800,"chamsari-sprouts-300g":1000,"chamsari-domestic-sprouts-300g":1800,"seasoned-soup-sprouts-340g":1600,"chamsari-mung-sprouts-400g":1700,"garlic-scapes-cn-1204":3500,"green-bell-pepper-1kg-1204":8500,"paprika-red-1kg-1204":7500,"paprika-yellow-1kg-1204":7500,"peeled-garlic-1kg-1204":11800,"onion-n1-15kg-1204":23800,"cheongyang-1kg-1204":7500,"napa-mini-case-1204":20000,"king-oyster-2kg-1204":12800,"bokchoy-case-1204":18000,"lettuce-case-1204":35000,"red-cabbage-case-1204":20000,"carrot-cn-case-1204":9900,"paprika-red-case-1204":28000,"paprika-yellow-case-1204":29000,"sprouts-curly-case-1204":3500,"sprouts-straight-case-1204":3500,"mung-sprouts-4kg-1204":5500,"egg-king":6000,"egg-king-30":6000,"egg-large-20261125":5000,"egg-xl":6000};
+var retailAvailableBefore1206 = productAvailable;
+productAvailable = function(p){
+  if (RETAIL_REMOVED_1206.indexOf(p.id) >= 0) return false;
+  var now = new Date(Date.now()+9*3600000);
+  if (RETAIL_SUNDAY_1206.indexOf(p.id) >= 0 && now.getUTCDay() === 0 && now.getUTCHours() < 21) return false;
+  return retailAvailableBefore1206(p);
+};
+PRODUCTS.forEach(function(p){
+  if (RETAIL_PRICES_1206[p.id]) p.price=RETAIL_PRICES_1206[p.id];
+  if (RETAIL_CHANGES_1206[p.id]) Object.assign(p, RETAIL_CHANGES_1206[p.id]);
+});
+PRODUCTS.push.apply(PRODUCTS,[{"id":"strawberry-hongcheon-3x4-1206","name":"홍천 딸기 3×4","unit":"500g · 1팩","price":9900,"img":"strawberry","grade":"A","origin":"홍천","badges":[["A급","hot"]],"cats":["fruit","deal"]},{"id":"strawberry-hongcheon-darai-1206","name":"홍천 딸기 다라이","unit":"500g · 1팩","price":9900,"img":"strawberry","grade":"A","origin":"홍천","badges":[["A급","hot"]],"cats":["fruit","deal"]},{"id":"tangerine-seogwipo-2s-1206","name":"서귀포 감귤 B급","unit":"5kg · 2S","price":9900,"img":"tangerine","grade":"B","origin":"제주 서귀포","cats":["fruit","deal"]},{"id":"tangerine-seogwipo-2l-1206","name":"서귀포 감귤 B급","unit":"5kg · 2L","price":5000,"img":"tangerine","grade":"B","origin":"제주 서귀포","maxQty":2,"badges":[["1인 2박스 한정","hot"]],"cats":["fruit","deal"]},{"id":"shine-event-2kg-3-1206","name":"샤인머스켓 (행사용)","unit":"2kg · 3수","price":7900,"img":"shine","cats":["fruit","deal"]},{"id":"shine-normal-2kg-3-1206","name":"샤인머스켓 (정품용)","unit":"2kg · 3수","price":9900,"img":"shine","cats":["fruit","deal"]},{"id":"shine-normal-4kg-6-1206","name":"샤인머스켓 (정품용)","unit":"4kg · 6수","price":15000,"img":"shine","cats":["fruit","deal"]},{"id":"daebong-ripe-4kg-1206","name":"푹 익은 대봉감 B급","unit":"4kg","price":3000,"img":"daebong","grade":"C","pickupOnly":true,"availTo":"2026-12-08 00:00","cats":["fruit","deal"]}]);
+var retailCitrusSizeOrder1206 = ["tangerine-seogwipo-2s-1206","tangerine-seogwipo-s","tangerine-seogwipo-m","tangerine-home-l","tangerine-seogwipo-2l-1206"];
+var retailCitrusGroup1206 = retailCitrusSizeOrder1206.map(function(id){return PRODUCTS.find(function(p){return p.id===id;});});
+PRODUCTS = PRODUCTS.filter(function(p){return retailCitrusSizeOrder1206.indexOf(p.id)<0;});
+PRODUCTS.splice(PRODUCTS.findIndex(function(p){return p.id==="tangerine-gyullo-5kg";})+1,0,...retailCitrusGroup1206);
+PRODUCTS.sort(function(a,b){return retailFruitGroup(a)-retailFruitGroup(b);});
+
+/* Previous multi-option listing is superseded by the three new named items. */
+RETAIL_REMOVED_1206.push("shine");
+
+/* 12/7 evening price sheet. New pack sizes get distinct IDs. */
+var eveningPrices1207 = {
+  "strawberry-chungju-4x6-1203":6900, "strawberry-schi-1kg":17800,
+  "tangerine-wimi-m":12800, "tangerine-gyullo-s-1203":12800,
+  "enoki-3":600, "sangchu-2kg-1202":15000, "cabbage-yang-1":8500
+};
+PRODUCTS.forEach(function(p){
+  if (eveningPrices1207[p.id]) p.price=eveningPrices1207[p.id];
+  if (p.id==="strawberry-chungju-4x6-1203") delete p.availTo;
+});
+RETAIL_REMOVED_1206.push("persimmon","bansee-25-deal-1127","bansee");
+PRODUCTS.push(
+  P({id:"tangerine-high-brix-m-1207",name:"고당도 감귤",unit:"5kg · M",price:16800,img:"tangerine",cats:["fruit"],tags:["귤","감귤"]}),
+  P({id:"persimmon-fuyu-3rows-1207",name:"부유 단감",unit:"3줄",price:6900,img:"persimmon",grade:"home",origin:"국내산",cats:["fruit"]}),
+  P({id:"bansee-25-sm-1207",name:"반시",unit:"2.5kg · S/M",price:3900,img:"persimmon",origin:"국내산",cats:["fruit","deal"]}),
+  P({id:"tomato-event-5kg-34-1207",name:"행사용 토마토",unit:"5kg · 3~4번",price:6900,img:"tomato",cats:["fruit","deal"]}),
+  P({id:"cherry-tomato-2kg-1208",name:"대추방울토마토",unit:"2kg · 1박스",price:7900,img:"cherryTomato1208",origin:"국내산",cats:["fruit"],tags:["방울토마토"]})
+);
+PRODUCTS.sort(function(a,b){return retailFruitGroup(a)-retailFruitGroup(b);});
+
+/* 2026-12-08 evening: scoped retail price sheet changes. */
+RETAIL_REMOVED_1206 = RETAIL_REMOVED_1206.filter(function(id){ return id !== "tangerine-dalgona"; });
+RETAIL_REMOVED_1206.push("tangerine-seogwipo-2s-1206");
+PRODUCTS.forEach(function(p){
+  if (p.id === "strawberry-schi-1kg") {
+    Object.assign(p, {name:"디저트용 스치딸기",unit:"1kg",price:16800,grade:"A",pickupOnly:true,
+      desc:"디저트용 스치딸기 1kg · 매장 픽업 전용",badges:[["픽업 전용","hot"]]});
+  }
+  if (p.id === "tangerine-seogwipo-s") p.unit = "5kg · S/2S";
+  if (p.id === "tangerine-dalgona") {
+    delete p.endsOnSale;
+    Object.assign(p,{name:"달고나 감귤",unit:"5kg · S",price:23800,grade:"A",origin:"제주",badges:[["A급","hot"]],desc:"달고나 감귤 A급"});
+  }
+  if (p.id === "spinach") p.price = 3000;
+});
+PRODUCTS.splice(PRODUCTS.findIndex(function(p){return p.id === "strawberry-schi-1kg";}),0,
+  P({id:"strawberry-schi-34-1kg-1208",name:"일반 스치 딸기 3~4번",unit:"1kg",price:9900,cats:["fruit"],img:"strawberry",origin:"국내산",tags:["딸기","스치"]}),
+  P({id:"strawberry-schi-2-1kg-1208",name:"일반 스치 딸기 2번",unit:"1kg",price:13800,cats:["fruit"],img:"strawberry",origin:"국내산",tags:["딸기","스치"]})
+);
+PRODUCTS.splice(PRODUCTS.findIndex(function(p){return p.id === "sangchu-2kg-1202";})+1,0,
+  P({id:"sangchu-4kg-1208",name:"상추",unit:"4kg",price:25000,cats:["veg"],img:"sangchu",tags:["상추"]})
+);
+PRODUCTS.sort(function(a,b){return retailFruitGroup(a)-retailFruitGroup(b);});

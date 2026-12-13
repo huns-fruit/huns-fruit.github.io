@@ -364,48 +364,52 @@ function warnSaveFail(msg){
 }
 
 /* ── 사진 접수 ── */
-function pullClaims(){
-  if (!sbOn()) return Promise.resolve();
-  return sbCall("retail_claims?select=id,status,data&order=created_at.desc&limit=50").then(function(rows){
-    if (!rows || !rows.length) return;
-    var local = readClaims();
-    var byNo = {};
-    local.forEach(function(c){ byNo[c.no] = c; });
-    var changed = false;
-    rows.forEach(function(r){
-      var d = r.data || {};
-      var no = d.no || r.id;
-      var cur = byNo[no];
-      if (!cur){
-        d.no = no; d.status = r.status || d.status || "checking";
-        byNo[no] = d; changed = true;
-      } else if (r.status && r.status !== (cur.status || "checking")){
-        cur.status = r.status; cur.statusAt = cur.statusAt || Date.now(); changed = true;
-      }
+var claimAdminLoading=false, claimAdminBusy=false, claimAdminError=false, claimAdminReady=false;
+var claimAdminPollAt=0, claimAdminSensitiveTimer=null;
+async function pullClaims(force){
+  if(!sbOn() || ROLE!=="admin" || claimAdminLoading || (!force && (claimAdminBusy || Date.now()-claimAdminPollAt<30000))) return;
+  claimAdminLoading=true; claimAdminPollAt=Date.now();
+  try {
+    var res=await fetch(SB_URL+"/rest/v1/rpc/retail_claim_admin_list_v2",
+      {method:"POST",headers:sbHead(),body:"{}",cache:"no-store",signal:AbortSignal.timeout(9000)});
+    if(res.status===403){claimAdminReady=false; claimAdminError="owner"; state.claims=[]; renderClaimNums(); if(state.tab==="claims") renderClaims(); return;}
+    if(res.status===401 && sbAuthFail) sbAuthFail(401);
+    if(!res.ok) throw new Error("claim list refused");
+    var rows=await res.json();
+    if(!Array.isArray(rows)) throw new Error("claim list not verified");
+    var next=rows.map(function(r){
+      var d=r.data || {};
+      return {no:r.id,at:Date.parse(r.created_at),status:r.status,itemLabel:d.itemLabel,reason:d.reason,
+        name:d.name,phone:d.phone,orderNo:d.orderNo,pid:d.pid,qty:d.affectedQty,memo:d.memo,
+        photos:(Array.isArray(d.photos)?d.photos:[]).filter(ClaimFlow.photoSrc),
+        bankLimit:Number(r.bank_limit)||0,accountReady:r.account_ready===true,last4:r.last4,
+        codePending:r.code_pending===true,outcome:r.outcome,amount:Number(r.amount)||0};
     });
-    if (!changed) return;
-    var list = Object.keys(byNo).map(function(k){ return byNo[k]; });
-    list.sort(function(a, b){ return (b.at || 0) - (a.at || 0); });
-    writeClaims(list);
-    renderClaimNums();
-    if (state.tab === "claims") renderClaims();
-  }).catch(function(){});
+    var changed=claimAdminError || !claimAdminReady || JSON.stringify(state.claims)!==JSON.stringify(next);
+    claimAdminReady=true; claimAdminError=false; state.claims=next;
+    if(changed){renderClaimNums(); if(state.tab==="claims") renderClaims();}
+  } catch(ignore){
+    claimAdminError=true;
+    if(state.tab==="claims") renderClaims();
+  } finally {claimAdminLoading=false;}
 }
-function pushClaimStatus(no, next){
-  if (!sbOn()) return Promise.resolve();
-  var list = readClaims(), found = null;
-  for (var i=0;i<list.length;i++) if (list[i].no === no){ found = list[i]; break; }
-  if (!found) return Promise.resolve();
-  found.status = next;
-  return sbCall("retail_claims", {
-    method: "POST",
-    headers: { "Prefer": "resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify([{ id: no, data: found, status: next, created_at: isoAt(found.at) }])
-  }).catch(function(){
-    warnSaveFail(no + " 사진 접수 처리 결과를 저장하지 못했어요.");
-  });
+function hideSensitiveClaim(){
+  if(claimAdminSensitiveTimer) clearTimeout(claimAdminSensitiveTimer);
+  claimAdminSensitiveTimer=null;
+  var dialog=$("#claimSensitive");
+  if(!dialog) return;
+  $("#claimSensitiveText").textContent="";
+  if(dialog.open) dialog.close();
 }
-
+function showSensitiveClaim(title,text){
+  hideSensitiveClaim();
+  var dialog=$("#claimSensitive");
+  if(!dialog || ROLE!=="admin" || document.hidden) return;
+  $("#claimSensitiveTitle").textContent=title;
+  $("#claimSensitiveText").textContent=text;
+  dialog.showModal();
+  claimAdminSensitiveTimer=setTimeout(hideSensitiveClaim,60000);
+}
 /* ── 새 주문 알림음 · 화면 알림 (배민 사장님앱 스타일) ─────────
    브라우저는 사장님이 한 번 눌러야 소리를 허락한다(자동재생 차단).
    5초마다 주문을 받아 오면서 처음 보는 '접수' 주문이 있으면 확인할 때까지 울린다.
@@ -972,6 +976,7 @@ function todayMoney(o){ return isToday(o.at) || carryOver(o); }
 /* 받는 시간 — 어제 접수한 주문은 '내일'이 아니라 '오늘' 오전으로 읽히게 바꾼다 */
 function slotText(o){
   var base = String(o.slotLabel || o.eta || "—");
+  if (o.zone === "business" && o.deliveryDate) return base;
   if (isToday(o.at)) return base;
   if (carryOver(o)) return dayTag(o.at) + " 접수 · " + base.replace(/^내일\s*/, "오늘 ");
   return dayTag(o.at) + " 접수 · " + base.replace(/^(내일|모레)\s*/, "");   /* 지난 주문엔 '내일/모레'가 틀린 말 */
@@ -1106,10 +1111,11 @@ function orderCardHtml(o){
   /* 입금 확인 — 무통장입금 주문만. 누르면 paid:true, 자동 대조도 같은 함수(window.markOrderPaid)를 쓴다 */
   if (isBankOrder(o) && st !== "canceled"){
     var pd = isPaid(o), when = paidAtText(o);
+    var due = !pd && st !== "done" ? pickupDepositDueAt(o) : null;
     h += '<div class="opaid' + (pd ? ' ok' : '') + '" data-order-id="' + esc(o.no) + '">'
-      + '<span class="pbadge">' + (pd
+      + '<span class="pbadge"' + (due ? ' data-pickup-deposit-due="' + due + '"' : '') + '>' + (pd
           ? '💰 입금 확인됨' + (when ? ' · ' + esc(when) : '') + (o.paidBy === 'auto' ? ' (자동)' : '')
-          : '⏳ 입금 대기') + '</span>'
+          : '⏳ ' + esc(pickupDepositAdminNote(o, Date.now()) || '입금 대기')) + '</span>'
       + (isStaff() ? ''
           : '<button type="button" class="' + (pd ? 'undo' : 'do') + '" data-paid="' + (pd ? '0' : '1') + '"'
             + ' data-order-id="' + esc(o.no) + '" title="' + (pd ? '입금 확인을 풀고 미입금으로 되돌립니다' : '이 주문을 입금 확인으로 표시합니다') + '">'
@@ -1619,14 +1625,6 @@ function closeCancel(){
 }
 
 /* ── 사진 접수 ──────────────────────────── */
-function readClaims(){
-  try { var d = JSON.parse(localStorage.getItem(CLAIM_KEY) || "[]"); return Array.isArray(d) ? d : []; }
-  catch(e){ return []; }
-}
-function writeClaims(list){
-  try { localStorage.setItem(CLAIM_KEY, JSON.stringify(list.slice(0, 12))); } catch(e){}
-  state.claims = list;
-}
 function cStatusLabel(c){
   if (!c) return "";
   if (c.status === "done") return "보상 완료";
@@ -1639,13 +1637,14 @@ function filteredClaims(){
   return state.claims.filter(function(c){ return (c.status || "checking") === f; });
 }
 function claimCardHtml(c){
-  var st = c.status || "checking";
+  var st = ["checking","done","rejected"].includes(c.status) ? c.status : "checking";
   var h = '<article class="ccard st-' + st + '" data-cno="' + esc(c.no) + '">';
   h += '<div class="chead"><b class="cno">' + esc(c.no) + '</b><span class="ctime">' + esc(c.time || hhmm(c.at)) + '</span>'
     + '<span class="cst ' + st + '">' + cStatusLabel(c) + '</span></div>';
   h += '<div class="orows">'
     + '<div class="orow"><span>품목</span><b>' + esc(c.itemLabel || "—") + '</b></div>'
     + '<div class="orow"><span>사유</span><b>' + esc(c.reason || "—") + '</b></div>'
+    + (c.qty ? '<div class="orow"><span>문제 수량</span><b>' + esc(c.qty) + '</b></div>' : '')
     + (c.orderNo ? '<div class="orow"><span>주문</span><b>' + esc(c.orderNo) + '</b></div>' : '')
     + '<div class="orow"><span>고객</span><b>' + esc(c.name || "—") + ' · ' + esc(c.phone || "—") + '</b></div>'
     + '</div>';
@@ -1659,14 +1658,26 @@ function claimCardHtml(c){
     h += '<p class="cnopic">사진이 저장되지 않은 접수예요 · 손님께 다시 받아 주세요</p>';
   }
   if (c.memo) h += '<div class="omemo">📝 ' + esc(c.memo) + '</div>';
-  h += '<div class="oacts">';
-  if (st === "checking"){
-    h += '<button class="primary" data-cact="done">보상 완료</button>'
-      +  '<button class="ghost" data-cact="rejected">반려</button>';
-  } else {
-    h += '<button class="done" disabled>✓ ' + cStatusLabel(c) + '</button>'
-      +  '<button class="ghost" data-cact="checking">확인중으로</button>';
-  }
+  var dis = claimAdminBusy || claimAdminError ? " disabled" : "";
+  if(st==="checking"){
+    h+='<p class="cnopic">AI 사진 의견이 있더라도 참고만 하세요. 최종 결정과 실제 환불은 사장님이 직접 처리합니다.</p>';
+    if(c.bankLimit>0) h+='<p>서버 입금·품목 일치 · 해당 품목 최대 '+money(c.bankLimit)+'원 (기존 승인액은 저장 시 차감)</p>';
+    else h+='<p>확인된 계좌이체 주문 없음 · 이 화면에서 계좌를 받지 않습니다.</p>';
+    if(c.accountReady) h+='<p>계좌 접수됨 · 끝 '+esc(c.last4)+'</p>';
+    else if(c.codePending) h+='<p>계좌 입력 코드 발급됨 · 입력 대기</p>';
+    if(c.outcome==="transfer_approved") h+='<p><b>'+money(c.amount)+'원 승인 기록 · 아직 송금 안 됨</b></p>';
+    h+='<div class="oacts">';
+    if(c.bankLimit>0 && !c.accountReady && c.outcome!=="transfer_approved") h+='<button type="button" class="ghost" data-cact="request_account"'+dis+'>'+(c.codePending?"계좌 코드 재발급":"계좌 코드 발급")+'</button>';
+    if(c.accountReady) h+='<button type="button" class="ghost" data-cact="reveal"'+dis+'>계좌 잠깐 보기</button>';
+    if(c.bankLimit>0 && c.accountReady && c.outcome!=="transfer_approved") h+='<button type="button" class="primary" data-cact="approve_transfer"'+dis+'>환불 금액 승인 기록</button>';
+    if(c.outcome==="transfer_approved"){
+      h+='<button type="button" class="primary" data-cact="record_transfer"'+dis+'>실제 송금 완료 기록</button>'
+        +'<button type="button" class="ghost" data-cact="cancel_approval"'+dis+'>미송금 승인 취소</button>';
+    }else{
+      h+='<button type="button" class="ghost" data-cact="record_other"'+dis+'>교환·기타 처리 완료 기록</button>'
+        +'<button type="button" class="ghost" data-cact="reject"'+dis+'>반려 기록</button>';
+    }
+  } else h+='<div class="oacts"><button class="done" disabled>'+cStatusLabel(c)+'</button>';
   h += '</div>' + custBlockHtml(c.name, c.phone) + '</article>';
   return h;
 }
@@ -1701,6 +1712,12 @@ function renderClaims(){
   var box = $("#claimList");
   if (!box) return;
   var list = filteredClaims();
+  if(claimAdminError==="owner"){box.textContent="사진 접수 검토는 지정된 사장님 계정에서만 할 수 있어요.";return;}
+  if(claimAdminError){
+    box.innerHTML='<p role="alert">서버 접수를 확인하지 못했어요. <button type="button" data-claim-refresh>다시 불러오기</button></p>';
+    return;
+  }
+  if(!claimAdminReady){box.textContent="서버에서 접수 내역을 확인하고 있어요…";return;}
   if (!list.length){
     box.innerHTML = '<div class="oempty"><span class="em">📷</span><b>' + (state.claims.length ? "이 조건에 맞는 접수가 없어요" : "아직 사진 접수가 없어요") + '</b>'
       + '손님 화면에서 ‘사진 접수’를 누르면 여기에 들어옵니다.</div>';
@@ -1708,23 +1725,56 @@ function renderClaims(){
   }
   box.innerHTML = list.map(claimCardHtml).join("");
 }
-function setClaimStatus(no, next){
-  if (isStaff()){ toast("사진 접수 처리는 사장님 계정에서 해 주세요"); return; }
-  var list = readClaims();
-  for (var i=0;i<list.length;i++){
-    if (list[i].no === no){
-      list[i].status = next;
-      list[i].statusAt = Date.now();
-      break;
-    }
+async function setClaimStatus(no,action){
+  if(ROLE!=="admin" || claimAdminBusy || claimAdminError) return;
+  var c=state.claims.find(function(r){return r.no===no;});
+  if(!c || c.status!=="checking") return;
+  var confirmations={
+    request_account:"입금·주문·상품을 확인했고, 확인된 손님에게만 코드를 직접 전달하나요? 재발급하면 기존 코드는 폐기돼요.",
+    reveal:"환불 검토에 필요한 경우에만 계좌를 열어 주세요. 열람 시각이 기록됩니다.",
+    approve_transfer:"입금자와 환불 계좌 예금주, 실제 결제액을 확인했나요? 승인만 기록하며 돈은 보내지 않습니다.",
+    record_transfer:"은행에서 승인 금액의 송금이 실제 완료된 것을 확인했나요? 완료 기록 후 계좌 원문은 삭제됩니다.",
+    cancel_approval:"아직 송금하지 않은 것을 확인했나요? 승인만 취소하고 다시 검토합니다.",
+    record_other:"교환 등 환불 외 처리가 실제로 완료된 건인가요?",
+    reject:"사진과 주문 자료를 직접 확인했고 반려로 기록할까요?"
+  };
+  if(!confirmations[action] || !window.confirm(confirmations[action])) return;
+  var won=null;
+  if(action==="approve_transfer"){
+    var value=window.prompt("승인할 부분 환불 금액(원)을 적어 주세요. 실제 송금은 되지 않아요.","");
+    if(value===null) return;
+    if(!/^[1-9][0-9]{0,8}$/.test(value.trim()) || Number(value)>c.bankLimit) return toast("유효한 환불 금액을 넣어 주세요");
+    won=Number(value);
   }
-  writeClaims(list);
-  pushClaimStatus(no, next);
-  renderClaims();
-  toast(next === "done" ? "보상 완료로 처리했어요" : (next === "rejected" ? "반려로 처리했어요" : "확인중으로 되돌렸어요"));
+  claimAdminBusy=true; renderClaims();
+  try {
+    if(action==="reveal"){
+      var account=await sbRpc("retail_claim_admin_reveal_v2",{p_id:no});
+      if(!account || !/^[0-9]{8,22}$/.test(account.account)) throw new Error("account result not verified");
+      if(!document.hidden) showSensitiveClaim("환불 계좌 · 1분 뒤 닫힘",account.bank+" "+account.account+" · "+account.holder);
+      return;
+    }
+    var r=await sbRpc("retail_claim_admin_review_v2",{p_id:no,p_action:action,p_verified:true,p_won:won});
+    if(!r || r.v!==2 || r.id!==no || r.result!=="saved" || r.action!==action) throw new Error("review result not verified");
+    if(action==="request_account"){
+      if(!/^[0-9a-f]{32}$/.test(r.code)) throw new Error("code not verified");
+      if(!document.hidden) showSensitiveClaim("계좌 입력용 1회 코드 · 24시간",new URL("claim-account.html",location.href).href+
+        "\n접수번호: "+no+"\n입력 코드: "+r.code+"\n입금자를 확인한 손님에게만 직접 전달하세요.");
+    }
+    await pullClaims(true);
+    toast("서버에 검토 결과를 기록했어요. 이 화면에서 송금은 하지 않아요.");
+  }catch(ignore){
+    await pullClaims(true);
+    warnSaveFail("저장 결과를 확인하지 못했어요. 현재 서버 상태를 확인한 뒤 다시 진행해 주세요.");
+  }finally{
+    claimAdminBusy=false;
+    if(state.tab==="claims") renderClaims();
+  }
 }
 
 /* ── 상품 관리 ──────────────────────────── */
+var businessPricePending = new Set();
+
 function prodMatches(p){
   var q = state.q.trim().toLowerCase();
   if (!q) return true;
@@ -1748,6 +1798,7 @@ function prodRowHtml(p){
   } else {
     h += '<span class="pfield"><label>가격</label><input type="number" inputmode="numeric" data-price="' + p.id + '" value="' + effPrice(p, 0) + '" aria-label="' + esc(p.name) + ' 가격"><em>원</em></span>';
     h += pickupFieldHtml(p, 0);
+    if (typeof Business !== "undefined") h += businessPriceFieldHtml(p);
   }
   if (!p.opts && staff && pickupPriceOf(p, ov(p.id), 0, effPrice(p, 0)) !== null){
     h += '<span class="pro pk"><label>포장가</label>' + money(pickupPriceOf(p, ov(p.id), 0, effPrice(p, 0))) + '원</span>';
@@ -1784,6 +1835,42 @@ function pickupFieldHtml(p, oi){
   var v = pickupRaw(p, oi), on = v !== "" && v < effPrice(p, oi);
   return '<span class="pfield pkfield' + (on ? ' on' : '') + '"><label>🏪 포장가</label>'
     + '<input type="number" inputmode="numeric" data-pickup="' + p.id + '" data-oi="' + oi + '" value="' + v + '" placeholder="없음" aria-label="' + esc(p.name) + (p.opts ? ' ' + esc(p.opts[oi].label) : '') + ' 포장가"><em>원</em></span>';
+}
+function businessPriceFieldHtml(p){
+  var value = Business.adminPrice(p.id);
+  return '<span class="pfield"' + (value === undefined ? ' hidden' : '') + '><label>사업자가</label>'
+    + '<input type="number" inputmode="numeric" min="1" max="10000000" data-business-price="' + p.id
+    + '" value="' + (value ?? '') + '" placeholder="일반가" aria-label="' + esc(p.name) + ' 사업자가"'
+    + (businessPricePending.has(p.id) ? ' disabled' : '') + '><em>원</em></span>';
+}
+function syncBusinessPriceField(input){
+  var pid = input.dataset.businessPrice, value = Business.adminPrice(pid);
+  input.parentElement.hidden = value === undefined;
+  input.disabled = businessPricePending.has(pid);
+  input.value = value ?? "";
+}
+async function saveBusinessPriceField(input){
+  var pid = input.dataset.businessPrice, previous = Business.adminPrice(pid);
+  if (ROLE !== "admin" || previous === undefined || businessPricePending.has(pid)) return;
+  if (!input.validity.valid){
+    toast("사업자가는 1원부터 1,000만원까지 정수로 입력해 주세요.");
+    syncBusinessPriceField(input);
+    return;
+  }
+  var value = input.value === "" ? null : Number(input.value);
+  if (value === previous) return;
+  businessPricePending.add(pid);
+  input.disabled = true;
+  try {
+    await Business.saveAdminPrice(pid, value);
+    toast(value === null ? "일반 가격으로 되돌렸어요." : "사업자가를 저장했어요.");
+  } catch {
+    toast("사업자가를 저장하지 못했어요.");
+  } finally {
+    businessPricePending.delete(pid);
+    var current = $("#prodList [data-business-price='" + CSS.escape(pid) + "']");
+    if (current) syncBusinessPriceField(current);
+  }
 }
 function savePickup(pid, oi, raw){
   var p = byId(pid);
@@ -2313,6 +2400,7 @@ function openPush(){
 /* ── 탭 ────────────────────────────────── */
 function setTab(t){
   if (isStaff() && (t === "claims" || t === "security" || t === "push")) t = "orders";
+  if (t !== "claims" && state.tab === "claims") $("#claimList").textContent = "";
   state.tab = t;
   $$("#tabs button").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-tab") === t); });
   $("#tabOrders").hidden = t !== "orders";
@@ -2321,7 +2409,7 @@ function setTab(t){
   $("#tabSecurity").hidden = t !== "security";
   $("#tabPush").hidden = t !== "push";
   if (t === "orders") renderOrders();
-  else if (t === "claims") renderClaims();
+  else if (t === "claims"){ renderClaims(); pullClaims(true); }
   else if (t === "security") openSecurity();
   else if (t === "push") openPush();
   else renderProducts();
@@ -2466,7 +2554,12 @@ function bind(){
     state.cf = b.getAttribute("data-cf");
     renderClaims();
   });
+  $("#claimSensitive").addEventListener("close",hideSensitiveClaim);
+  $("#claimSensitiveClose").addEventListener("click",hideSensitiveClaim);
+  window.addEventListener("pagehide",hideSensitiveClaim);
+  document.addEventListener("visibilitychange",function(){if(document.hidden) hideSensitiveClaim();});
   $("#claimList").addEventListener("click", function(e){
+    if(e.target.closest("[data-claim-refresh]")){pullClaims(true);return;}
     var bk = e.target.closest("[data-blockphone]");
     if (bk){ toggleCustBlock(bk.getAttribute("data-blockname"), bk.getAttribute("data-blockphone")); return; }
     var ph = e.target.closest("[data-photo]");
@@ -2611,6 +2704,10 @@ function bind(){
       return;
     }
     var t = e.target;
+    if (t.matches("[data-business-price]")){
+      saveBusinessPriceField(t);
+      return;
+    }
     if (t.matches("[data-pickup]")){
       if (isStaff()) return;
       savePickup(t.getAttribute("data-pickup"), parseInt(t.getAttribute("data-oi"), 10) || 0, t.value);
@@ -2645,14 +2742,22 @@ function bind(){
     if (!e.key) return;
     if (e.key === ORDERS_KEY){ state.orders = readOrders(); if (state.tab === "orders") renderOrders(); checkNewOrders(state.orders); }
     else if (e.key === CATALOG_KEY){ state.catalog = readCatalog().items; if (state.tab === "products") renderProducts(); renderOrders(); }
-    else if (e.key === CLAIM_KEY){ state.claims = readClaims(); renderClaimNums(); if (state.tab === "claims") renderClaims(); }
+  });
+}
+
+function refreshPickupDepositBadges(){
+  var now = Date.now();
+  document.querySelectorAll("[data-pickup-deposit-due]").forEach(function(el){
+    var due = Number(el.getAttribute("data-pickup-deposit-due"));
+    if (due && now >= due) el.textContent = "⏳ 입금기한 지남 · 통장 확인 필요";
   });
 }
 
 function init(){
   state.catalog = readCatalog().items;
   state.orders = readOrders();
-  state.claims = readClaims();
+  try { localStorage.removeItem(CLAIM_KEY); } catch(ignore){}
+  state.claims = [];
   alarmRead();
   /* 배포본(htmlpreview)에서는 상대 경로가 깨지므로 손님 화면 주소를 직접 계산한다 */
   var link = document.querySelector(".shoplink");
@@ -2661,6 +2766,7 @@ function init(){
   }
   tick();
   setInterval(tick, 30000);
+  setInterval(refreshPickupDepositBadges, 15000);
   renderOrders();
   renderClaimNums();
   renderOrphanBar();
@@ -2771,6 +2877,7 @@ function onAuthFail(){
 }
 /* 세션 지우고 로그인 화면으로 (새로고침으로 남은 화면·타이머까지 정리) */
 function endAuth(msg){
+  hideSensitiveClaim();
   var s = authReadSession();
   var tok = s && s.access_token;
   if (authTimer){ clearInterval(authTimer); authTimer = null; }
@@ -2815,6 +2922,11 @@ function bootAdmin(){
   applyRole();
   if (ROLE === "none"){ endAuth("이 계정은 관리자 페이지 권한이 없어요. 사장님께 문의해 주세요."); return; }
   booted = true;
+  if (ROLE === "admin" && typeof Business !== "undefined") {
+    Business.mountAdmin(function(){
+      document.querySelectorAll("#prodList [data-business-price]").forEach(syncBusinessPriceField);
+    });
+  }
   unlockApp();
   init();
 }

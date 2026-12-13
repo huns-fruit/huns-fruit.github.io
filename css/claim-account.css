@@ -1,0 +1,8 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f4f8f7;color:#173b32;font:16px/1.55 system-ui,sans-serif}
+main{margin:24px auto;padding:24px;max-width:34rem;background:white;border-radius:16px}
+label{display:block;margin-top:12px;font-weight:650}
+input,button{font:inherit;width:100%;padding:10px;margin:4px 0;border-radius:8px;border:1px solid #78928b}
+button{margin:10px 0;background:#075744;color:white;font-weight:700}
+button:disabled{opacity:.6}
+#accountStatus{min-height:1.55em}

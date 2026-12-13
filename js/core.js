@@ -83,8 +83,25 @@ function sbCall(path, opt){
 }
 
 /* DB 함수(RPC) 호출 — 손님 화면은 로그인 없이 이것만 쓴다 */
-function sbRpc(fn, args){
-  return sbCall("rpc/" + fn, { method: "POST", body: JSON.stringify(args || {}) });
+function sbRpc(fn, args, timeoutMs){
+  var opt = { method: "POST", body: JSON.stringify(args || {}) };
+  return timeoutMs ? sbCallBounded("rpc/" + fn, opt, timeoutMs) : sbCall("rpc/" + fn, opt);
+}
+
+/* 주문과 주문 직전 조회는 모바일 연결이 멈춰도 버튼이 계속 잠기지 않게 한다. */
+function sbCallBounded(path, opt, timeoutMs){
+  var controller = typeof AbortController === "function" ? new AbortController() : null;
+  opt = opt || {};
+  if (controller) opt.signal = controller.signal;
+  var timer;
+  var timeout = new Promise(function(_, reject){
+    timer = setTimeout(function(){
+      reject(new Error("supabase request timeout"));
+      if (controller) controller.abort();
+    }, timeoutMs);
+  });
+  return Promise.race([Promise.resolve().then(function(){ return sbCall(path, opt); }), timeout])
+    .finally(function(){ clearTimeout(timer); });
 }
 
 
@@ -233,6 +250,26 @@ function coreStatusLabel(o, forAdmin){
   return "접수 대기";
 }
 
+/* 안내는 전환 이후 주문만. 기존 주문과 자동 취소 로직은 바꾸지 않는다. */
+var pickupDepositStart = Date.parse("2026-12-05T22:22:00+09:00");
+var PICKUP_DEPOSIT_MIN = 30;
+function pickupDepositDueAt(o){
+  var at = Number(o && o.at);
+  if (!pickupDepositStart || !o || o.mode !== "pickup" ||
+      String(o.pay || "").indexOf("무통장") < 0 ||
+      !isFinite(at) || at < pickupDepositStart || oStatus(o) === "canceled") return null;
+  return at + PICKUP_DEPOSIT_MIN * 60000;
+}
+function pickupDepositClock(ms){
+  return new Intl.DateTimeFormat("ko-KR", {timeZone:"Asia/Seoul",month:"numeric",day:"numeric",
+    hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(ms));
+}
+function pickupDepositAdminNote(o, now){
+  var due = pickupDepositDueAt(o);
+  if (!due || o.paid === true || oStatus(o) === "done") return "";
+  return now >= due ? "입금기한 지남 · 통장 확인 필요" : "입금기한 " + pickupDepositClock(due);
+}
+
 /* 주문 취소 사유 — 사장님 화면에서 고르고, 손님 화면에 그대로 보인다 */
 var CANCEL_REASONS = ["입금 미확인", "상품 품절", "고객 요청", "기타"];
 
@@ -273,12 +310,18 @@ function coreGradeChip(key, small){
    통신이 잠깐 끊겨도 주문이 사라지지 않도록 최대 3번(0초·1.5초·4초 뒤) 보낸다.
    같은 주문번호로 다시 보내면 서버가 '이미 접수됨(retry)'으로 답하므로 두 번 접수되지 않는다. */
 var ORDER_RETRY_WAIT = [0, 1500, 4000];
-function pushOrder(o){
-  if (!sbOn()) return Promise.resolve({ ok: true, code: "ok", via: "local" });
+function pushOrder(o, businessToken){
+  if (!sbOn()) return Promise.resolve({ ok: false, code: "network", msg: "" });
   function once(){
-    return sbRpc("place_order", { p_order: o }).then(function(r){
-      r = r || {};
-      if (r.ok) return { ok: true, code: r.code || "ok", no: r.no || o.no, notified: !!r.notified, via: "rpc" };
+    var request = businessToken ? sbCallBounded("rpc/place_business_order", {
+      method:"POST", body:JSON.stringify({p_order:o}), headers:{Authorization:"Bearer " + businessToken}
+    }, 7000) : sbRpc("place_order", { p_order: o }, 7000);
+    return request.then(function(r){
+      if (!r || typeof r.ok !== "boolean") throw new Error("unconfirmed order response");
+      if (r.ok){
+        if (r.no !== o.no || (r.code !== "ok" && r.code !== "retry")) throw new Error("unconfirmed order number");
+        return { ok: true, code: r.code, no: r.no, notified: !!r.notified, via: "rpc", deliveryDate: r.deliveryDate, slot: r.slot, slotLabel: r.slotLabel };
+      }
       /* 서버가 거절한 주문은 다시 보내도 같으므로 재시도하지 않는다 */
       return { ok: false, code: r.code || "error", msg: r.msg || "", via: "rpc", final: true };
     });
@@ -351,8 +394,9 @@ function splitDeletedOrders(list, present, asked, opts){
 }
 
 /* Shared catalog read; callers retain their own state and rendering rules. */
-function corePullCatalogValue(){
-  return sbCall("app_state?key=eq." + SB_CATALOG + "&select=value").then(function(rows){
+function corePullCatalogValue(timeoutMs){
+  var path = "app_state?key=eq." + SB_CATALOG + "&select=value";
+  return (timeoutMs ? sbCallBounded(path, {}, timeoutMs) : sbCall(path)).then(function(rows){
     var v = rows && rows[0] && rows[0].value;
     return v && v.items ? v : undefined;
   });

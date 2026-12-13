@@ -1,0 +1,33 @@
+/* 문의 UI: 다른 화면이나 주문 요소에는 적용하지 않음 */
+.hq-head-group{display:flex;gap:5px;margin-left:auto;flex:0 0 auto;align-items:center}
+.hq-head-group .hd-call{margin-left:0;padding:0 8px;font-size:13px;min-width:44px}
+.hq-entry{height:44px;border:0;border-radius:10px;background:#22583b;color:white;font-size:14px;font-weight:750;padding:0 9px;white-space:nowrap;cursor:pointer}
+.hq-dialog{font:inherit;padding:0;border:0;border-radius:18px;width:min(94vw,540px);max-height:90dvh;color:#172b1e;background:white;box-shadow:0 14px 38px #11221d33;overscroll-behavior:contain}
+.hq-dialog::backdrop{background:#15241c88}
+.hq-dialog .hq-wrap{padding:0}
+.hq-dialog .hq-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:13px 17px;border-bottom:1px solid #dce7dd;background:#f6faf5;position:sticky;top:0}
+.hq-dialog .hq-head h2{margin:0;font-size:19px}
+.hq-content{padding:17px}
+.hq-dialog h3{margin:0 0 6px;font-size:19px}
+.hq-dialog h4{margin:0}
+.hq-dialog p{margin:9px 0;line-height:1.6}
+.hq-hint{font-size:14px;color:#35483b}
+.hq-small{font-size:13px;color:#425548}
+.hq-options{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0 5px}
+.hq-dialog button{font:inherit;cursor:pointer;line-height:1.3;font-weight:700;padding:9px 12px;min-height:42px;border-radius:9px;margin:3px 5px 3px 0;max-width:100%}
+.hq-dialog .hq-alt{border:1px solid #bacebe;background:white;color:#213f2b}
+.hq-dialog .hq-main{border:1px solid #22583b;background:#22583b;color:white}
+.hq-dialog button:disabled{opacity:.56;cursor:wait}
+.hq-label{display:block;font-size:14px;font-weight:650;margin:11px 0}
+.hq-label input,.hq-label textarea,.hq-label select{box-sizing:border-box;width:100%;display:block;min-height:42px;margin-top:4px;border:1px solid #becdc1;border-radius:9px;padding:8px 10px;color:#182e20;background:white;font:inherit;font-size:16px}
+.hq-label textarea{resize:vertical}
+.hq-error{font-size:14px;color:#a3382f}
+.hq-error:empty{display:none}
+.hq-box,.hq-response{padding:11px 13px;border-radius:8px;background:#f3f7f3;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
+.hq-response{border-left:4px solid #508d61}
+.hq-ticket{padding:13px 0;border-top:1px solid #dce7dd;margin-top:10px}
+#hq-admin{white-space:nowrap}
+.hq-dialog :focus-visible,.hq-entry:focus-visible{outline:2px solid #42845b;outline-offset:3px}
+@media(max-width:350px){.hq-entry{font-size:13px;padding:0 7px}.hq-head-group .hd-call{padding:0 6px}.hq-content{padding:13px}}
+
+.hq-footer-link{padding:0;border:0;background:transparent;color:#235839;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}

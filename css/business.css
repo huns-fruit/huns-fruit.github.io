@@ -1,0 +1,47 @@
+.business-panel{margin:12px 16px;padding:12px;border:1px solid #dbe2df;border-radius:12px;background:#fff}
+.business-panel summary{font-weight:750;cursor:pointer}
+.business-panel p{margin:8px 0;overflow-wrap:anywhere}
+.business-panel p:empty{display:none}
+.business-panel form{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin:10px 0}
+.business-panel label{display:grid;gap:4px;flex:1 1 165px;min-width:0}
+.business-panel form p{flex-basis:100%}
+.business-panel input,.business-panel select,.business-panel button{
+  max-width:100%;min-height:40px;padding:6px 9px;border:1px solid #b8c8c1;border-radius:8px;background:#fff;color:inherit;font:inherit
+}
+.business-panel button{color:#126956;font-weight:750}
+.business-panel article{padding:6px 0;border-bottom:1px solid #dbe2df}
+.business-panel article button{margin-right:6px}
+.business-price{font-size:.82rem;color:#126956;font-weight:750}
+
+.store-meta{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 8px}
+.business-entry{
+  min-height:44px;padding:0 4px;color:var(--mint-d);font-size:13px;font-weight:800;
+  white-space:nowrap
+}
+.business-dialog{
+  width:min(320px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:0;
+  border:0;border-radius:16px;background:#fff;color:var(--ink);
+  box-shadow:0 12px 40px rgba(0,0,0,.18)
+}
+.business-dialog[open]{display:flex;flex-direction:column}
+.business-dialog::backdrop{background:rgba(0,0,0,.45)}
+.business-dialog .shead{padding:6px 12px}
+.business-dialog .shead b{font-size:15px}
+.business-dialog .sbody{padding:10px 12px 12px}
+.business-dialog form,.business-dialog label{display:grid;gap:4px}
+.business-dialog form{gap:8px}
+.business-dialog label{font-size:13px;font-weight:750}
+.business-dialog input{
+  width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);
+  border-radius:8px;background:#fff;color:inherit;font:inherit;font-size:16px
+}
+.business-dialog p{margin:0;font-size:14px;overflow-wrap:anywhere}
+.business-dialog #businessStatus:not(:empty){margin-bottom:10px}
+.business-actions{display:flex;flex-wrap:wrap;gap:8px}
+.business-actions button{flex:1 1 auto;width:auto}
+.business-dialog .cta,.business-secondary{height:44px;padding:0 8px;font-size:13px}
+.business-secondary{
+  border-radius:10px;background:var(--mint-l);color:var(--mint-d);font-weight:800
+}
+.business-secondary:disabled{opacity:.55}
+.business-dialog form:not([hidden]) + #businessLogout{margin-top:10px}

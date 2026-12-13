@@ -8,16 +8,18 @@ function gradeChipHtml(p, oi, small){ return coreGradeChip(gradeOf(p, oi), small
 var NTFY_URL = "https://ntfy.sh/hoonie-dangu-order-914288";
 
 var ZONES = {
-  pickup: { key:"pickup", name:"포장(매장픽업)", short:"포장", icon:"🏪", min:0,
-    hint:"단구로 398, 상가동2동 1층 101호 · 최소주문 없음 · 포장 09:00~20:00 (일요일 10:00~20:00)", eta:"포장 가능 시간 09:00~20:00 (일요일 10:00~20:00) · 준비되면 바로 수령" },
+  pickup: { key:"pickup", name:"포장(매장픽업)", short:"포장", icon:"🏪", min:20000,
+    hint:"단구로 398, 상가동2동 1층 101호 · 온라인 포장 20,000원부터 · 포장 09:00~20:00 (일요일 10:00~20:00)", eta:"포장 가능 시간 09:00~20:00 (일요일 10:00~20:00) · 준비되면 바로 수령" },
   city:   { key:"city", name:"원주 시내권 배달", short:"원주 시내권", icon:"🛵", min:30000,
-    hint:"30,000원 이상 무료배달 · 낮 12시 마감", eta:"낮 12시 이전 주문 → 당일 또는 익일 배달" },
-  outer:  { key:"outer", name:"기업도시·태장·우산동·흥업면 배달", short:"기업·태장·우산동·흥업면", icon:"🚛", min:50000,
-    hint:"50,000원 이상 무료배달 · 전날 발주 → 다음날 오전배송", eta:"전날 주문 → 다음날 오전 배송" }
+    hint:"30,000원 이상 무료배달 · 낮 12시 마감", eta:"낮 12시 이전 주문 → 당일 또는 익일 순차 배달" },
+  business: { key:"business", name:"원주 기업도시 배달", short:"기업도시", icon:"🚛", min:50000,
+    hint:"50,000원 이상 무료배달 · 오전 7시 마감 · 오후 1회", eta:"오전 7시 마감 · 오후 1회 배달" },
+  outer:  { key:"outer", name:"태장·우산동·흥업면 배달", short:"태장·우산동·흥업면", icon:"🚛", min:50000,
+    hint:"50,000원 이상 무료배달 · 전날 주문 → 다음날 순차 배달", eta:"전날 주문 → 다음날 순차 배달" }
 };
 
 /* (삭제) 딸기 3×4 포장 추가구매 조건 — 4만 원 2kg 박스 행사 때만 쓰던 규칙이라,
-   11/26부터 3×4를 정상 1팩(11,800원)으로 되돌리면서 함께 없앴다. 일반 상품과 같이 최소주문 없이 담긴다. */
+   11/26부터 3×4를 정상 1팩(11,800원)으로 되돌리면서 함께 없앴다. 별도 추가구매 조건 없이 일반 상품처럼 담긴다. */
 /* 사과 10kg 특가 — 다른 상품 30,000원 이상을 함께 담아야 주문되고,
    사과 금액은 최소주문금액 계산에서 완전히 빠진다 (배달·포장 공통). */
 var APPLE_DEAL_ID = "apple-10kg-deal";
@@ -25,7 +27,9 @@ var APPLE_ADDON_MIN = 30000;
 /* 행사 계란 — 계란 카테고리(cats 에 "egg" 가 든 상품) 금액은 배달 최소주문금액(시내 3만 원·외곽 5만 원)과
    계산에서 빠진다 (2026-11-26 사장님 지시 "계란도 지금행사니까 3만원최소주문금액에서 빼버려").
    계란만 할인가로 담아 무료배달 최소주문을 채우는 것을 막는 것이 목적이다.
-   포장(매장픽업)은 원래 최소주문이 없어 계란만 담아도 되고, 사과 10kg 조건만 그대로 둔다. */
+   포장 최소주문금액에는 행사 계란도 포함된다. */
+/* 공동현관 없음 버튼이 사용하는 값 */
+var GATE_NONE = "없음";
 var EGG_CAT = "egg";
 var EGG_MIN_NOTE = "계란 금액은 배달 최소주문금액에서 빠져요";
 /* ── 상품 정보(가격·품절·수량·코멘트·등급) 공유 ── */
@@ -122,40 +126,26 @@ function pullOrderStatus(){
 }
 
 /* ── 사진 접수 ── */
-function pushClaim(c){
-  if (!sbOn()) return Promise.resolve();
-  /* 사진 접수도 '넣기'만 — 손님(anon)은 이 테이블을 조회할 수 없다 */
-  return sbCall("retail_claims", {
-    method: "POST",
-    headers: { "Prefer": "return=minimal" },
-    body: JSON.stringify([{
-      id: c.no, data: c, status: c.status || "checking",
-      created_at: new Date(c.at || Date.now()).toISOString()
-    }])
-  }).catch(function(){});
+function claimRpc(name,args,signal){
+  return sbCall("rpc/" + name,{method:"POST",cache:"no-store",signal:signal,body:JSON.stringify(args)});
 }
-function pullClaimStatus(){
-  var list = loadClaims();
-  if (!sbOn() || !list.length) return Promise.resolve();
-  /* 보상 완료·확인 완료된 접수는 더 묻지 않는다 */
-  var ids = list.slice(0, 12).filter(function(c){ return c.status !== "done" && c.status !== "rejected"; })
-                .map(function(c){ return c.no; });
-  if (!ids.length) return Promise.resolve();
-  /* 로그인 없이: 내가 올린 접수번호의 처리 상태만 돌려주는 DB 함수 */
-  return sbRpc("get_customer_claim_statuses", { claim_ids: ids }).then(function(rows){
-    if (!rows || !rows.length) return;
-    var byNo = {};
-    rows.forEach(function(r){ byNo[r.id] = r.status; });
-    var changed = false;
-    list.forEach(function(c){
-      var st = byNo[c.no];
-      if (st && st !== (c.status || "checking")){ c.status = st; c.statusAt = Date.now(); changed = true; }
-    });
-    if (!changed) return;
-    saveClaims(list);
-    renderClaimBadge();
-    if (state.view === "cart") renderCart();
-  }).catch(function(){});
+function pushClaim(ticket, payload){
+  if (!sbOn()) return Promise.reject(new Error("receipt_unconfirmed"));
+  return ClaimFlow.send(claimRpc,ticket,payload);
+}
+async function pullClaimStatus(){
+  if (!sbOn() || !window.ClaimFlow || claimStatusBusy || Date.now()-claimStatusPollAt<30000) return;
+  var list=loadClaims().filter(function(c){ return c.status==="checking" && ClaimFlow.isTicket(c); }).slice(0,3);
+  if (!list.length) return;
+  claimStatusBusy=true; claimStatusPollAt=Date.now();
+  try {
+    for (var c of list) {
+      try {
+        var r=await ClaimFlow.status(claimRpc,c,3500);
+        if(ClaimFlow.saved(c,r) && r.status!==c.status) { rememberClaim(c,r); renderClaimBadge(); if(state.view==="cart") renderCart(); }
+      } catch(ignore) {}
+    }
+  } finally { claimStatusBusy=false; }
 }
 
 function syncPullAll(){
@@ -227,6 +217,7 @@ var SLOT_DEF = {
     {key:"tomorrow_am", label:"내일 오전 배달", sub:"낮 12시 넘었어도 접수", eta:"내일 오전 배달"}
   ],
   delivery_outer: [
+    {key:"today_pm", label:"오늘 배달", sub:"낮 12시 이전 주문", eta:"오늘 순차 배달"},
     {key:"tomorrow_am",  label:"내일 오전 배송", sub:"오늘 주문 · 전날 발주", eta:"내일 오전 배송"},
     {key:"dayafter_am",  label:"모레 오전 배송", sub:"하루 여유 있게", eta:"모레 오전 배송"}
   ]
@@ -234,18 +225,6 @@ var SLOT_DEF = {
 /* 무료배달 채우기 추천 (1,500~3,000원 채소) */
 var FILL_IDS = ["perilla", "aehobak", "daepa", "cheongyang"];
 /* 원터치 요청사항 칩 */
-var REQ_DELIVERY = ["문 앞에 두고 문자 주세요", "벨 누르지 마세요", "도착 전 전화 주세요"];
-/* 공동현관 비밀번호 — ‘없음’ 칩이 넣는 값 */
-var GATE_NONE = "없음";
-/* 포장 요청사항 칩 — 영업 전에는 '오늘 오후', 접수 마감 뒤에는 '내일 오전'으로 */
-function reqPickupChips(){
-  return pickupOpenNow()
-    ? ["30분 뒤에 갈게요", "봉투에 담아 주세요", "계산대에서 바로 받을게요"]
-    : (pickupSameDayOrderable()
-        ? ["오늘 오후에 갈게요", "봉투에 담아 주세요", "계산대에서 바로 받을게요"]
-        : [pickupDayWord() + " 오전에 갈게요", "봉투에 담아 주세요", "계산대에서 바로 받을게요"]);
-}
-
 /* ── 사장님 페이지가 고친 상품 정보 반영 ── */
 function catItems(){
   try { var d = JSON.parse(localStorage.getItem(CATALOG_KEY) || "{}"); return (d && d.items) || {}; }
@@ -274,7 +253,8 @@ function timesaleOn(){ return Object.keys(CLEARANCE).some(function(id){ var c = 
 function kstStamp(){ var d = kstDate(); return d.getFullYear() + "-" + pad2(d.getMonth()+1) + "-" + pad2(d.getDate()) + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()); }
 function clearanceOf(id){
   var p = byId(id);
-  if (p && ov(id).pickupOnly === true) return {price:singlePrice(p, ov(p.id)), pickupOnly:true};
+  if (id === SUNDAY_HADONG_BUNDLE && sundayPickupSaleOn()) return {price:singlePrice(p, ov(id)), pickupOnly:true, flag:"특가"};
+  if (p && (ov(id).pickupOnly === true || (id === "chestnut-1kg-1201" && p.pickupOnly === true))) return {price:singlePrice(p, ov(p.id)), pickupOnly:true};
   var c = CLEARANCE[id];
   if (!c) return null;
   var now = kstStamp();
@@ -297,7 +277,7 @@ function pickupDealOf(p, oi){
   return pickupPriceOf(p, ov(p.id), oi || 0, deliveryPriceOf(p, oi || 0));
 }
 /* 손님이 내는 가격 — 포장을 고르면 포장가가 있는 품목만 포장가로 */
-function priceOf(p, oi){
+function regularPriceOf(p, oi){
   var d = deliveryPriceOf(p, oi);
   if (state.mode === "pickup"){
     var pk = pickupDealOf(p, oi);
@@ -305,6 +285,11 @@ function priceOf(p, oi){
   }
   return d;
 }
+function priceOf(p, oi){
+  var regular = regularPriceOf(p, oi);
+  return typeof Business === "undefined" ? regular : Business.price(p, oi, regular);
+}
+function businessCheckout(){ return typeof Business !== "undefined" && Business.active(); }
 function hasPickupDeal(p){
   if (!p) return false;
   if (!p.opts) return pickupDealOf(p, 0) !== null;
@@ -314,6 +299,7 @@ function hasPickupDeal(p){
 /* 목록·행사 카드 가격 아래 한 줄 — 배달 중엔 '포장하면 ○원', 포장 중엔 '배달가 ○원 → 포장가' */
 function pickupTagHtml(p){
   if (!hasPickupDeal(p) || isSold(p)) return "";
+  if (!p.opts && priceOf(p,0) < regularPriceOf(p,0)) return "";
   if (p.opts){
     return state.mode === "pickup"
       ? '<p class="pkdeal on">🏪 포장가 적용 중</p>'
@@ -329,7 +315,7 @@ function pickupSaving(){
   var s = 0;
   state.cart.forEach(function(l){
     var p = byId(l.pid), pk = pickupDealOf(p, l.oi);
-    if (pk !== null) s += (deliveryPriceOf(p, l.oi) - pk) * l.qty;
+    if (pk !== null && priceOf(p,l.oi) === regularPriceOf(p,l.oi)) s += (deliveryPriceOf(p, l.oi) - pk) * l.qty;
   });
   return s;
 }
@@ -407,7 +393,7 @@ function pickupOnlyCardHtml(){
   var n = pickupOnlyNames();
   if (!n.length) return "";
   return '<div class="mincard"><b>🏪 배달이 안 되는 상품이 있어요 · ' + esc(n.join("·")) + '</b>'
-    + '<p>C급 떨이·픽업 전용 특가 상품이라 매장에서 받아 가실 수 있어요. 아래 버튼으로 포장으로 바꾸면 최소주문 없이 바로 주문돼요.<br>'
+    + '<p>C급 떨이·픽업 전용 특가 상품이라 매장에서 받아 가실 수 있어요. 온라인 포장은 20,000원부터 가능해요. 그 미만은 매장에 오셔서 구매하실 수 있어요.<br>'
     + '배달로 받으시려면 장바구니에서 빼 주세요.</p>'
     + '<button data-mode="pickup">🏪 포장으로 변경하기</button></div>';
 }
@@ -429,25 +415,25 @@ function kstDate(){
 function deliveryClosed(){ return kstDate().getHours() >= 12; }
 /* 오후 8시~9시(한국 시간)는 사장님이 내일 팔 상품 가격을 고치는 시간 — 배달·포장 모두 주문을 받지 않는다 (2026-11-27 사장님 지시).
    9시가 되면 바뀐 가격으로 다시 주문을 받는다.
-   하루만 9시 30분까지 늘려야 하면 PAUSE_EXTEND_DAY 에 그날 날짜("2026-11-27" 꼴)를 넣는다 (지난 11/27 연장은 비움). */
+   하루만 9시 15분까지 늘려야 하면 PAUSE_EXTEND_DAY 에 그날 날짜("2026-11-27" 꼴)를 넣는다 (지난 11/27 연장은 비움). */
 var ORDER_PAUSE_FROM_H = 20, ORDER_PAUSE_TO_H = 21;
-var PAUSE_EXTEND_DAY = "2026-12-10";
+var PAUSE_EXTEND_DAY = "2026-12-04";
 function pauseExtendsToday(){ return !!PAUSE_EXTEND_DAY && todayStr() === PAUSE_EXTEND_DAY; }
-function orderPauseToMin(){ return pauseExtendsToday() ? 21*60 + 30 : ORDER_PAUSE_TO_H*60; }
+function orderPauseToMin(){ return pauseExtendsToday() ? 21*60 + 15 : ORDER_PAUSE_TO_H*60; }
 function orderPaused(){ var d = kstDate(), m = d.getHours()*60 + d.getMinutes(); return m >= ORDER_PAUSE_FROM_H*60 && m < orderPauseToMin(); }
-/* 안내 문구는 실제로 막혀 있는 시각을 그대로 쓴다 (오늘만 9시 30분) */
-function pauseUntilText(){ return pauseExtendsToday() ? "오후 9시 30분" : "오후 9시"; }
-function pauseUntilSubject(){ return pauseExtendsToday() ? "오후 9시 30분이" : "오후 9시가"; }
-function orderPauseRange(){ return pauseExtendsToday() ? "오후 8시~9시 30분" : "오후 8시~9시"; }
-function delivPauseRange(){ return pauseExtendsToday() ? "오후 6시~9시 30분" : "오후 6시~9시"; }
-/* 받침에 맞는 조사 — 9시(는) / 9시 30분(은) */
+/* 안내 문구는 실제로 막혀 있는 시각을 그대로 쓴다 (오늘만 9시 15분) */
+function pauseUntilText(){ return pauseExtendsToday() ? "오후 9시 15분" : "오후 9시"; }
+function pauseUntilSubject(){ return pauseExtendsToday() ? "오후 9시 15분이" : "오후 9시가"; }
+function orderPauseRange(){ return pauseExtendsToday() ? "오후 8시~9시 15분" : "오후 8시~9시"; }
+function delivPauseRange(){ return pauseExtendsToday() ? "오후 6시~9시 15분" : "오후 6시~9시"; }
+/* 받침에 맞는 조사 — 9시(는) / 9시 15분(은) */
 function pauseRangeParticle(){ return pauseExtendsToday() ? "은" : "는"; }
 function orderPauseMsg(){ return orderPauseRange() + pauseRangeParticle() + " 내일 상품 준비 시간이라 주문을 잠시 쉬어요 · " + pauseUntilText() + "부터 다시 주문할 수 있어요"; }
 /* 오후 6시~9시는 배달 주문을 받지 않는다 — 사장님이 재고를 확인하고 9시에 새 상품·가격을 올린다 (2026-11-27 사장님 지시: "재고가 안 맞을 가능성이 높아").
    포장은 평소대로(오후 8시까지), 8시~9시는 위의 전체 주문 쉼이 함께 걸린다. */
 var DELIV_PAUSE_FROM_H = 18, DELIV_PAUSE_TO_H = 21;
-function delivPauseToMin(){ return pauseExtendsToday() ? 21*60 + 30 : DELIV_PAUSE_TO_H*60; }
-function emergencyDeliveryPaused(){ return todayStr() === "2026-12-03" && kstMin() < 21*60; }
+function delivPauseToMin(){ return pauseExtendsToday() ? 21*60 + 15 : DELIV_PAUSE_TO_H*60; }
+function emergencyDeliveryPaused(){ return todayStr() === "2026-12-08" && kstMin() < 21*60; }
 function deliveryPaused(){ var d = kstDate(), m = d.getHours()*60 + d.getMinutes(); return emergencyDeliveryPaused() || (m >= DELIV_PAUSE_FROM_H*60 && m < delivPauseToMin()); }
 function delivPauseMsg(){ if (emergencyDeliveryPaused()) return "배달 주문 폭주로 오늘 배달 접수를 마감했어요. 매장 픽업은 가능합니다."; return delivPauseRange() + pauseRangeParticle() + " 재고 확인 시간이라 배달 주문을 잠시 받지 않아요 · " + pauseUntilText() + "부터 다시 배달 주문할 수 있어요"; }
 function deliveryPauseBannerHtml(pad){
@@ -506,7 +492,7 @@ function pickupSlots(){
   return list;
 }
 function closedMsg(){
-  return "오늘 당일 배달은 낮 12시에 마감되었어요. 지금 주문하시면 " + nextDeliveryMorningWord() + " 오전 배송으로 접수됩니다. ("
+  return "오늘 당일 배달은 낮 12시에 마감되었어요. 지금 주문하시면 " + nextDeliveryMorningWord() + " 순차 배달로 접수됩니다. ("
     + (pickupOpenNow() ? "매장 포장은 " + pickupHoursNow() + " 안에서 지금도 가능해요"
                        : "매장 포장은 영업시간 " + pickupHoursNow() + "에 가능해요") + ")";
 }
@@ -518,7 +504,7 @@ function deliveryClosedBannerHtml(){
 }
 function deliveryClosedNote(pad){
   return '<div class="banner closed" style="margin:' + (pad ? '12px 0 0' : '10px 16px 0') + '">'
-    + '<b><span class="bn-ico">⏰</span>낮 12시 마감 · ' + nextDeliveryMorningWord() + ' 오전 배송으로 접수돼요</b>'
+    + '<b><span class="bn-ico">⏰</span>낮 12시 마감 · ' + nextDeliveryMorningWord() + ' 순차 배달로 접수돼요</b>'
     + '<small>' + closedMsg() + '</small>'
     + '<div class="chips"><button data-mode="pickup">🏪 포장으로 바꾸기</button></div></div>';
 }
@@ -543,6 +529,7 @@ function ctxKey(){ return state.mode === "pickup" ? "pickup" : "delivery_" + sta
    배달 날짜가 일요일이 되는 받는 시간은 빼고, 그 자리에 월요일 오전 배달을 넣는다. 포장은 그대로. */
 var SLOT_DAY_OFFSET = {today_pm:0, tomorrow_am:1, dayafter_am:2};
 function kstWeekday(){ return kstDate().getDay(); }          /* 0 = 일요일 */
+function sundayRestrictionsOn(){ var now = koreanStamp(); return now >= SUNDAY_PICKUP_SALE_START && now < SUNDAY_PICKUP_BLOCK_END; }
 function isSundayKst(){ return kstWeekday() === 0; }
 function slotOnSunday(key){ var off = SLOT_DAY_OFFSET[key]; return off !== undefined && (kstWeekday() + off) % 7 === 0; }
 /* 다음 배달 아침이 언제인지 — 토요일이면 일요일을 건너뛰어 '월요일' */
@@ -555,7 +542,7 @@ function slotLandsMonday(key){
   var off = SLOT_DAY_OFFSET[key];
   return off !== undefined && (kstWeekday() + off) % 7 === 1;
 }
-/* ── 일요일 밤 9시 이후 월요일 오전 배달 예약 (2026-11-29 사장님 지시) ──
+/* ── 일요일 밤 9시 이후 월요일 배달 예약 (2026-11-29 사장님 지시) ──
    일요일 밤 9시에 월요일 가격·재고를 올리고 나면 내일(월요일) 오전 배달 예약 주문을 받는다.
    일요일 00:00~20:59 는 지금처럼 배달(오늘·월요일 모두) 불가, 매장 포장만. */
 var SUNDAY_NIGHT_OPEN_H = 21;
@@ -568,11 +555,29 @@ function slotAllowed(key){
   if ((wd === 6 || wd === 0) && SLOT_DAY_OFFSET[key] !== 0) return false;
   return true;
 }
+/* 기업도시는 오전 7시부터 다음 배달일로, 일요일은 기존 재고/예약 정책 적용. */
+function businessDelivery(){ return state.mode === "delivery" && state.zone === "business"; }
+function businessCutoffPassed(){ return kstMin() >= 7*60; }
+function businessSlot(){
+  var d = kstDate(), wd = d.getDay(), off = businessCutoffPassed() ? 1 : 0;
+  if (wd === 0 && !sundayNightOpen() || wd === 6 && off)
+    return {key:"none", label:"배달 쉼", sub:"일요일 밤 9시부터 월요일 오후 배달 예약", eta:"배달 쉼"};
+  if (wd === 0) off = 1;
+  d.setDate(d.getDate() + off);
+  var iso = d.getFullYear() + "-" + pad2(d.getMonth()+1) + "-" + pad2(d.getDate());
+  var shown = (d.getMonth()+1) + "/" + d.getDate() + "(" + "일월화수목금토"[d.getDay()] + ") 오후 · 기업도시";
+  return {key:off ? "business_next_pm" : "business_today_pm", date:iso, label:shown, sub:"오전 7시 마감 · 오후 한 번 순차 배달", eta:shown};
+}
+function businessNotice(){
+  return '<div class="banner deliv"><b>🚛 기업도시 · 오후 1회 배달</b><small>오전 7시 전에 주문하면 당일 오후, 오전 7시부터는 다음 배달 가능일 오후에 배달해요. 일요일은 쉬고, 일요일 밤 9시부터 월요일 오후 배달 예약을 받아요.</small></div>';
+}
 function weekendDeliveryOff(){
+  if (businessDelivery()) return businessSlot().key === "none";
   if (ctxKey() === "pickup") return false;
   return slotListRaw().filter(function(s){ return slotAllowed(s.key); }).length === 0;
 }
 function slotList(){
+  if (businessDelivery()) return [businessSlot()];
   var list = slotListRaw();
   if (ctxKey() === "pickup") return list;
   if (kstWeekday() !== 1){
@@ -580,14 +585,20 @@ function slotList(){
     /* 고를 배달 시간이 없으면 자리만 남긴다(주문은 blockReason 이 막음) */
     if (!list.length) list = [{key:"none", label:"배달 쉼", sub:"일요일 밤 9시부터 월요일 배달 예약", eta:"배달 쉼"}];
   }
-  return list;
+  return list.map(deliveryDateSlot);
+}
+function deliveryDateSlot(s){
+  if (s.key === "none") return s;
+  var day = {today_pm:"오늘", tomorrow_am:"내일", dayafter_am:"모레", monday_am:"월요일"}[s.key];
+  if (sundayNightOpen()) day = "월요일";
+  return day ? {key:s.key,label:day+" 배달",sub:"시간 지정 없이 순차 배달",eta:day+" 순차 배달"} : s;
 }
 function slotListRaw(){
   if (ctxKey() === "pickup") return pickupSlots();
   var outer = ctxKey() === "delivery_outer";
   var list = SLOT_DEF[ctxKey()] || SLOT_DEF.delivery_city;
-  /* 낮 12시가 지나면 오늘 오후 배달은 받지 않고 내일 오전 배송으로 접수한다 */
-  if (ctxKey() === "delivery_city" && deliveryClosed()){
+  /* 낮 12시가 지나면 오늘 오후 배달은 받지 않고 내일 순차 배달로 접수한다 */
+  if ((ctxKey() === "delivery_city" || outer) && deliveryClosed()){
     list = list.filter(function(s){ return s.key !== "today_pm"; });
   }
   var hadSunday = list.some(function(s){ return slotOnSunday(s.key); });
@@ -610,15 +621,15 @@ function slotListRaw(){
   return list;
 }
 function sundayBannerHtml(){
-  var t = isSundayKst() ? "일요일은 배달을 쉬어요 · 밤 9시 이후부터 월요일 오전 배달 예약이 열려요" : "내일(일요일)은 배달을 쉬어요";
+  var t = isSundayKst() ? "일요일은 배달을 쉬어요 · 밤 9시 이후부터 월요일 배달 예약이 열려요" : "내일(일요일)은 배달을 쉬어요";
   return '<div class="banner closed"><b><span class="bn-ico">🗓️</span>' + t + '</b>'
     + '<small>재고가 맞지 않아 월요일 배달 주문은 일요일 밤 9시부터 받아요 · 매장 포장은 ' + pickupHoursAt(isSundayKst() ? 0 : 1) + ' 가능해요</small>'
     + '<div class="chips"><button data-mode="pickup">🏪 포장으로 바꾸기</button></div></div>';
 }
-/* 일요일 밤 9시 이후 — 월요일 오전 배달 예약 안내 */
+/* 일요일 밤 9시 이후 — 월요일 배달 예약 안내 */
 function sundayNightBannerHtml(){
-  return '<div class="banner closed"><b><span class="bn-ico">🌙</span>월요일 오전 배달 예약 주문을 받고 있어요</b>'
-    + '<small>일요일은 배달을 쉬어요 · 지금 주문하시면 내일(월요일) 오전에 배달해 드려요</small></div>';
+  return '<div class="banner closed"><b><span class="bn-ico">🌙</span>월요일 배달 예약 주문을 받고 있어요</b>'
+    + '<small>일요일은 배달을 쉬어요 · 지금 주문하시면 내일(월요일)에 순차 배달해 드려요</small></div>';
 }
 /* ── 현금영수증 표기 ── */
 function receiptLabel(t){
@@ -627,6 +638,8 @@ function receiptLabel(t){
   return "";
 }
 function rcptHtml(){
+  if (businessCheckout()) return '<div class="rcpt" id="businessInvoiceNotice"><b>계산서 발행 요청</b>'
+    + '<p>사업자 주문은 무통장입금만 가능합니다. 입금 확인 후 가입하신 사업자 정보로 계산서 발행을 진행합니다.</p></div>';
   var f = state.form, t = f.receiptType || "none";
   function c(k, label){ return '<button data-rcpt="' + k + '"' + (t === k ? ' class="on"' : '') + ' aria-pressed="' + (t === k) + '">' + label + '</button>'; }
   var h = '<div class="rcpt" id="rcptBox"><div class="rcpt-h"><b>🧾 현금영수증 신청 (선택)</b>'
@@ -648,7 +661,7 @@ function curSlot(){
 function slotBoxHtml(inBanner){
   var list = slotList(), cur = curSlot(), h = "";
   h += '<div class="slotbox' + (inBanner ? ' inbanner' : '') + '">'
-    +  '<div class="ct">🕞 받는 시간 <em>' + (state.mode === "pickup" ? "매장 픽업 · " + pickupHoursNow() : "배달 일정") + '</em></div>'
+    +  '<div class="ct">' + (state.mode === "pickup" ? "🕞 받는 시간" : "🗓️ 배달 날짜") + ' <em>' + (state.mode === "pickup" ? "매장 픽업 · " + pickupHoursNow() : (businessDelivery() ? "기업도시 · 오후 1회" : "시간 지정 없이 순차 배달")) + '</em></div>'
     +  '<div class="slots">';
   for (var i=0;i<list.length;i++){
     var s = list[i];
@@ -976,15 +989,16 @@ function deliveryRequirements(){
   };
 }
 
+function pickupGap(){ return Math.max(0, ZONES.pickup.min - subtotal()); }
 function remaining(){
   var appleGap = appleRequirement().gap;
-  if (state.mode === "pickup") return appleGap;
+  if (state.mode === "pickup") return Math.max(pickupGap(), appleGap);
   return Math.max(deliveryRequirements().gap, appleGap);
 }
 function meetMin(){
   /* 사과 10kg 특가를 담았으면 배달·포장 모두 다른 상품 30,000원 이상이어야 한다 */
   if (appleRequirement().gap) return false;
-  if (state.mode === "pickup") return true;
+  if (state.mode === "pickup") return pickupGap() === 0;
   var req = deliveryRequirements();
   return req.gap === 0;
 }
@@ -993,10 +1007,16 @@ function blockReason(){
   if (orderPaused()) return pauseUntilText() + "부터 주문할 수 있어요";
   if (state.mode === "delivery" && deliveryPaused()) return "배달 주문은 " + pauseUntilText() + "부터 가능해요";
   if (state.mode === "delivery" && weekendDeliveryOff()) return "배달 주문은 일요일 밤 9시부터 월요일 오전 예약으로 받아요 · 포장은 가능해요";
+  if (state.mode === "delivery" && state.zone === "business" && !failedOrder && displayedBusinessDate !== curSlot().date){
+    renderCheckout();
+    toast("배달 날짜가 바뀌었어요. 날짜를 확인하고 다시 눌러 주세요.");
+    return;
+  }
   var issue = cartStockIssue();
   if (issue) return issue;
   var ap = appleRequirement();
   if (ap.gap) return "다른 상품 " + money(ap.gap) + "원 더 담아 주세요";
+  if (state.mode === "pickup" && pickupGap()) return money(pickupGap()) + "원 더 담으면 포장 주문돼요";
   if (state.mode === "delivery"){
     var po = pickupOnlyIssue();
     if (po) return po;
@@ -1007,8 +1027,12 @@ function blockReason(){
 }
 function minOrderHtml(){
   if (meetMin()) return "";
-  /* 포장(픽업)은 최소주문이 따로 없다 — 사과 10kg 조건만 appleDealNoticeHtml() 이 안내한다 */
-  if (state.mode === "pickup") return "";
+  if (state.mode === "pickup") {
+    var gap = pickupGap();
+    if (!gap) return "";
+    return '<div class="mincard"><b>온라인 포장까지 ' + money(gap) + '원 남았어요</b>'
+      + '<p>온라인 포장은 20,000원부터 준비해 드려요. 그 미만은 매장에 오셔서 바로 구매하실 수 있어요.</p></div>';
+  }
   /* C급(포장 전용) 상품이 담겨 있으면 최소주문 안내 대신 pickupOnlyCardHtml() 이 포장 전환을 안내한다 */
   if (pickupOnlyNames().length) return "";
   var z = zoneInfo(), req = deliveryRequirements();
@@ -1034,7 +1058,7 @@ function payable(){ return subtotal(); }
 
 function save(){
   try {
-    localStorage.setItem(KEY, JSON.stringify({cart: state.cart, mode: state.mode, zone: state.zone, slots: state.slots}));
+    localStorage.setItem(KEY, JSON.stringify({cart: state.cart, mode: state.mode, zone: state.zone, slots: state.slots, outerSlotsV2: true}));
   } catch(e){}
 }
 /* 옵션 상품을 따로 나눈 경우 — 예전 장바구니·지난 주문의 (상품, 옵션 번호)를 새 상품으로 옮긴다
@@ -1060,7 +1084,10 @@ function load(){
       }
       if (d && d.mode === "pickup") state.mode = "pickup";
       else if (d && d.zone && ZONES[d.zone]) { state.mode = "delivery"; state.zone = d.zone; }
-      if (d && d.slots && typeof d.slots === "object") state.slots = d.slots;
+      if (d && d.slots && typeof d.slots === "object") {
+        state.slots = d.slots;
+        if (!d.outerSlotsV2) delete state.slots.delivery_outer;
+      }
     }
     /* 2026-11-28 사장님: 포장 1,000원 쿠폰·바나나 100원 이벤트를 없애면서 기기에 남은 저장값도 지운다 */
     localStorage.removeItem("hoonie_retail_pickup_coupon_v1");
@@ -1081,19 +1108,20 @@ function renderMode(){
   if (state.mode === "pickup") {
     el.innerHTML = (pickupSameDayOrderable() ? '' : pickupClosedBannerHtml())
       + '<div class="banner pick">'
-      + '<b><span class="bn-ico">🏪</span>매장 포장 · 최소주문 없음</b>'
+      + '<b><span class="bn-ico">🏪</span>매장 포장 · 온라인 포장 20,000원부터</b>'
       + '<small>단구로 398 상가동 101호 · 포장 가능 ' + pickupHoursNow() + ' · 준비되면 바로 받아 가세요</small>'
       + slotBoxHtml(true)
       + '</div>';
   } else {
     var sunNote = (isSundayKst() && !sundayNightOpen()) || (kstWeekday() === 6 && deliveryClosed());
-    el.innerHTML = (deliveryPaused() ? '' : (sundayNightOpen() ? sundayNightBannerHtml() : (sunNote ? sundayBannerHtml() : (deliveryClosed() ? deliveryClosedBannerHtml() : ''))))
+    el.innerHTML = (deliveryPaused() ? '' : businessDelivery() ? businessNotice() : (sundayNightOpen() ? sundayNightBannerHtml() : (sunNote ? sundayBannerHtml() : (deliveryClosed() ? deliveryClosedBannerHtml() : ''))))
       + '<div class="banner deliv">'
       + '<b><span class="bn-ico">🛵</span>무료배달 최소주문</b>'
-      + '<small>원주 시내 30,000원 이상 · 기업·태장·우산·흥업면 50,000원 이상 · 계란 금액 제외 · 낮 12시 마감 · 일요일 배달 쉼</small>'
+      + '<small>원주 시내 30,000원 이상 · 기업도시 및 외곽 50,000원 이상 · 계란 금액 제외 · 일요일 배달 쉼</small>'
       + '<div class="chips">'
       +   '<button data-zone="city"' + (state.zone === "city" ? ' class="on"' : '') + '>원주 시내권 <em>3만원 이상</em></button>'
-      +   '<button data-zone="outer"' + (state.zone === "outer" ? ' class="on"' : '') + '>기업·태장·우산동·흥업면 <em>5만원 이상</em></button>'
+      +   '<button data-zone="business"' + (state.zone === "business" ? ' class="on"' : '') + '>기업도시 <em>5만원 이상</em></button>'
+    +   '<button data-zone="outer"' + (state.zone === "outer" ? ' class="on"' : '') + '>태장·우산동·흥업면 <em>5만원 이상</em></button>'
       + '</div>'
       + slotBoxHtml(true)
       + '</div>';
@@ -1151,6 +1179,7 @@ function rowHtml(p){
   var badges = gradeChipHtml(p);
   var clb = clearanceOf(p.id);
   var bs = ((clb && clb.badges) || p.badges || []).slice(0, 2);
+  if (sundayPickupSaleOn() && SUNDAY_SALE_IDS.indexOf(p.id) !== -1 && !bs.some(function(b){return b[0] === "특가";})) bs.unshift(["특가","hot"]);
   for (var i=0;i<bs.length;i++) badges += '<span class="bdg ' + bs[i][1] + '">' + bs[i][0] + '</span>';
   var meta = (p.origin ? esc(p.origin) + " · " : "") + esc(p.unit);
   if (p.opts) meta += " · 옵션 " + p.opts.filter(productAvailable).length + "가지";
@@ -1168,6 +1197,7 @@ function rowHtml(p){
           ? '<p class="mdesc">' + esc(egg ? EGG_MIN_NOTE : p.desc) + '</p>' : '')
     +   (isPickupOnly(p, 0) ? '<p class="mdesc">🏪 ' + pickupOnlyWhy(p, 0) + '</p>' : '')
     +   '<div class="mprice">' + price + stockBadgeHtml(p) + '</div>'
+    +   (priceOf(p,0) < regularPriceOf(p,0) ? '<p class="business-price">사업자 가격 적용</p>' : '')
     +   pickupTagHtml(p)
     +   (sold ? '' : (p.tip ? '<p class="tip">💡 ' + esc(p.tip) + '</p>' : ''))
     +   (cmt ? '<div class="cmt">💬 사장님 · ' + esc(cmt) + '</div>' : '')
@@ -1202,9 +1232,15 @@ function renderMenu(){
    행사(cats:deal) 품목을 사진·가격이 크게 보이는 카드로 먼저 보여 준다.
    검색 중이거나 다른 카테고리를 골랐을 때는 메뉴 목록에 집중하도록 숨긴다. */
 function dealProducts(){
+  var sunday = sundayPickupSaleOn();
   var list = PRODUCTS.filter(function(p){
     var cl = clearanceOf(p.id);
-    return !isSold(p) && (p.cats.indexOf("deal") > -1 || (cl && cl.deal));
+    return !isSold(p) && (p.cats.indexOf("deal") > -1 || (cl && cl.deal)
+      || (sunday && SUNDAY_SALE_IDS.indexOf(p.id) !== -1));
+  });
+  if (sunday) return list.sort(function(a,b){
+    var ai = SUNDAY_SALE_IDS.indexOf(a.id), bi = SUNDAY_SALE_IDS.indexOf(b.id);
+    return Number(ai < 0) - Number(bi < 0) || (ai < 0 ? 0 : ai - bi);
   });
   /* 시간 정해 둔 픽업 특가를 맨 앞으로 */
   var ts = list.filter(function(p){ var c = clearanceOf(p.id); return c && c.deal; });
@@ -1218,6 +1254,7 @@ function dealCardHtml(p){
   var dcl = clearanceOf(p.id);
   var flag = (dcl && dcl.flag) ? dcl.flag : ((p.badges && p.badges[0]) ? p.badges[0][0] : "행사");
   if (dcl && dcl.was && !p.opts) price = '<s class="was">' + money(dcl.was) + '원</s>' + price;
+  if (sundayPickupSaleOn() && SUNDAY_SALE_IDS.indexOf(p.id) !== -1) flag = "특가";
   var lastDay = p.endsOnDate && p.endsOnDate === todayStr();
   return '<article class="dcard" data-id="' + p.id + '">'
     + '<div class="dimg">' + thumb(p)
@@ -1226,6 +1263,7 @@ function dealCardHtml(p){
     +   (q ? '<span class="dcnt">' + q + '</span>' : '') + '</div>'
     + '<div class="dt"><h3>' + esc(p.name) + '</h3>'
     +   '<p>' + esc((p.origin ? p.origin + " · " : "") + p.unit) + '</p>'
+    +   (priceOf(p,0) < regularPriceOf(p,0) ? '<p class="business-price">사업자 가격 적용</p>' : '')
     +   (dcl && dcl.pickupOnly ? '<p>🏪 픽업 전용</p>' : '')
     +   '<div class="dprice">' + price + (dcl && dcl.pickupOnly ? stockBadgeHtml(p) : '') + '</div>' + pickupTagHtml(p) + '</div>'
     + '<div class="dact">' + rowAction(p) + '</div>'
@@ -1238,7 +1276,8 @@ function renderDeals(){
   var list = dealProducts().filter(function(p){ return !isSold(p); });
   if (!list.length){ sec.hidden = true; sec.innerHTML = ""; return; }
   var endsToday = timesaleOn() || list.some(function(p){ return p.endsOnDate && p.endsOnDate === todayStr(); });
-  var h = '<div class="dh"><h2>🔥 오늘의 행사</h2><span>' + list.length + '개 · 오늘만 이 가격</span>'
+  var sunday = sundayPickupSaleOn();
+  var h = '<div class="dh"><h2>' + (sunday ? '🔥 일요일 픽업 특가' : '🔥 오늘의 행사') + '</h2><span>' + (sunday ? '12/6(일) 10:00~20:00 매장 픽업 · 일요일 배달 없음' : list.length + '개 · 오늘만 이 가격') + '</span>' 
         + (endsToday ? '<em class="dtimer" id="dealTimer">' + dealTimerText() + '</em>' : '')
         + '</div>'
         + (timesaleOn() ? '<p class="tsnote">⏰ ' + esc(TIMESALE_NOTE) + '</p>' : '')
@@ -1355,7 +1394,8 @@ function modeSegHtml(){
 function zoneChipsHtml(){
   return '<div class="chips carts">'
     + '<button data-zone="city"' + (state.zone==="city" ? ' class="on"' : '') + '>원주 시내권 <em>3만원 이상</em></button>'
-    + '<button data-zone="outer"' + (state.zone==="outer" ? ' class="on"' : '') + '>기업·태장·우산동·흥업면 <em>5만원 이상</em></button>'
+    + '<button data-zone="business"' + (state.zone==="business" ? ' class="on"' : '') + '>기업도시 <em>5만원 이상</em></button>'
+    + '<button data-zone="outer"' + (state.zone==="outer" ? ' class="on"' : '') + '>태장·우산동·흥업면 <em>5만원 이상</em></button>'
     + '</div>';
 }
 function cartRowHtml(l){
@@ -1412,19 +1452,33 @@ function cartStockIssue(){
 var CLAIM_REASONS = ["상해서 왔어요", "눌리거나 터졌어요", "덜 익었어요", "너무 익었어요", "크기가 달라요", "수량이 달라요"];
 var claim = null;
 
+var CLAIM_RECEIPTS = "hoonie_claim_receipts_v2";
+var CLAIM_PENDING = "hoonie_claim_pending_v2";
+var claimStatusBusy=false, claimStatusPollAt=0, pendingClaimMemory=null, savedClaimsMemory=[];
 function loadClaims(){
-  try { var d = JSON.parse(localStorage.getItem(CLAIM_KEY) || "[]"); return Array.isArray(d) ? d : []; }
-  catch(e){ return []; }
+  // Old browser copies included personal details/photos and were not server-confirmed.
+  try { localStorage.removeItem(CLAIM_KEY); } catch(ignore){}
+  var records=savedClaimsMemory;
+  try { var parsed=JSON.parse(localStorage.getItem(CLAIM_RECEIPTS)||"[]"); if(Array.isArray(parsed) && parsed.length) records=records.concat(parsed.filter(function(t){return t && !records.some(function(r){return r.id===t.id;});})); } catch(ignore){}
+  return records.filter(function(t){return ClaimFlow.isTicket(t) && Date.now()-t.at < 30*86400000;});
 }
-function saveClaims(list){
-  list = list.slice(0, 12);
-  try { localStorage.setItem(CLAIM_KEY, JSON.stringify(list)); return true; } catch(e){}
-  /* 사진 때문에 저장 공간이 모자라면 오래된 접수부터 사진을 줄여 다시 시도 */
-  for (var i=list.length-1;i>0;i--){
-    list[i].photos = (list[i].photos || []).slice(0,1);
-    try { localStorage.setItem(CLAIM_KEY, JSON.stringify(list)); return true; } catch(e2){}
-  }
-  return false;
+function pendingClaimValue(){
+  try {
+    var t=JSON.parse(sessionStorage.getItem(CLAIM_PENDING)||"null");
+    if(ClaimFlow.isTicket(t) && Date.now()-t.at<24*3600000) return t;
+  } catch(ignore){}
+  return pendingClaimMemory && Date.now()-pendingClaimMemory.at<24*3600000 ? pendingClaimMemory : null;
+}
+function storePendingClaim(t){
+  pendingClaimMemory=t;
+  try { if(t) sessionStorage.setItem(CLAIM_PENDING,JSON.stringify(t)); else sessionStorage.removeItem(CLAIM_PENDING); } catch(ignore){}
+}
+function rememberClaim(t,r){
+  var record={id:t.id,proof:t.proof,at:Date.parse(r.saved_at),status:r.status};
+  var list=[record].concat(loadClaims().filter(function(x){return x.id!==t.id;})).slice(0,12);
+  savedClaimsMemory=list;
+  try { localStorage.setItem(CLAIM_RECEIPTS,JSON.stringify(list)); } catch(ignore){}
+  return record;
 }
 function claimStatusLabel(c){
   if (!c) return "";
@@ -1441,8 +1495,8 @@ function gbadgeHtml(){
   var line = claimBadgeLine();
   return '<div class="gbadge" data-claim="1">'
     + '<span class="gi">🛡</span>'
-    + '<div class="gb-t"><b>수령 당일 이상 시 사진 접수 · 확인 후 보상</b>'
-    + '<small>사진 한 장 올려 주시면 사장님이 확인하고 부분환불·교환으로 보상해 드려요 · 문의 033-765-1531</small>'
+    + '<div class="gb-t"><b>상품에 문제가 있나요? · 사진 접수</b>'
+    + '<small>먼저 상품 사진을 보내 주세요. 계좌는 사진이나 설명에 넣지 마세요.</small>'
     + (line ? '<span class="gb-cl">📷 ' + esc(line) + '</span>' : '')
     + '</div>'
     + '<button class="gbtn" data-claim="1">📷 사진 접수</button></div>';
@@ -1461,7 +1515,7 @@ function renderGradeGuide(){
     h += '<li><span class="gchip ' + g.cls + '">' + g.name + ' · ' + g.tag + '</span>'
       + '<span class="gd">' + g.why + '</span></li>';
   }
-  h += '</ul><p class="gg-note">등급은 크기·모양 기준이에요. 어느 등급이든 맛은 사장님이 확인하고 보내 드리고, 이상하면 수령 당일 사진 접수로 보상해 드려요.</p></div>';
+  h += '</ul><p class="gg-note">등급은 크기·모양 기준이에요. 어느 등급이든 맛은 사장님이 확인하고 보내 드리고, 이상이 있으면 사진 접수나 매장 전화로 알려 주세요.</p></div>';
   el.innerHTML = h;
 }
 /* 무료배달까지 남은 금액을 채울 채소 추천 */
@@ -1492,14 +1546,7 @@ function recentCardHtml(){
     + '<button id="loadRecent">불러오기</button></div>';
 }
 /* 원터치 요청사항 칩 */
-function reqChipsHtml(){
-  var list = state.mode === "pickup" ? reqPickupChips() : REQ_DELIVERY, h = '<div class="reqchips">';
-  for (var i=0;i<list.length;i++){
-    var t = list[i], on = state.form.memo.indexOf(t) > -1;
-    h += '<button class="' + (on ? 'on' : '') + '" data-req="' + esc(t) + '">' + esc(t) + '</button>';
-  }
-  return h + '</div>';
-}
+
 function sumRowsHtml(){
   var sub = subtotal();
   var h = '<div class="srow"><span>상품 금액</span><b>' + money(sub) + '원</b></div>';
@@ -1521,11 +1568,12 @@ function renderCart(){
   }
   var h = modeSegHtml();
   h += '<p class="seghint">' + (state.mode === "pickup"
-      ? "🏪 단구로 398 상가동 101호에서 받아 가세요 · 최소주문 없음<br>🕒 포장 가능 " + pickupHoursNow()
-      : (state.zone === "city" ? "🛵 원주 시내권 · 30,000원 이상 무료배달 · 계란 금액 제외" : "🚛 기업·태장·우산동·흥업면 · 50,000원 이상 무료배달 · 계란 금액 제외")) + '</p>';
+      ? "🏪 단구로 398 상가동 101호에서 받아 가세요 · 온라인 포장 20,000원부터<br>🕒 포장 가능 " + pickupHoursNow()
+      : (zoneInfo().icon + " " + zoneInfo().short + " · " + money(zoneInfo().min) + "원 이상 무료배달 · 계란 금액 제외")) + '</p>';
   if (state.mode === "delivery"){
     h += zoneChipsHtml();
     if (deliveryPaused()) h += deliveryPauseBannerHtml(false);
+    else if (businessDelivery()) h += businessNotice();
     else if (deliveryClosed()) h += deliveryClosedNote(false);
   }
   h += appleDealNoticeHtml();
@@ -1538,7 +1586,7 @@ function renderCart(){
   h += '<button class="morebtn" id="moreBtn">+ 더 담으러 가기</button>';
   if (!meetMin()){
     h += minOrderHtml();
-    if (!pickupOnlyNames().length && !deliveryRequirements().notes.length && !appleRequirement().has) h += fillCardHtml();
+    if (state.mode === "delivery" && !pickupOnlyNames().length && !deliveryRequirements().notes.length && !appleRequirement().has) h += fillCardHtml();
   }
   h += '<div class="sumcard">' + sumRowsHtml() + '</div>';
   h += gbadgeHtml();
@@ -1617,10 +1665,12 @@ function myOrderItems(){
   return out;
 }
 function openClaim(pid){
+  if(claim && claim.busy) return;
   closeSheet();
   var items = myOrderItems();
+  var pending = pendingClaimValue();
   claim = {
-    stage: "form", items: items,
+    stage: pending ? "recover" : "form", ticket: pending, items: items,
     pid: (pid && byId(pid)) ? pid : (items.length ? items[0].pid : ""),
     orderNo: "", reason: "", memo: "", photos: [],
     name: (state.recent && state.recent.name) || state.form.name || "",
@@ -1637,7 +1687,7 @@ function openClaim(pid){
 }
 function closeClaim(){
   var el = $("#sheetClaim");
-  if (!el) return;
+  if (!el || (claim && claim.busy)) return;
   el.classList.remove("open");
   el.setAttribute("aria-hidden", "true");
   document.body.style.overflow = "";
@@ -1651,7 +1701,7 @@ var POLICIES = {
     body: '<p class="polmeta">시행일 2026년 11월 22일 · 훈이네과일야채 단구점</p>'
       + '<h4>제1조 (목적)</h4><p>이 약관은 훈이네과일야채 단구점(이하 “가게”)이 운영하는 소매 주문 화면(이하 “사이트”)에서 과일·채소·계란 등 신선식품을 주문하고 받는 데 필요한 조건과 절차를 정합니다.</p>'
       + '<h4>제2조 (상품과 가격)</h4><ul><li>표시 가격은 원화이며 부가세를 포함합니다.</li><li>신선식품은 입고 시세에 따라 가격이 바뀔 수 있고, 주문한 시점의 가격이 적용됩니다.</li><li>품절·입고 중단된 상품은 주문이 취소될 수 있으며, 이때는 고객센터로 먼저 연락드리고 결제 금액을 환불해 드립니다.</li></ul>'
-      + '<h4>제3조 (주문과 계약 성립)</h4><ul><li>주문서를 보내면 가게가 내용을 확인한 뒤 접수하며, 그때 계약이 성립합니다.</li><li>배달 주문은 낮 12시까지 접수된 건을 당일 또는 익일 배달합니다. 기업도시·태장·우산동·흥업면은 전날 주문 시 다음날 오전에 배송합니다.</li><li>주문 내용과 다르거나 연락이 닿지 않으면 가게가 주문을 취소할 수 있습니다.</li></ul>'
+      + '<h4>제3조 (주문과 계약 성립)</h4><ul><li>주문서를 보내면 가게가 내용을 확인한 뒤 접수하며, 그때 계약이 성립합니다.</li><li>배달 주문은 낮 12시까지 접수된 건을 당일 또는 익일 배달합니다. 태장·우산동·흥업면은 전날 주문 시 다음날 순차 배달합니다. 기업도시는 오전 7시 전에 주문하면 당일 오후, 오전 7시부터는 다음 배달 가능일 오후에 한 번 배달합니다.</li><li>주문 내용과 다르거나 연락이 닿지 않으면 가게가 주문을 취소할 수 있습니다.</li></ul>'
       + '<h4>제4조 (결제)</h4><ul><li>무통장입금(계좌입금)은 입금이 확인된 뒤 상품 준비와 배달이 시작됩니다.</li><li>카드·간편결제는 결제대행사(PG)인 <b>토스페이먼츠 결제창</b>으로 결제합니다. 가게는 카드번호 등 결제 정보를 저장하지 않으며, 결제 처리는 토스페이먼츠가 맡습니다.</li></ul>'
       + '<h4>제5조 (배달과 수령)</h4><p>배달 권역·최소주문 금액·매장 픽업 시간은 <b>배송 및 교환·환불 정책</b>에 따릅니다. 주문서에 적어 주신 연락처로 배달 전에 연락드릴 수 있습니다.</p>'
       + '<h4>제6조 (취소·교환·환불)</h4><p>주문 취소, 교환, 환불은 <b>배송 및 교환·환불 정책</b>에서 정한 기준과 절차에 따릅니다.</p>'
@@ -1666,9 +1716,9 @@ var POLICIES = {
     title: "개인정보처리방침",
     body: '<p class="polmeta">시행일 2026년 12월 9일 (2026년 12월 2일 공지 · 바뀐 곳: 1·2·3·5항 특가 알림·주문 보안 기록) · 이전 시행일 2026년 11월 22일 · 훈이네과일야채 단구점</p>'
       + '<p>훈이네과일야채 단구점(이하 “가게”)은 주문·배달과 사진 접수 응대에 꼭 필요한 정보만 받고 아래와 같이 처리합니다.</p>'
-      + '<h4>1. 받는 정보</h4><ul><li><b>주문 시(필수)</b> 이름, 휴대폰번호, 배달 주문인 경우 배달 주소, 주문 상품·수량·금액, 받는 방법·시간, 요청사항</li><li><b>사진 접수 시(선택)</b> 상품 사진(최대 3장), 품목, 사유, 이름·연락처, 주문번호</li><li><b>특가 알림 신청 시(선택)</b> 이 기기의 알림 구독 정보(브라우저가 만든 알림 주소·암호 키), 기기 종류(아이폰·안드로이드 등), 접속 IP·브라우저 정보, 광고 수신 동의·해지 일시 — 이름·전화번호는 받지 않습니다</li><li><b>주문 보안 기록(자동)</b> 주문을 시도할 때의 접속 IP, 기기·브라우저 정보, 시각, 접수·차단 결과 — 허위·반복 주문을 막기 위해 씁니다</li><li>광고·추적을 위한 쿠키나 위치정보는 받지 않습니다. 로그인 없이 주문할 수 있습니다.</li></ul>'
-      + '<h4>2. 쓰는 목적</h4><ul><li>주문 접수·준비·배달·픽업 안내</li><li>주문 상태 안내와 문의 응대</li><li>사진 접수 확인과 교환·부분환불 처리</li><li>거래 기록 보관과 정산 확인(법령이 요구하는 범위)</li><li>허위·반복 주문 차단 등 주문 보안</li><li>특가 알림을 신청한 분께 특가·행사 소식(광고) 보내기 — 아침 8시~밤 9시 사이에만</li></ul><p>주문할 때 받은 정보(이름·전화번호·주소 등)는 광고 발송에 쓰지 않습니다. 특가 알림은 직접 신청한 기기에만 보내고, 언제든 소매몰 위쪽 🔔 버튼에서 끌 수 있습니다.</p>'
-      + '<h4>3. 보관과 파기</h4><ul><li>목적을 다한 정보는 지체 없이 파기합니다.</li><li>다만 전자상거래법에 따라 계약·청약철회 기록 5년, 대금결제·공급 기록 5년, 소비자 불만·분쟁 처리 기록 3년은 보관합니다.</li><li>사진 접수 자료는 보상 처리가 끝난 뒤 3개월 안에 삭제합니다.</li><li>주문 보안 기록은 30일 뒤 자동으로 삭제합니다.</li><li>특가 알림 구독 정보는 해지하거나 알림을 받을 수 없게 된 뒤 30일 안에 삭제합니다. 광고 수신 동의·해지 기록(알림 주소는 알아볼 수 없게 바꿔 저장)은 분쟁에 대비해 3년 보관합니다.</li><li>전자 파일은 복구할 수 없게 삭제하고, 종이 문서는 분쇄합니다.</li></ul>'
+      + '<h4>1. 받는 정보</h4><ul><li><b>주문 시(필수)</b> 이름, 휴대폰번호, 배달 주문인 경우 배달 주소, 주문 상품·수량·금액, 받는 방법·시간, 요청사항</li><li><b>온라인 사진 접수 시</b> 상품 사진(최대 3장), 품목, 사유, 이름·연락처, 주문번호(선택). 확인된 계좌이체 주문의 환불에 필요한 경우에만 별도 입력 화면에서 은행·계좌번호·예금주를 받습니다.</li><li><b>특가 알림 신청 시(선택)</b> 이 기기의 알림 구독 정보(브라우저가 만든 알림 주소·암호 키), 기기 종류(아이폰·안드로이드 등), 접속 IP·브라우저 정보, 광고 수신 동의·해지 일시 — 이름·전화번호는 받지 않습니다</li><li><b>주문 보안 기록(자동)</b> 주문을 시도할 때의 접속 IP, 기기·브라우저 정보, 시각, 접수·차단 결과 — 허위·반복 주문을 막기 위해 씁니다</li><li>광고·추적을 위한 쿠키나 위치정보는 받지 않습니다. 로그인 없이 주문할 수 있습니다.</li></ul>'
+      + '<h4>2. 쓰는 목적</h4><ul><li>주문 접수·준비·배달·픽업 안내</li><li>주문 상태 안내와 문의 응대</li><li>사진 접수 확인과 교환·환불 처리. 환불 계좌는 입금 환불에만 사용합니다.</li><li>거래 기록 보관과 정산 확인(법령이 요구하는 범위)</li><li>허위·반복 주문 차단 등 주문 보안</li><li>특가 알림을 신청한 분께 특가·행사 소식(광고) 보내기 — 아침 8시~밤 9시 사이에만</li></ul><p>주문할 때 받은 정보(이름·전화번호·주소 등)는 광고 발송에 쓰지 않습니다. 특가 알림은 직접 신청한 기기에만 보내고, 언제든 소매몰 위쪽 🔔 버튼에서 끌 수 있습니다.</p>'
+      + '<h4>3. 보관과 파기</h4><ul><li>목적을 다한 정보는 지체 없이 파기합니다.</li><li>다만 전자상거래법에 따라 계약·청약철회 기록 5년, 대금결제·공급 기록 5년, 소비자 불만·분쟁 처리 기록 3년은 보관합니다.</li><li>사진 접수 자료는 보상 처리가 끝난 뒤 3개월 안에 삭제합니다.</li><li>별도 입력한 환불 계좌는 처리 완료·반려 시 삭제하고, 미처리 계좌는 입력 후 7일간만 열 수 있습니다.</li><li>주문 보안 기록은 30일 뒤 자동으로 삭제합니다.</li><li>특가 알림 구독 정보는 해지하거나 알림을 받을 수 없게 된 뒤 30일 안에 삭제합니다. 광고 수신 동의·해지 기록(알림 주소는 알아볼 수 없게 바꿔 저장)은 분쟁에 대비해 3년 보관합니다.</li><li>전자 파일은 복구할 수 없게 삭제하고, 종이 문서는 분쇄합니다.</li></ul>'
       + '<h4>4. 다른 사람에게 주는 경우</h4><ul><li>원칙적으로 본인 동의 없이 제3자에게 제공하지 않습니다.</li><li>배달 주문은 배달 담당 기사에게 이름·연락처·주소를 배달에 필요한 만큼만 알려 드립니다.</li><li>법령에 따라 수사기관 등이 적법하게 요청하는 경우에는 제공할 수 있습니다.</li></ul>'
       + '<h4>5. 처리를 맡기는 곳(위탁)</h4><p>주문·재고 기록, 주문 보안 기록, 특가 알림 구독 정보 보관과 알림 발송을 클라우드 서버(Supabase Inc., 미국)에 위탁합니다. 정보는 인터넷을 통해 전송되어 저장되며, 보관 기간은 위 3항과 같습니다. 특가 알림은 손님 기기의 브라우저가 정한 푸시 서비스(Google·Apple 등)를 거쳐 암호화된 채로 전달됩니다.</p>'
       + '<h4>6. 정보주체의 권리</h4><p>본인 정보의 열람·정정·삭제·처리정지를 언제든 요청하실 수 있습니다. 고객센터로 말씀해 주시면 본인 확인 후 지체 없이 처리합니다.</p>'
@@ -1680,11 +1730,11 @@ var POLICIES = {
   shipping: {
     title: "배송 및 교환·환불 정책",
     body: '<p class="polmeta">시행일 2026년 11월 22일 · 훈이네과일야채 단구점</p>'
-      + '<h4>1. 매장 픽업(포장)</h4><ul><li>받는 곳: 강원특별자치도 원주시 단구로 398, 상가동2동 1층 101호</li><li>당일 픽업 주문은 08:00~20:00 접수 · 실제 픽업 가능 시간은 <b>09:00~20:00</b>입니다(일요일은 주문 접수·픽업 모두 <b>10:00~20:00</b>). 오전 9시 이후 준비되면 바로 수령(보통 30분 이내)하거나 오늘 오후 픽업을 선택할 수 있습니다.</li><li>포장 주문은 최소주문 금액이 없습니다.</li></ul>'
-      + '<h4>2. 배달</h4><ul><li><b>원주 시내권</b>: 30,000원 이상 무료배달 · 낮 12시 이전 주문은 당일 또는 익일 배달</li><li>낮 12시가 지나 주문하시면 다음날 오전 배송으로 접수됩니다.</li><li>매일 <b>오후 6시~9시</b>는 재고 확인 시간이라 배달 주문을 받지 않습니다(오후 9시부터 다시 접수). 오후 8시~9시는 포장 주문도 쉽니다.</li><li><b>일요일은 배달하지 않습니다.</b> 토요일 낮 12시 이후부터 일요일 오후 9시 전까지는 배달 주문을 받지 않고, <b>일요일 오후 9시부터</b> 월요일 오전 배달 예약 주문을 받습니다. 일요일에도 매장 포장은 가능합니다. 매장 포장은 영업시간 09:00~20:00(일요일 10:00~20:00) 안에서 가능합니다.</li><li><b>기업도시·태장·우산동·흥업면</b>: 50,000원 이상 무료배달 · 전날 주문 시 다음날 오전 배송</li><li><b>계란</b>은 행사 상품이라 계란 금액은 최소주문 금액에 포함되지 않습니다. 계란을 빼고 다른 상품 금액으로 최소주문 금액을 채워야 배달 주문이 됩니다(포장 주문에는 적용되지 않습니다).</li><li>최소주문 금액에 못 미치면 배달이 되지 않아 주문 버튼이 잠기고, 포장으로 바꾸는 안내가 나옵니다.</li><li>비·눈이나 도로 사정으로 늦어지면 먼저 연락드립니다.</li></ul>'
-      + '<h4>3. 신선식품 교환·환불</h4><p>과일·채소는 신선식품이라 받으신 날 상태를 확인해 주세요. 아래 경우에는 <b>사진 접수</b>로 알려 주시면 확인 후 <b>교환 또는 부분환불</b>로 보상해 드립니다.</p><ul><li>받은 날 상한·무른·곰팡이·파손 등 이상이 있는 경우</li><li>주문한 상품과 다르거나 수량이 모자란 경우</li><li>표시된 등급·규격과 현저히 다른 경우</li></ul>'
-      + '<h4>4. 접수와 처리 절차</h4><ul><li>화면의 <b>📷 받은 상품 이상하면 사진 접수</b>를 눌러 사진(최대 3장)·품목·사유·연락처를 보내 주세요.</li><li>사장님이 사진을 확인한 뒤 연락드리고, 교환·부분환불·다음 주문 보상 중에서 알맞은 방법으로 처리합니다.</li><li>급하시면 고객센터 010-9142-1531로 전화 주세요. 접수번호(CL…)를 알려 주시면 바로 확인합니다.</li></ul>'
-      + '<h4>5. 교환·환불이 어려운 경우</h4><ul><li>수령한 다음 날 이후에 알려 주신 경우(다만 보관 중 이상이 생긴 것이 확인되면 상담해 드립니다)</li><li>이미 드셨거나 조리하신 경우, 손질·보관을 잘못하신 경우</li><li>단순 변심으로 받으신 날 이후에 요청하신 경우</li></ul>'
+      + '<h4>1. 매장 픽업(포장)</h4><ul><li>받는 곳: 강원특별자치도 원주시 단구로 398, 상가동2동 1층 101호</li><li>당일 픽업 주문은 08:00~20:00 접수 · 실제 픽업 가능 시간은 <b>09:00~20:00</b>입니다(일요일은 주문 접수·픽업 모두 <b>10:00~20:00</b>). 오전 9시 이후 준비되면 바로 수령(보통 30분 이내)하거나 오늘 오후 픽업을 선택할 수 있습니다.</li><li>온라인 포장 주문은 20,000원부터 가능합니다. 20,000원 미만은 매장에 직접 방문해 구매하실 수 있습니다.</li></ul>'
+      + '<h4>2. 배달</h4><ul><li><b>원주 시내권</b>: 30,000원 이상 무료배달 · 낮 12시 이전 주문은 당일 또는 익일 순차 배달</li><li>낮 12시가 지나 주문하시면 다음날 순차 배달로 접수됩니다.</li><li>매일 <b>오후 6시~9시</b>는 재고 확인 시간이라 배달 주문을 받지 않습니다(오후 9시부터 다시 접수). 오후 8시~9시는 포장 주문도 쉽니다.</li><li><b>일요일은 배달하지 않습니다.</b> 토요일 당일 배달 마감(기업도시 오전 7시, 시내 낮 12시) 이후부터 일요일 오후 9시 전까지는 배달 주문을 받지 않고, <b>일요일 오후 9시부터</b> 월요일 배달 예약 주문을 받습니다. 일요일에도 매장 포장은 가능합니다. 매장 포장은 영업시간 09:00~20:00(일요일 10:00~20:00) 안에서 가능합니다.</li><li><b>태장·우산동·흥업면</b>: 50,000원 이상 무료배달 · 전날 주문 시 다음날 순차 배달</li><li><b>기업도시</b>: 50,000원 이상 무료배달 · 오전 7시 마감 · 오후 한 번 순차 배달</li><li><b>계란</b>은 행사 상품이라 계란 금액은 최소주문 금액에 포함되지 않습니다. 계란을 빼고 다른 상품 금액으로 최소주문 금액을 채워야 배달 주문이 됩니다(포장 주문에는 적용되지 않습니다).</li><li>최소주문 금액에 못 미치면 배달이 되지 않아 주문 버튼이 잠기고, 포장으로 바꾸는 안내가 나옵니다.</li><li>비·눈이나 도로 사정으로 늦어지면 먼저 연락드립니다.</li></ul>'
+      + '<h4>3. 신선식품 교환·환불</h4><p>받으신 상품에 부패·변질·파손이 있거나 상품·수량·표시된 규격이 주문 내용과 다르면 알려 주세요. 문제가 생긴 판매 단위와 상태를 확인해 교환 또는 환불 방법을 안내합니다. 일부만 문제이고 나머지는 정상적으로 드실 수 있는 경우에는 고객님과 상의해 해당 부분을 환불할 수 있습니다. 한 팩이나 한 상자 전체를 드시기 어렵다면 해당 판매 단위 전체를 확인합니다.</p>'
+      + '<h4>4. 접수와 처리 절차</h4><ul><li>가능한 한 빨리 상품명, 문제가 있는 수량, 주문번호(아는 경우)를 알려 주세요. 사진 접수에는 상품 전체와 문제가 보이는 부분 사진을 권장합니다(최대 3장).</li><li>사진을 첨부하기 어렵거나 기존 접수에 자료를 더 보태려면 매장(033-765-1531)으로 연락해 주세요. 접수번호가 있으면 함께 알려 주세요.</li><li>접수는 환불 승인과 다릅니다. 확인 후 교환 또는 환불 방법을 안내해 드립니다.</li></ul>'
+      + '<h4>5. 소비자 권리</h4><p>위 안내는 관련 법령에 따른 청약철회·교환·환불 권리를 제한하지 않습니다.</p>'
       + '<h4>6. 환불 방법과 기한</h4><ul><li>신용·체크카드: 카드사 취소로 처리되며 보통 3~5영업일 걸립니다.</li><li>네이버페이·카카오페이: 해당 서비스의 취소 절차를 따릅니다.</li><li>무통장입금: 환불 계좌를 받아 3영업일 안에 보내 드립니다.</li><li>부분 환불은 실제 결제하신 금액을 기준으로 계산합니다.</li></ul>'
       + '<h4>7. 주문 취소</h4><p>준비를 시작하기 전(접수 단계)까지는 전화로 취소하실 수 있습니다. 준비가 시작된 신선식품은 취소가 어려울 수 있으니 빠르게 연락 주세요.</p>'
       + '<p class="pv">문의: 고객센터 010-9142-1531 · hhh3350@naver.com</p>'
@@ -1730,13 +1780,21 @@ function renderClaim(){
   var body = $("#claimBody"), foot = $("#claimFoot");
   if (!body || !foot) return;
   if (claim.stage === "done"){
-    var s = claim.saved;
-    body.innerHTML = '<div class="cdone"><span class="em">✅</span><b>사진 접수됐어요</b>'
-      + '<p><b>' + esc(s.name) + '</b>님, <b>' + esc(s.itemLabel) + '</b> 건으로 접수했어요.<br>'
-      + '사장님이 사진을 확인한 뒤 <b>부분환불·교환</b>으로 보상해 드려요.</p>'
-      + '<span class="no">접수번호 ' + esc(s.no) + '</span>'
-      + '<p style="margin-top:13px;font-size:12.5px;color:#8F8F8F">확인되는 대로 연락드려요 · 급하면 033-765-1531</p></div>';
+    var record=claim.saved;
+    body.innerHTML = '<div class="cdone"><b>사진 접수됐어요</b>'
+      + '<p>사장님이 사진을 확인한 뒤 처리 방법을 검토해요. 지금 환불된 것은 아니에요.</p>'
+      + '<span class="no">접수번호 ' + esc(record.id) + '</span></div>';
     foot.innerHTML = '<button class="cta" data-close="claim">닫기</button>';
+    return;
+  }
+  if (claim.stage === "recover" || claim.stage === "retry"){
+    body.innerHTML='<div class="clintro" role="status">'+ (claim.stage==="retry"
+      ? '아직 저장을 확인하지 못했어요. 같은 접수번호로 다시 보내면 두 번 접수되지 않아요.'
+      : '저장 여부를 먼저 확인해 주세요. 저장되지 않았다면 같은 접수번호로 사진을 다시 첨부할 수 있어요.')
+      +'</div><p>접수번호 '+esc(claim.ticket.id)+'</p>';
+    foot.innerHTML='<button type="button" class="cta" '+ (claim.busy ? 'disabled ' : '')
+      +(claim.stage==="retry" ? 'id="claimSend"' : 'id="claimRecover"')+'>'
+      +(claim.busy ? '확인 중…' : claim.stage==="retry" ? '같은 접수 다시 보내기' : '접수 확인하기')+'</button>';
     return;
   }
   var sel = '<option value=""' + (!claim.pid ? ' selected' : '') + '>상품을 골라 주세요</option>', seen = {}, i, j;
@@ -1771,90 +1829,115 @@ function renderClaim(){
   if (claim.photos.length < 3) ph += '<button class="cadd" data-photo-add><span class="ci">📷</span>사진 올리기</button>';
   ph += '</div>';
 
-  body.innerHTML = '<div class="clintro">받으신 날 찍은 사진을 올려 주세요. 사장님이 보고 <b>부분환불·교환</b>으로 보상해 드려요.</div>'
+  body.innerHTML = '<div class="clintro">받으신 날 찍은 사진을 올려 주세요. 사장님이 사진을 보고 처리 방법을 검토해요. 계좌번호는 설명이나 사진에 넣지 마세요.</div>'
     + '<div class="cfield"><label for="claimItem">어떤 상품인가요?</label><select id="claimItem">' + sel + '</select></div>'
     + '<div class="cfield"><label>어떤 점이 문제인가요? (하나 선택)</label><div class="creasons">' + rea + '</div></div>'
     + '<div class="cfield"><label>사진 (최대 3장 · 한 장 이상 꼭)</label>' + ph + '</div>'
     + '<div class="cfield"><label for="claimMemo">자세한 설명 (선택)</label>'
-    + '<textarea id="claimMemo" placeholder="예: 딸기 두 알이 물러서 왔어요">' + esc(claim.memo) + '</textarea></div>'
+    + '<textarea id="claimMemo" maxlength="500" placeholder="예: 딸기 두 알이 물러서 왔어요">' + esc(claim.memo) + '</textarea></div>'
+    + '<div class="cfield"><label for="claimOrderNo">주문번호 (알고 계시면)</label>'
+    + '<input id="claimOrderNo" maxlength="40" value="' + esc(claim.orderNo) + '" placeholder="예: HN…"></div>'
+    + '<div class="cfield"><label for="claimQty">문제 있는 수량</label><input id="claimQty" maxlength="60" value="' + esc(claim.qty || "") + '" placeholder="예: 1팩 중 2알"></div>'
     + '<div class="crow2"><div class="cfield"><label for="claimName">이름</label>'
-    + '<input type="text" id="claimName" value="' + esc(claim.name) + '" placeholder="홍길동"></div>'
+    + '<input type="text" id="claimName" maxlength="40" value="' + esc(claim.name) + '" placeholder="홍길동"></div>'
     + '<div class="cfield"><label for="claimPhone">연락처</label>'
     + '<input type="tel" id="claimPhone" inputmode="tel" value="' + esc(claim.phone) + '" placeholder="010-0000-0000"></div></div>'
     + '<p style="margin:12px 0 4px;font-size:11.5px;color:#8F8F8F;line-height:1.6">수령 당일 접수해 주시면 바로 확인해 드릴 수 있어요. 상품은 버리지 말고 사진만 남겨 주세요.</p>';
-  foot.innerHTML = '<button class="cta" id="claimSend">사진 접수하기</button>';
+  if(claim.busy) body.querySelectorAll("input,textarea,select,button").forEach(function(el){el.disabled=true;});
+  foot.innerHTML = '<button class="cta" id="claimSend"' + (claim.busy || claim.loadingPhotos ? ' disabled' : '') + '>' + (claim.busy ? '서버에 저장 중…' : '사진 접수하기') + '</button>';
 }
 function addClaimPhotos(files){
-  if (!claim) return;
-  var list = Array.prototype.slice.call(files || []);
-  var room = 3 - claim.photos.length;
-  if (room <= 0){ toast("사진은 3장까지 올릴 수 있어요"); return; }
-  list = list.slice(0, room);
-  if (!list.length) return;
-  var left = list.length;
-  function done(){ if (left === 0) renderClaim(); }
-  list.forEach(function(f){
-    if (!/^image\//.test(f.type || "")){ left--; done(); return; }
-    var rd = new FileReader();
-    rd.onload = function(){
-      var img = new Image();
-      img.onload = function(){
+  var current=claim;
+  if(!current || current.busy || current.loadingPhotos || current.stage!=="form") return;
+  var list=Array.from(files || []).slice(0,3-current.photos.length);
+  if(!list.length) return;
+  current.loadingPhotos=true; renderClaim();
+  Promise.all(list.map(function(f){
+    return new Promise(function(resolve){
+      if(!/^image\//.test(f.type||"") || f.size>15*1024*1024) return resolve("");
+      var rd=new FileReader(), img=new Image();
+      rd.onerror=img.onerror=function(){resolve("");};
+      rd.onload=function(){img.src=rd.result;};
+      img.onload=function(){
         try {
-          var max = 900, w = img.width || max, h = img.height || max;
-          var sc = Math.min(1, max / Math.max(w, h));
-          var cv = document.createElement("canvas");
-          cv.width = Math.round(w * sc); cv.height = Math.round(h * sc);
-          cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
-          claim.photos.push(cv.toDataURL("image/jpeg", 0.72));
-        } catch(e){}
-        left--; done();
+          var scale=Math.min(1,900/Math.max(img.width,img.height));
+          var cv=document.createElement("canvas");
+          cv.width=Math.max(1,Math.round(img.width*scale));
+          cv.height=Math.max(1,Math.round(img.height*scale));
+          cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
+          resolve(ClaimFlow.photoSrc(cv.toDataURL("image/jpeg",0.70)));
+        }catch(ignore){resolve("");}
       };
-      img.onerror = function(){ left--; done(); };
-      img.src = rd.result;
-    };
-    rd.onerror = function(){ left--; done(); };
-    rd.readAsDataURL(f);
+      rd.readAsDataURL(f);
+    });
+  })).then(function(imgs){
+    if(claim!==current) return;
+    current.loadingPhotos=false;
+    current.photos=current.photos.concat(imgs.filter(Boolean)).slice(0,3);
+    renderClaim();
+    if(imgs.some(function(x){return !x;})) toast("읽지 못한 사진이 있어요. 다른 사진으로 다시 첨부해 주세요.");
   });
 }
-function sendClaim(){
-  if (!claim || claim.stage !== "form") return;
-  if (!claim.pid || !byId(claim.pid)){ toast("어떤 상품인지 골라 주세요"); return; }
-  if (!claim.photos.length){ toast("사진을 한 장 올려 주세요"); return; }
-  if (!claim.reason){ toast("어떤 점이 문제인지 골라 주세요"); return; }
-  if (!String(claim.name).trim()){ toast("이름을 적어 주세요"); return; }
-  if (String(claim.phone).replace(/[^0-9]/g, "").length < 9){ toast("연락처를 확인해 주세요"); return; }
-  /* 주문을 막은 손님이면 접수하지 않고 점검 화면만 */
-  if (!claim.blockChecked){
-    phoneHash(claim.phone).then(function(h){
-      if (h && blockedEntry(catalogDoc().items || {}, h)){ showBlockedNotice(h); return; }
-      claim.blockChecked = true;
-      sendClaim();
-    });
-    return;
-  }
-  claim.blockChecked = false;
-  var now = new Date();
-  /* 4자리 난수는 하루 주문이 쌓이면 같은 번호가 나올 수 있어(같은 번호는 DB에 못 들어간다) 6자리로 넓혔다 */
-  var no = "CL" + now.getFullYear() + String(now.getMonth()+1).padStart(2,"0") + String(now.getDate()).padStart(2,"0")
-         + "-" + String(Math.floor(Math.random()*900000)+100000);
-  var rec = {
-    no: no, at: now.getTime(),
-    time: String(now.getHours()).padStart(2,"0") + ":" + String(now.getMinutes()).padStart(2,"0"),
-    pid: claim.pid, itemLabel: claimItemLabel(claim.pid), orderNo: claim.orderNo || "",
-    reason: claim.reason, memo: String(claim.memo).trim(),
-    photos: claim.photos.slice(0),
-    name: String(claim.name).trim(), phone: String(claim.phone).trim(),
-    status: "checking", statusAt: now.getTime()
-  };
-  var list = loadClaims();
-  list.unshift(rec);
-  if (!saveClaims(list)){ toast("사진 저장 공간이 부족해요 · 장수를 줄여 주세요"); return; }
-  pushClaim(rec);            /* 공용 DB에 올려 사장님 화면에 바로 보이게 */
-  claim.saved = rec;
-  claim.stage = "done";
-  renderClaim();
+function finishClaim(current,ticket,response){
+  current.saved=rememberClaim(ticket,response);
+  storePendingClaim(null);
+  current.stage="done";
+  current.payload=null; current.photos=[]; current.memo=""; current.name=""; current.phone="";
   renderClaimBadge();
   toast("사진 접수 완료 · 사장님 확인 중");
+}
+async function recoverClaim(){
+  var current=claim;
+  if(!current || current.busy || !current.ticket || current.stage!=="recover") return;
+  current.busy=true; renderClaim();
+  try {
+    var r=await ClaimFlow.status(claimRpc,current.ticket);
+    if(ClaimFlow.saved(current.ticket,r)) finishClaim(current,current.ticket,r);
+    else if(r && r.v===2 && r.id===current.ticket.id && r.result==="not_found"){
+      current.stage="form";
+      toast("저장된 접수가 확인되지 않았어요. 사진을 다시 첨부해 주세요.");
+    } else throw new Error("unknown receipt");
+  }catch(ignore){toast("아직 저장 여부를 확인하지 못했어요. 연결을 확인하고 다시 눌러 주세요.");}
+  finally {current.busy=false; if(claim===current) renderClaim();}
+}
+async function sendClaim(){
+  var current=claim;
+  if(!current || current.busy || current.loadingPhotos || ["form","retry"].indexOf(current.stage)<0) return;
+  if(current.stage==="form"){
+    if(!current.pid || !byId(current.pid)) return toast("어떤 상품인지 골라 주세요");
+    if(!current.photos.length) return toast("사진을 한 장 올려 주세요");
+    if(!current.reason) return toast("어떤 점이 문제인지 골라 주세요");
+    if(!String(current.qty||"").trim()) return toast("문제가 있는 수량을 적어 주세요");
+    var normalizedOrder=String(current.orderNo||"").trim().toUpperCase();
+    if(normalizedOrder && !/^HN[0-9]{8}-[0-9]{6}$/.test(normalizedOrder))
+      return toast("주문번호를 다시 확인해 주세요. 모르시면 비워도 돼요.");
+    if(!String(current.name).trim()) return toast("이름을 적어 주세요");
+    var phone=String(current.phone).replace(/[^0-9]/g,"");
+    if(!/^[0-9]{9,11}$/.test(phone)) return toast("연락처를 확인해 주세요");
+    current.payload={pid:current.pid,itemLabel:claimItemLabel(current.pid),orderNo:normalizedOrder,
+      reason:current.reason,memo:String(current.memo).trim(),affectedQty:String(current.qty||"").trim(),
+      photos:current.photos.slice(),name:String(current.name).trim(),phone:phone};
+  }
+  // The guard is synchronous, before the first async validation/network call.
+  current.busy=true; renderClaim();
+  try {
+    if(current.stage==="form"){
+      var h=await phoneHash(current.payload.phone);
+      if(h && blockedEntry(catalogDoc().items||{},h)){showBlockedNotice(h);return;}
+      current.ticket = current.ticket || ClaimFlow.newTicket();
+      storePendingClaim(current.ticket);
+    }
+    var receipt=await pushClaim(current.ticket,current.payload);
+    finishClaim(current,current.ticket,receipt);
+  } catch(e){
+    if(current.ticket && e.uncertain!==false){
+      current.stage="retry";
+      toast("서버 저장을 확인하지 못했어요. 같은 번호로 다시 시도해 주세요.");
+    } else {
+      current.stage="form";
+      toast("접수를 저장하지 못했어요. 사진·입력값을 확인하고 다시 시도해 주세요.");
+    }
+  } finally { current.busy=false; if(claim===current) renderClaim(); }
 }
 
 /* ────────────────────────────────────────────────
@@ -1936,18 +2019,27 @@ function renderOrderStrip(){
 function isHeungeopAddress(address){
   return /(^|[^가-힣])(흥업면|흥업리|대안리|매지리|사제리)(?=$|[^가-힣])/.test(String(address || "").normalize("NFKC"));
 }
+function isBusinessAddress(address){
+  return /(기업도시|신지정로|가곡로|샘마루길|능마루길)/.test(String(address || "").normalize("NFKC"));
+}
 function syncHeungeopZone(){
-  if (state.mode !== "delivery" || state.zone === "outer" || !isHeungeopAddress(state.form.addr)) return false;
-  state.zone = "outer";
+  if (state.mode !== "delivery") return false;
+  var addr = state.form.addr;
+  var next = isBusinessAddress(addr) ? "business" : isHeungeopAddress(addr) ? "outer" : state.zone;
+  if (state.zone === next) return false;
+  state.zone = next;
   save();
   return true;
 }
+var displayedBusinessDate = "";
 function renderCheckout(){
   if (state.view !== "checkout") return;
   syncHeungeopZone();
+  displayedBusinessDate = businessDelivery() ? (curSlot().date || "") : "";
   var f = state.form, z = zoneInfo();
   /* 결제수단은 무통장입금·카드·간편결제 둘뿐 — 다른 값이 남아 있으면 기본값(무통장입금)으로 되돌린다 */
-  if (!CARD_PAYMENT_ENABLED || (f.pay !== "bank" && f.pay !== "card")) f.pay = PAY_ONLY;
+  if (!CARD_PAYMENT_ENABLED || businessCheckout() || (f.pay !== "bank" && f.pay !== "card")) f.pay = PAY_ONLY;
+  if (businessCheckout()){ f.receiptType = "none"; f.receiptNo = ""; }
 
   var h = '<section class="csec"><h3><span class="sn">1</span>주문자 정보</h3>'
     + '<div class="field" id="fName"><label for="ckName">이름</label>'
@@ -1969,6 +2061,7 @@ function renderCheckout(){
   if (state.mode === "delivery"){
     h += zoneChipsHtml();
     if (deliveryPaused()) h += deliveryPauseBannerHtml(true);
+    else if (businessDelivery()) h += businessNotice();
     else if (deliveryClosed()) h += deliveryClosedNote(true);
     h += minOrderHtml();
     h += pickupOnlyCardHtml();
@@ -1989,11 +2082,9 @@ function renderCheckout(){
           : (pickupSameDayOrderable() ? ' · 오늘 오후 픽업으로 예약할 수 있어요.' : ' · 지금 주문은 ' + pickupNext().label + '이에요.')) + '</div>';
   }
   h += appleDealNoticeHtml();
+  if (state.mode === "pickup") h += minOrderHtml();
   h += slotBoxHtml();
-  h += '<div class="field" style="margin-top:14px"><label for="ckMemo">요청사항 (선택)</label>'
-    + '<input id="ckMemo" value="' + esc(f.memo) + '" placeholder="예: 덜 익은 걸로 주세요 / 문 앞에 놔주세요">'
-    + reqChipsHtml() + '</div>'
-    + gbadgeHtml()
+  h += gbadgeHtml()
     + '</section>';
 
   h += '<div class="band"></div>'
@@ -2011,9 +2102,13 @@ function renderCheckout(){
 
   h += '<div class="band"></div>'
     + '<section class="csec"><h3><span class="sn">4</span>결제 수단</h3>'
-    + '<p class="hint">무통장입금은 아래 계좌로 입금하시면 사장님이 확인한 뒤 준비해서 보내드려요.</p><div class="pays">';
+    + (pickupDepositStart && Date.now() >= pickupDepositStart && state.mode === "pickup" && f.pay !== "card"
+      ? '<p class="hint"><b>픽업은 선입금이에요.</b> 주문 후 30분 안에 입금해 주세요. 입금이 확인되면 포장을 시작해요.</p>'
+      : '<p class="hint">무통장입금은 아래 계좌로 입금하시면 사장님이 확인한 뒤 준비해 드려요.</p>')
+    + '<div class="pays">';
   for (var j=0;j<PAYS.length;j++){
     var py = PAYS[j];
+    if (py.key === "card" && businessCheckout()) continue;
     h += '<button class="paybtn' + (f.pay===py.key ? ' on' : '') + '" data-pay="' + py.key + '">'
       + '<span>' + py.icon + '</span>' + py.label
       + (py.toss ? '<i class="pgsoon">토스페이먼츠</i>' : '') + '</button>';
@@ -2029,8 +2124,8 @@ function renderCheckout(){
   h += '<div class="band"></div>'
     + '<section class="csec"><h3><span class="sn">5</span>결제 금액</h3>'
     + '<div class="sumcard" style="margin:0">' + sumRowsHtml() + '</div>'
-    + '<p class="simnote">🕒 받는 시간: <b>' + curSlot().label + '</b><br>' + (state.mode === "pickup"
-        ? "🏪 매장 포장 · 최소주문 없음 · 포장 가능 " + pickupHoursNow()
+    + '<p class="simnote">🕒 ' + (state.mode === "pickup" ? "받는 시간" : "배달 날짜") + ': <b>' + curSlot().label + '</b><br>' + (state.mode === "pickup"
+        ? "🏪 매장 포장 · 온라인 포장 20,000원부터 · 포장 가능 " + pickupHoursNow()
         : z.name + (meetMin() ? " · 무료배달 조건 충족" : " · 최소금액 미달")) + '</p>'
     + '</section>';
 
@@ -2113,7 +2208,6 @@ function bindCheckout(){
       gp.setAttribute("aria-pressed", on ? "true" : "false");
     }
   });
-  bindInput("ckMemo", "memo", "");
   bindInput("ckDepositor", "depositor", "");
   bindInput("ckRcptNo", "receiptNo", "");
 
@@ -2173,13 +2267,18 @@ async function pay(){
   if (!state.cart.length){ toast("장바구니가 비어 있어요"); return; }
   if (orderPaused()){ toast(orderPauseMsg()); updatePayBtn(); return; }
   if (state.mode === "delivery" && deliveryPaused()){ toast(delivPauseMsg()); updatePayBtn(); return; }
-  if (state.mode === "delivery" && weekendDeliveryOff()){ toast("일요일은 배달을 쉬어요 · 밤 9시부터 월요일 오전 배달 예약을 받아요 · 포장 주문은 가능해요"); updatePayBtn(); return; }
+  if (state.mode === "delivery" && weekendDeliveryOff()){ toast("일요일은 배달을 쉬어요 · 밤 9시부터 월요일 배달 예약을 받아요 · 포장 주문은 가능해요"); updatePayBtn(); return; }
   var f = state.form;
   var addrField = $("#ckAddr");
   if (state.mode === "delivery" && addrField) f.addr = addrField.value;
   if (syncHeungeopZone()){
     renderCheckout();
-    toast("흥업면(대안리 포함)은 5만원 이상 배달돼요. 받는 시간과 주문 금액을 확인해 주세요.");
+    toast(businessDelivery() ? "기업도시는 오후에 한 번 배달해요. 배달 날짜와 금액을 확인해 주세요." : "흥업면은 5만원 이상 배달돼요. 배달 날짜와 금액을 확인해 주세요.");
+    return;
+  }
+  if (state.mode === "delivery" && state.zone === "business" && !failedOrder && displayedBusinessDate !== curSlot().date){
+    renderCheckout();
+    toast("배달 날짜가 바뀌었어요. 날짜를 확인하고 다시 눌러 주세요.");
     return;
   }
   var issue = cartStockIssue();
@@ -2203,50 +2302,46 @@ async function pay(){
   }
   if (!f.agree){ toast("주문 내용 확인에 동의해 주세요"); $("#agreeBox").classList.add("bad"); return; }
 
-  /* 사장님이 주문을 막은 번호면 배달·포장 모두 접수하지 않는다 — 최신 명단을 한 번 더 받아 확인 (못 받으면 이 기기 명단으로) */
+  /* 조회 중 가격, 주소 또는 날짜가 바뀌면 처음 확인한 주문과 다르므로 다시 확인을 받는다. */
+  function checkoutKey(){
+    return JSON.stringify([state.cart, state.mode, state.zone, state.form, payable(),
+      state.zone === "business" && state.mode === "delivery" ? "scheduled" : curSlot().key,
+      businessCheckout() ? state.cart.map(linePrice) : null]);
+  }
+  var checkoutSnapshot = checkoutKey();
+  var checkoutDay = curSlot().date;
   checkingStock = true;
   updatePayBtn();
   var blockedHit = null;
+  var requiredStockUnavailable = false;
+  var needsFreshStock = !!qtyOf(STRAWBERRY_BOX);
   try {
-    var bdoc = sbOn() ? await corePullCatalogValue().catch(function(){ return undefined; }) : undefined;
+    if (typeof Business !== "undefined" && Business.token()) await Business.refresh().catch(function(){});
+    var bdoc = sbOn() ? await corePullCatalogValue(5000).catch(function(){ return undefined; }) : undefined;
     if (bdoc && Number(bdoc.updatedAt || 0) >= Number(catalogDoc().updatedAt || 0)) writeCatalogDoc(bdoc);
+    requiredStockUnavailable = needsFreshStock && !bdoc;
     var fph = await phoneHash(f.phone);
-    blockedHit = blockedEntry((bdoc && bdoc.items) || catalogDoc().items || {}, fph) ? fph : null;
+    blockedHit = blockedEntry(catalogDoc().items || {}, fph) ? fph : null;
   } catch(e){ blockedHit = null; }
   finally {
     checkingStock = false;
     if (state.view === "checkout") updatePayBtn();
   }
-  if (blockedHit){
-    showBlockedNotice(blockedHit);
+  if (state.view !== "checkout") return;
+  if (blockedHit){ showBlockedNotice(blockedHit); return; }
+  if (requiredStockUnavailable){
+    toast("딸기 재고를 확인할 수 없어요. 잠시 뒤 다시 시도해 주세요");
+    return;
+  }
+  var currentBlock = blockReason();
+  if (currentBlock || checkoutSnapshot !== checkoutKey() || checkoutDay !== curSlot().date){
+    renderCheckout();
+    toast(currentBlock || "주문 내용이 바뀌었어요. 확인하고 다시 주문해 주세요");
     return;
   }
 
-  if (qtyOf(STRAWBERRY_BOX) && sbOn()){
-    var checkoutSnapshot = JSON.stringify([state.cart, state.mode, state.zone, f, payable()]);
-    checkingStock = true;
-    updatePayBtn();
-    try {
-      var doc = await corePullCatalogValue();
-      if (doc && Number(doc.updatedAt || 0) >= Number(catalogDoc().updatedAt || 0)) writeCatalogDoc(doc);
-    } catch(e){
-      toast("딸기 재고를 확인할 수 없어요. 잠시 뒤 다시 시도해 주세요");
-      return;
-    } finally {
-      checkingStock = false;
-      if (state.view === "checkout") updatePayBtn();
-    }
-    if (state.view !== "checkout") return;
-    issue = cartStockIssue();
-    if (issue || !meetMin() || checkoutSnapshot !== JSON.stringify([state.cart, state.mode, state.zone, f, payable()])){
-      renderCheckout();
-      toast(issue || "주문 내용이 바뀌었어요. 확인하고 다시 주문해 주세요");
-      return;
-    }
-  }
-
   /* 카드·간편결제 → 토스페이먼츠 결제창. 주문은 결제창에서 돌아온 뒤(정식 오픈 시 결제 승인 후) 접수한다. */
-  if (f.pay === "card" && !CARD_PAYMENT_ENABLED){ f.pay = PAY_ONLY; renderCheckout(); toast("현재 무통장입금만 가능해요. 주문 내용을 다시 확인해 주세요."); return; }
+  if (f.pay === "card" && (!CARD_PAYMENT_ENABLED || businessCheckout())){ f.pay = PAY_ONLY; renderCheckout(); toast("현재 이 주문은 무통장입금으로 가능해요. 주문 내용을 다시 확인해 주세요."); return; }
   if (f.pay === "card"){
     var cb = $("#payBtn");
     cb.disabled = true;
@@ -2269,7 +2364,7 @@ async function pay(){
   var now = new Date();
   /* 방금 전송에 실패한 주문을 내용 그대로 다시 누르면 같은 주문번호로 보낸다.
      (실패로 보였지만 실제로는 들어간 경우에도 주문이 두 번 생기지 않는다) */
-  var sendKey = JSON.stringify([state.cart, state.mode, state.zone, f, payable()]);
+  var sendKey = checkoutKey();
   var no = (failedOrder && failedOrder.key === sendKey) ? failedOrder.no
          : "HN" + now.getFullYear() + String(now.getMonth()+1).padStart(2,"0") + String(now.getDate()).padStart(2,"0")
            + "-" + String(Math.floor(Math.random()*900000)+100000);
@@ -2278,14 +2373,14 @@ async function pay(){
     return {pid: p.id, oi: l.oi, qty: l.qty, name: p.name, unit: p.unit,
             opt: o ? o.label : "", price: linePrice(l), sum: linePrice(l) * l.qty,
             /* 포장가 행사로 계산된 줄이면 원래 배달가를 함께 남긴다 (사장님 화면 표시용) */
-            pickupDeal: (state.mode === "pickup" && pickupDealOf(p, l.oi) !== null) ? true : undefined,
-            deliveryPrice: (state.mode === "pickup" && pickupDealOf(p, l.oi) !== null) ? deliveryPriceOf(p, l.oi) : undefined};
+            pickupDeal: (state.mode === "pickup" && pickupDealOf(p, l.oi) !== null && priceOf(p,l.oi) === regularPriceOf(p,l.oi)) ? true : undefined,
+            deliveryPrice: (state.mode === "pickup" && pickupDealOf(p, l.oi) !== null && priceOf(p,l.oi) === regularPriceOf(p,l.oi)) ? deliveryPriceOf(p, l.oi) : undefined};
   });
   var ord = {
     no: no, at: now.getTime(),
     time: String(now.getHours()).padStart(2,"0") + ":" + String(now.getMinutes()).padStart(2,"0"),
     mode: state.mode, zone: state.mode === "delivery" ? state.zone : "pickup",
-    slot: slot.key, slotLabel: slot.label, eta: slot.eta,
+    slot: slot.key, slotLabel: slot.label, eta: slot.eta, deliveryDate: slot.date,
     sub: subtotal(), pay: payName, total: payable(),
     name: f.name, phone: f.phone,
     depositor: String(f.depositor || "").trim(),
@@ -2294,7 +2389,7 @@ async function pay(){
     receiptLabel: receiptLabel(f.receiptType),
     addr: state.mode === "delivery" ? f.addr : STORE.addr,
     gate: state.mode === "delivery" ? String(f.gate || "").trim() : "",
-    memo: f.memo || "", items: items,
+    memo: "", items: items,
     status: "received", statusAt: now.getTime()
   };
   /* 공용 DB에 먼저 올리고, 들어간 것을 확인한 뒤에만 '접수됐어요' 화면을 보여 준다.
@@ -2303,22 +2398,32 @@ async function pay(){
   var hint = {};
   state.cart.forEach(function(l){ var p = byId(l.pid), st = p ? stockOf(p) : null; if (st !== null) hint[p.id] = st; });
   ord.stockHint = hint;
+  var businessToken = businessCheckout() ? Business.token() : null;
+  if (businessToken) ord.businessPricing = true;
   sendingOrder = true;
-  var sent = await pushOrder(ord);
-  sendingOrder = false;
+  var sent;
+  try { sent = await pushOrder(ord, businessToken); }
+  catch(e){ sent = {ok:false, code:"network"}; }
+  finally { sendingOrder = false; }
   delete ord.stockHint;          /* 이 기기에 저장하는 주문에는 남기지 않는다 */
   if (!sent.ok){
     if (sent.code === "network"){
       failedOrder = { key: sendKey, no: no };     /* 같은 내용으로 다시 누르면 같은 번호로 → 서버가 '이미 접수됨'으로 처리 */
       if (state.view === "checkout") updatePayBtn();
-      alert("주문이 아직 가게로 전달되지 않았어요.\n인터넷 연결을 확인하고 '주문하기'를 다시 눌러 주세요.\n계속 안 되면 가게로 전화 주세요: " + STORE.tel);
+      alert("주문 접수 여부를 아직 확인하지 못했어요.\n인터넷 연결을 확인하고 '주문하기'를 다시 눌러 주세요.\n계속 안 되면 가게로 전화 주세요: " + STORE.tel);
       return;
     }
     /* 서버가 거절한 주문 (차단 번호·연속 주문·같은 주문 중복 등) — 서버 보안 로그에 남는다 */
     failedOrder = null;
-    if (sent.code === "price_changed"){
+    if (sent.code === "business_schedule"){
+      if (state.view === "checkout") renderCheckout();
+      alert(sent.msg);
+      return;
+    }
+    if (sent.code === "price_changed" || sent.code === "business_access"){
+      if (typeof Business !== "undefined" && Business.token()) await Business.refresh().catch(function(){});
       try {
-        var latestCatalog = await corePullCatalogValue();
+        var latestCatalog = await corePullCatalogValue(5000);
         if (latestCatalog) writeCatalogDoc(latestCatalog);
       } catch(e){}
       if (state.view === "checkout") renderCheckout();
@@ -2335,6 +2440,9 @@ async function pay(){
     }
     alert((sent.msg || "주문을 접수하지 못했어요. 잠시 뒤 다시 시도해 주세요.") + "\n문의: " + STORE.tel);
     return;
+  }
+  if (sent.deliveryDate && state.mode === "delivery"){
+    ord.deliveryDate = sent.deliveryDate; ord.slot = sent.slot; ord.slotLabel = sent.slotLabel; ord.eta = sent.slotLabel;
   }
   failedOrder = null;
   state.order = ord;
@@ -2412,11 +2520,12 @@ function showDone(ord){
   } else {
     h += '<div class="drow"><span>배달 주소</span><b>' + esc(o.addr) + '</b></div>';
   }
-  h += '<div class="drow"><span>받는 시간</span><b>' + esc(o.slotLabel || z.eta) + '</b></div>'
+  h += '<div class="drow"><span>' + (pick ? "받는 시간" : "배달 일정") + '</span><b>' + esc(o.slotLabel || z.eta) + '</b></div>'
     + '<div class="drow"><span>진행 상태</span><b id="liveStatus">' + statusLabel(live) + '</b></div>'
     + '<div class="dmsg' + (st === "canceled" ? " cx" : "") + '" id="liveMsg">' + statusMsg(live) + '</div>'
     + '<div class="drow"><span>결제 수단</span><b>' + esc(o.pay) + '</b></div>'
     + (o.depositor ? '<div class="drow"><span>입금자명</span><b>' + esc(o.depositor) + '</b></div>' : '')
+    + (o.businessPricing ? '<div class="drow"><span>계산서</span><b>발행 요청 접수</b></div>' : '')
     + (o.receiptNo ? '<div class="drow"><span>현금영수증</span><b>' + esc(o.receiptLabel || receiptLabel(o.receiptType)) + ' ' + esc(o.receiptNo) + '</b></div>' : '')
     + '<div class="drow"><span>상품 금액</span><b>' + money(o.sub) + '원</b></div>'
     + '<div class="drow big"><span>결제 금액</span><b>' + money(o.total) + '원</b></div>'
@@ -2436,7 +2545,12 @@ function showDone(ord){
       h += '<div class="cxpay">🏦 무통장입금 주문이에요 · <b>취소된 주문이니 입금하지 마세요.</b>'
         + '<span>이미 입금하셨다면 매장(' + STORE.tel + ')으로 연락 주세요.</span></div>';
     }
-  } else if (String(o.pay || "").indexOf("무통장") > -1) h += bankBoxHtml(o.total);
+  } else if (String(o.pay || "").indexOf("무통장") > -1){
+    var depositDue = pickupDepositDueAt(live);
+    if (depositDue && (st === "received" || st === "accepted")) h += '<div class="cxpay"><b>픽업 입금기한: ' + esc(pickupDepositClock(depositDue))
+      + '</b><span>이미 입금하셨다면 다시 입금하지 말고 확인을 기다려 주세요.</span></div>';
+    h += bankBoxHtml(o.total);
+  }
 
   var guide = "";
   if (o.mode === "pickup"){
@@ -2444,7 +2558,7 @@ function showDone(ord){
       ? "🏪 <b>매장에서 받아 가시면 됩니다.</b><br>단구로 398 상가동 101호 · 033-765-1531 · 포장 가능 시간 09:00~20:00 (일요일 10:00~20:00)"
       : "🏪 <b>포장 준비되면 문자로 알려 드려요.</b><br>단구로 398 상가동 101호 · 033-765-1531 · 포장 가능 시간 09:00~20:00 (일요일 10:00~20:00)";
   } else if (o.zone === "city"){
-    guide = "🛵 <b>낮 12시 이전 주문은 당일 또는 익일 배달</b>이에요.<br>배달 전에 기사님이 " + esc(o.phone) + "로 연락드려요.";
+    guide = "🛵 <b>낮 12시 이전 주문은 당일 또는 익일 순차 배달</b>이에요.<br>배달 전에 기사님이 " + esc(o.phone) + "로 연락드려요.";
   } else {
     guide = "🚛 <b>전날 발주 → 다음날 오전 배송</b>이에요.<br>배달 전에 기사님이 " + esc(o.phone) + "로 연락드려요.";
   }
@@ -2658,6 +2772,7 @@ function bind(){
   var cf = $("#claimFile");
   if (cf) cf.addEventListener("change", function(){ addClaimPhotos(cf.files); });
   $("#claimBody").addEventListener("click", function(e){
+    if(!claim || claim.busy || claim.stage!=="form") return;
     var rs = e.target.closest("[data-reason]");
     if (rs && claim){ claim.reason = rs.getAttribute("data-reason"); renderClaim(); return; }
     if (e.target.closest("[data-photo-add]")){
@@ -2669,21 +2784,28 @@ function bind(){
     if (del && claim){ claim.photos.splice(Number(del.getAttribute("data-photo-del")), 1); renderClaim(); return; }
   });
   $("#claimBody").addEventListener("change", function(e){
-    if (e.target.id === "claimItem" && claim){
+    if (e.target.id === "claimItem" && claim && !claim.busy && claim.stage==="form"){
       claim.pid = e.target.value;
-      claim.orderNo = "";
-      for (var i=0;i<claim.items.length;i++) if (claim.items[i].pid === claim.pid) claim.orderNo = claim.items[i].orderNo || "";
+      if (!claim.manualOrderNo){
+        claim.orderNo = "";
+        for (var i=0;i<claim.items.length;i++) if (claim.items[i].pid === claim.pid){ claim.orderNo = claim.items[i].orderNo || ""; break; }
+        var input = $("#claimOrderNo");
+        if (input) input.value = claim.orderNo;
+      }
     }
   });
   $("#claimBody").addEventListener("input", function(e){
-    if (!claim) return;
+    if (!claim || claim.busy || claim.stage !== "form") return;
     var t = e.target;
-    if (t.id === "claimMemo") claim.memo = t.value;
+    if (t.id === "claimQty") claim.qty = t.value;
+    else if (t.id === "claimOrderNo"){ claim.manualOrderNo = true; claim.orderNo = t.value; }
+    else if (t.id === "claimMemo") claim.memo = t.value;
     else if (t.id === "claimName") claim.name = t.value;
     else if (t.id === "claimPhone") claim.phone = t.value;
   });
   $("#claimFoot").addEventListener("click", function(e){
     if (e.target.closest("#claimSend")) sendClaim();
+    else if (e.target.closest("#claimRecover")) recoverClaim();
   });
 
   /* 결제 · 로그인 */
@@ -2701,11 +2823,12 @@ function bind(){
     }
     var payB = e.target.closest("[data-pay]");
     if (payB){
-      state.form.pay = (CARD_PAYMENT_ENABLED && payB.getAttribute("data-pay") === "card") ? "card" : PAY_ONLY;
+      state.form.pay = (CARD_PAYMENT_ENABLED && !businessCheckout() && payB.getAttribute("data-pay") === "card") ? "card" : PAY_ONLY;
       renderCheckout(); return;
     }
     var rcB = e.target.closest("[data-rcpt]");
     if (rcB){
+      if (businessCheckout()) return;
       state.form.receiptType = rcB.getAttribute("data-rcpt");
       if (state.form.receiptType === "none") state.form.receiptNo = "";
       renderCheckout();
@@ -2718,19 +2841,6 @@ function bind(){
     var slotB = e.target.closest("[data-slot]");
     if (slotB){ state.slots[ctxKey()] = slotB.getAttribute("data-slot"); save(); renderCheckout(); return; }
     if (e.target.closest("#loadRecent")){ applyRecent(); renderCheckout(); toast("최근 주문 정보로 채웠어요"); return; }
-    var rq = e.target.closest("[data-req]");
-    if (rq){
-      var t = rq.getAttribute("data-req"), memo = state.form.memo || "";
-      if (memo.indexOf(t) > -1){
-        state.form.memo = memo.split(" / ").filter(function(s){ return s && s !== t; }).join(" / ");
-      } else {
-        state.form.memo = memo ? memo + " / " + t : t;
-      }
-      var mi = $("#ckMemo");
-      if (mi) mi.value = state.form.memo;
-      rq.classList.toggle("on", state.form.memo.indexOf(t) > -1);
-      return;
-    }
   });
 
   document.addEventListener("keydown", function(e){
@@ -2771,7 +2881,7 @@ function init(){
     } else if (e.key === ORDERS_KEY){
       loadOrders(); renderOrderStrip();
       if (state.view === "done" && state.order) showDone(state.order);
-    } else if (e.key === CLAIM_KEY){
+    } else if (e.key === CLAIM_RECEIPTS){
       renderClaimBadge();
       if (state.view === "cart") renderCart();
       if (state.view === "checkout") renderCheckout();
@@ -2780,10 +2890,16 @@ function init(){
   /* 다른 기기의 사장님·손님 화면과 공용 DB로 맞추기 (5초마다) */
   syncStart();
   /* 화면을 켜 둔 채 낮 12시를 넘기면 배달 안내를 자동으로 바꾼다 */
-  var wasClosed = deliveryClosed(), wasPickupOpen = pickupOpenNow(), wasPickupSameDay = pickupSameDayOrderable(), wasSaleStarted = saleStarted(), wasDay = todayStr(), wasPaused = orderPaused(), wasClear = clearanceKey(), wasDelivPaused = deliveryPaused();
+  var wasSundaySale = sundayPickupSaleOn(), wasSundayRestrictions = sundayRestrictionsOn(), wasClosed = deliveryClosed(), wasPickupOpen = pickupOpenNow(), wasPickupSameDay = pickupSameDayOrderable(), wasSaleStarted = saleStarted(), wasDay = todayStr(), wasPaused = orderPaused(), wasClear = clearanceKey(), wasDelivPaused = deliveryPaused();
+  var wasBusinessCutoff = businessCutoffPassed();
   setInterval(function(){ var dt = $("#dealTimer"); if (dt) dt.textContent = dealTimerText(); }, 30000);
   setInterval(function(){
     var c = deliveryClosed(), po = pickupOpenNow(), psd = pickupSameDayOrderable();
+    if (wasBusinessCutoff !== businessCutoffPassed()) { wasBusinessCutoff = businessCutoffPassed(); if (businessDelivery()) renderAll(); }
+    if (sundayPickupSaleOn() !== wasSundaySale || sundayRestrictionsOn() !== wasSundayRestrictions){
+      wasSundaySale = sundayPickupSaleOn(); wasSundayRestrictions = sundayRestrictionsOn();
+      renderAll();
+    }
     /* 자정이 지나면(endsOnDate 특가 종료·새 행사 시작) 목록을 다시 그린다 */
     if (saleStarted() !== wasSaleStarted || todayStr() !== wasDay){
       wasSaleStarted = saleStarted();
@@ -2815,10 +2931,11 @@ function init(){
     var endedTodayPickup = wasPickupSameDay && !psd;
     wasClosed = c; wasPickupOpen = po; wasPickupSameDay = psd;
     renderAll();
-    if (c && state.mode === "delivery") toast("낮 12시가 지나 오늘 배달이 마감됐어요 · 포장은 " + (pickupOpenNow() ? pickupHoursNow() + " 안에서 가능해요" : (pickupSameDayOrderable() ? "오늘 오후 픽업 예약이 가능해요" : pickupNext().when + "부터 가능해요")));
+    if (c && state.mode === "delivery" && !businessDelivery()) toast("낮 12시가 지나 오늘 배달이 마감됐어요 · 포장은 " + (pickupOpenNow() ? pickupHoursNow() + " 안에서 가능해요" : (pickupSameDayOrderable() ? "오늘 오후 픽업 예약이 가능해요" : pickupNext().when + "부터 가능해요")));
     if (state.mode === "pickup" && startedTodayPickup) toast("오늘 픽업 주문 접수가 시작됐어요 · 오늘 오후 픽업을 선택할 수 있어요");
     else if (state.mode === "pickup" && endedTodayPickup) toast("오늘 픽업 주문이 마감됐어요 · " + pickupNext().label + "으로 예약돼요");
   }, 30000);
 }
 
 init();
+if (typeof Business !== "undefined") Business.mountCustomer(renderAll);
