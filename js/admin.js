@@ -171,19 +171,34 @@ function restoreOrphans(){
   renderOrphanBar();
   toast("주문 " + list.length + "건을 목록으로 되돌렸어요");
 }
-var ordersSig = null, ordersFullAt = 0, ORDERS_FULL_EVERY = 60 * 1000, ordersPulling = 0;
+/* 전송량 줄이기 (12/13): 예전에는 5초마다 최근 주문 100건의 상태 목록(약 9KB)을, 1분마다 주문 전체(약 110KB)를 받았다.
+   → 5초마다는 '가장 최근 주문 번호 1개'만 본다 (새 주문 알림은 그대로 5초 안에).
+     다른 기기에서 바꾼 상태는 1분마다 상태 목록으로, 전체 목록은 10분마다 한 번 다시 받는다. */
+var ordersSig = null, ordersHead = null, ordersSigAt = 0, ordersFullAt = 0, ordersPulling = 0;
+var ORDERS_SIG_EVERY = 60 * 1000, ORDERS_FULL_EVERY = 10 * 60 * 1000;
 function pullOrders(){
   /* 앞 조회가 아직 안 끝났으면 겹쳐 보내지 않는다 — 단, 20초 넘게 응답이 없으면 막힌 것으로 보고 새로 보낸다 */
   if (!sbOn() || (ordersPulling && Date.now() - ordersPulling < 20000)) return Promise.resolve();
   var mine = ordersPulling = Date.now();
   var force = Date.now() - ordersFullAt > ORDERS_FULL_EVERY;
-  return sbCall("retail_orders?select=id,status,updated_at&order=created_at.desc&limit=" + ORDERS_PULL_LIMIT)
+  var sigDue = Date.now() - ordersSigAt >= ORDERS_SIG_EVERY;
+  var head = null;
+  return sbCall("retail_orders?select=id&order=created_at.desc&limit=1")
     .then(function(rows){ return JSON.stringify(rows || []); }, function(){ return null; })
-    .then(function(sig){
-      if (!force && sig !== null && sig === ordersSig) return;      /* 바뀐 주문 없음 */
-      return pullOrdersFull().then(function(ok){
-        if (ok){ ordersSig = sig; ordersFullAt = Date.now(); }
-      });
+    .then(function(h){
+      head = h;
+      if (!force && !sigDue && h !== null && h === ordersHead) return;   /* 새 주문 없음 */
+      return sbCall("retail_orders?select=id,status,updated_at&order=created_at.desc&limit=" + ORDERS_PULL_LIMIT)
+        .then(function(rows){ return JSON.stringify(rows || []); }, function(){ return null; })
+        .then(function(sig){
+          if (!force && sig !== null && sig === ordersSig){                /* 바뀐 주문 없음 */
+            ordersSigAt = Date.now(); if (head !== null) ordersHead = head;
+            return;
+          }
+          return pullOrdersFull().then(function(ok){
+            if (ok){ ordersSig = sig; ordersHead = head; ordersSigAt = ordersFullAt = Date.now(); }
+          });
+        });
     })
     .then(function(){ if (ordersPulling === mine) ordersPulling = 0; }, function(){ if (ordersPulling === mine) ordersPulling = 0; });
 }
@@ -371,16 +386,28 @@ var claimAdminPollAt=0, claimAdminSensitiveTimer=null;
    → 접수 탭을 보고 있을 때만 2분마다, 다른 탭이면 10분마다(탭 배지 숫자용), 화면이 가려져 있으면 받지 않는다.
      탭을 열 때·새로고침 버튼·처리 직후(force)는 바로 받는다. */
 var CLAIM_POLL_OPEN_MS=2*60*1000, CLAIM_POLL_OTHER_MS=10*60*1000;
+/* 12/13: 서버에 retail_claim_admin_list_v3(사진 뺀 목록, 약 3KB)이 있으면 그것을 쓰고,
+   사진은 사장님이 '사진 보기'를 누른 접수만 retail_claim_admin_photos_v1 로 받아 이 화면에 기억해 둔다.
+   v3 가 아직 없으면(404) 예전 v2(사진 포함)로 돌아가고 위의 느린 간격을 그대로 쓴다. */
+var CLAIM_LITE_OPEN_MS=30*1000, CLAIM_LITE_OTHER_MS=2*60*1000;
+var claimLiteOff=false, claimPhotoCache={}, claimPhotoLoading={};
 function claimPollDue(){
   if(document.hidden) return false;
-  return Date.now()-claimAdminPollAt >= (state.tab==="claims" ? CLAIM_POLL_OPEN_MS : CLAIM_POLL_OTHER_MS);
+  var open=state.tab==="claims";
+  var gap=claimLiteOff ? (open ? CLAIM_POLL_OPEN_MS : CLAIM_POLL_OTHER_MS) : (open ? CLAIM_LITE_OPEN_MS : CLAIM_LITE_OTHER_MS);
+  return Date.now()-claimAdminPollAt >= gap;
+}
+function claimListFetch(fn){
+  return fetch(SB_URL+"/rest/v1/rpc/"+fn,
+    {method:"POST",headers:sbHead(),body:"{}",cache:"no-store",signal:AbortSignal.timeout(9000)});
 }
 async function pullClaims(force){
   if(!sbOn() || ROLE!=="admin" || claimAdminLoading || (!force && (claimAdminBusy || !claimPollDue()))) return;
   claimAdminLoading=true; claimAdminPollAt=Date.now();
   try {
-    var res=await fetch(SB_URL+"/rest/v1/rpc/retail_claim_admin_list_v2",
-      {method:"POST",headers:sbHead(),body:"{}",cache:"no-store",signal:AbortSignal.timeout(9000)});
+    var res=claimLiteOff ? null : await claimListFetch("retail_claim_admin_list_v3");
+    if(res && res.status===404){claimLiteOff=true; res=null;}
+    if(!res) res=await claimListFetch("retail_claim_admin_list_v2");
     if(res.status===403){claimAdminReady=false; claimAdminError="owner"; state.claims=[]; renderClaimNums(); if(state.tab==="claims") renderClaims(); return;}
     if(res.status===401 && sbAuthFail) sbAuthFail(401);
     if(!res.ok) throw new Error("claim list refused");
@@ -388,9 +415,10 @@ async function pullClaims(force){
     if(!Array.isArray(rows)) throw new Error("claim list not verified");
     var next=rows.map(function(r){
       var d=r.data || {};
+      var photos=Array.isArray(d.photos) ? d.photos.filter(ClaimFlow.photoSrc) : (claimPhotoCache[r.id] || []);
       return {no:r.id,at:Date.parse(r.created_at),status:r.status,itemLabel:d.itemLabel,reason:d.reason,
         name:d.name,phone:d.phone,orderNo:d.orderNo,pid:d.pid,qty:d.affectedQty,memo:d.memo,
-        photos:(Array.isArray(d.photos)?d.photos:[]).filter(ClaimFlow.photoSrc),
+        photos:photos, photoCount:Array.isArray(d.photos) ? photos.length : (Number(d.photoCount)||0),
         bankLimit:Number(r.bank_limit)||0,accountReady:r.account_ready===true,last4:r.last4,
         codePending:r.code_pending===true,outcome:r.outcome,amount:Number(r.amount)||0};
     });
@@ -401,6 +429,26 @@ async function pullClaims(force){
     claimAdminError=true;
     if(state.tab==="claims") renderClaims();
   } finally {claimAdminLoading=false;}
+}
+/* 사진 보기 버튼: 그 접수 1건의 사진만 받는다 (한 번 받으면 이 화면을 닫을 때까지 다시 받지 않는다) */
+async function loadClaimPhotos(no){
+  if(!no || claimPhotoLoading[no] || claimPhotoCache[no]) return;
+  claimPhotoLoading[no]=true;
+  if(state.tab==="claims") renderClaims();
+  try {
+    var res=await fetch(SB_URL+"/rest/v1/rpc/retail_claim_admin_photos_v1",
+      {method:"POST",headers:sbHead(),body:JSON.stringify({p_id:no}),cache:"no-store",signal:AbortSignal.timeout(15000)});
+    if(res.status===401 && sbAuthFail) sbAuthFail(401);
+    if(!res.ok) throw new Error("claim photos refused");
+    var list=await res.json();
+    claimPhotoCache[no]=(Array.isArray(list)?list:[]).filter(ClaimFlow.photoSrc);
+    state.claims.forEach(function(c){ if(c.no===no) c.photos=claimPhotoCache[no]; });
+  } catch(e){
+    toast("사진을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요");
+  } finally {
+    delete claimPhotoLoading[no];
+    if(state.tab==="claims") renderClaims();
+  }
 }
 function hideSensitiveClaim(){
   if(claimAdminSensitiveTimer) clearTimeout(claimAdminSensitiveTimer);
@@ -1664,6 +1712,9 @@ function claimCardHtml(c){
       h += '<button data-photo="' + i + '" aria-label="사진 ' + (i+1) + ' 크게 보기"><img src="' + esc(c.photos[i]) + '" alt="접수 사진 ' + (i+1) + '"></button>';
     }
     h += '</div>';
+  } else if (c.photoCount > 0){
+    h += '<div class="oacts"><button type="button" class="ghost" data-claim-photos'
+      + (claimPhotoLoading[c.no] ? ' disabled>사진 불러오는 중…' : '>📷 사진 ' + c.photoCount + '장 보기') + '</button></div>';
   } else {
     h += '<p class="cnopic">사진이 저장되지 않은 접수예요 · 손님께 다시 받아 주세요</p>';
   }
@@ -2574,6 +2625,8 @@ function bind(){
     if (bk){ toggleCustBlock(bk.getAttribute("data-blockname"), bk.getAttribute("data-blockphone")); return; }
     var ph = e.target.closest("[data-photo]");
     if (ph){ ph.classList.toggle("big"); return; }
+    var lp = e.target.closest("[data-claim-photos]");
+    if (lp){ var lc = e.target.closest(".ccard"); if (lc) loadClaimPhotos(lc.getAttribute("data-cno")); return; }
     var b = e.target.closest("[data-cact]");
     if (!b) return;
     var card = e.target.closest(".ccard");
