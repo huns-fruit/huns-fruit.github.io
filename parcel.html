@@ -1,0 +1,24 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>택배 가능 상품 | 훈이네과일야채</title><link rel="stylesheet" href="/css/parcel.css?v=20261211-parcel9-v2">
+<main><p class="eyebrow">훈이네과일야채 단구점</p><h1>택배 가능 상품</h1><p class="muted">원주 배달·매장 포장은 기존 장바구니에서 주문해 주세요.</p>
+<section id="offer" hidden aria-label="택배 가능 상품"></section>
+<section class="card shipping-note"><h2>택배 받으시면 확인해 주세요</h2>
+<p>이동 중 충격으로 키위가 눌리거나 멍이 들 수 있어요. 받으시면 바로 상자를 열어 상태를 확인해 주세요.</p>
+<p>파손되거나 심하게 무른 상품이 있으면 상자와 포장재를 잠시 보관해 주세요. 문제 상품, 상자 겉면, 운송장 번호가 보이는 사진을 찍어 두세요. <a href="/#hq-entry">소매몰 문의하기</a>로 택배 주문번호와 상태를 알려주시면 사진을 보내실 방법과 처리 절차를 안내해 드릴게요.</p>
+<small>운송장 사진의 이름·주소·연락처는 가려 주세요.</small>
+</section>
+<form id="order" class="card" hidden>
+<strong id="selItem"></strong>
+<div class="totals"><p><span>상품</span><b id="price"></b></p><p><span>택배비</span><b id="freight"></b></p><p class="grand"><span>합계</span><b id="total"></b></p></div>
+<label>받는 분<input id="name" maxlength="35" autocomplete="shipping name" required></label>
+<label>연락처<input id="phone" maxlength="20" inputmode="tel" autocomplete="shipping tel" required></label>
+<label>우편번호<input id="postal" maxlength="5" inputmode="numeric" pattern="[0-9]{5}" autocomplete="shipping postal-code" required></label>
+<label>주소<input id="addr" maxlength="150" autocomplete="shipping street-address" required></label>
+<label class="ck"><input id="mainland" type="checkbox" required> 국내 내륙 주소예요. 제주·도서 지역은 이 화면에서 주문할 수 없어요.</label>
+<label class="ck"><input id="agree" type="checkbox" required> 입력한 정보를 주문 확인과 택배 발송에 사용하는 데 동의해요.</label>
+<details><summary>개인정보 이용 안내</summary><p>받는 분, 연락처, 우편번호와 주소는 주문 확인과 배송에 사용해요. 배송할 때 택배사에 필요한 정보만 전달해요. 주문 취소나 정보 관련 문의는 매장으로 연락해 주세요.</p></details><p class="muted">계좌이체 안내는 접수 완료 후 보여드려요. 입금 확인 후 포장을 시작해요.</p>
+<button id="submit" class="primary" type="submit" disabled>택배 주문 접수</button>
+</form>
+<p id="reply" class="reply" role="status">택배 가능 여부를 확인하고 있어요.</p>
+<section id="bankInfo" class="card" hidden aria-label="입금 정보"></section>
+<a href="/">원주 배달·매장 포장으로 돌아가기</a>
+</main><script src="/js/core.js?v=20261208-business-order-isolation"></script><script src="/js/parcel.js?v=20261211-parcel9-v2"></script>

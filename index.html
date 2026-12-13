@@ -59,6 +59,8 @@
     <button data-mode="pickup" role="tab" aria-selected="false"><span>🏪</span>포장<span class="mt-sub">매장픽업</span></button>
   </div>
 
+  <a id="houParcelEntry" href="/parcel.html" hidden style="display:block;margin:9px 16px 0;padding:10px 12px;border-radius:9px;background:#23583a;color:white;text-align:center;text-decoration:none;font-weight:800">택배 가능 상품</a>
+  <style>#houParcelEntry[hidden]{display:none}</style>
   <div class="mb" id="modeBanner"></div>
 
   <!-- 오늘의 행사 — 사진·가격을 크게, 메뉴 목록 위에 (2026-11-23) -->
@@ -216,16 +218,17 @@
 
 <dialog class="maintenance-notice" id="maintenanceNotice" aria-labelledby="maintenanceTitle" aria-describedby="maintenanceMessage">
   <h2 id="maintenanceTitle">서비스 점검 연장 안내</h2>
-  <p id="maintenanceMessage">현재 서비스 점검 중입니다.<br><strong>오늘 오후 9시 15분부터 주문하실 수 있어요.</strong></p>
+  <p id="maintenanceMessage">현재 서비스 점검 중입니다.<br><strong>오늘 오후 9시 30분부터 주문하실 수 있어요.</strong></p>
   <form method="dialog"><button class="cta" autofocus>확인</button></form>
 </dialog>
 
 <script src="https://js.tosspayments.com/v2/standard"></script>
 <script src="js/core.js?v=20261208-business-order-isolation"></script>
-<script src="js/catalog.js?v=20261210-persimmon"></script>
+<script src="js/catalog.js?v=20261212-shine-34"></script>
 <script src="js/business.js?v=20261208-business-product-price"></script>
 <script src="js/claim-flow.js?v=20261210-claim-safe"></script>
-<script src="js/shop.js?v=20261210-claim-safe"></script>
+<script src="js/shop.js?v=20261211-priority-fruit"></script>
+<script src="js/parcel.js?v=20261211-parcel9-v2" defer></script>
 <script src="js/push.js?v=20261202-policy1" defer></script>
 
 <!-- 네이버 애널리틱스 -->

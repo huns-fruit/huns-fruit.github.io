@@ -893,7 +893,8 @@ function effPrice(p, oi){
 function effStock(p){
   return catalogStock(p, ov(p.id));
 }
-function isSold(p){ return coreIsSold(p, effStock); }
+function timedDecember13Hold(p){return !!(p && p.retailHiddenUntil === "2026-12-14 00:00" && koreanStamp() >= p.retailHiddenFrom && koreanStamp() < p.retailHiddenUntil); }
+function isSold(p){ return timedDecember13Hold(p) || coreIsSold(p, effStock); }
 
 
 
@@ -1788,7 +1789,7 @@ function prodRowHtml(p){
   var h = '<div class="prow' + (sold ? ' sold' : '') + '" data-pid="' + p.id + '">';
   h += '<div class="th">' + thumb(p) + (sold ? '<span class="so">품절</span>' : '') + '</div>';
   h += '<div class="pbody"><div class="pname"><b>' + esc(p.name) + '</b><small>' + esc(p.unit) + '</small>'
-    + (sold ? '<span class="low soldtag">품절</span>' : '') + low + gradeChipHtml(p) + '</div>';
+    + (sold ? '<span class="low soldtag">' + (timedDecember13Hold(p) ? "12월 13일까지 품절" : "품절") + '</span>' : '') + low + gradeChipHtml(p) + '</div>';
   h += '<div class="pctl">';
   var staff = isStaff();   /* 직원: 가격·등급·코멘트는 보기만 */
   if (p.opts){
