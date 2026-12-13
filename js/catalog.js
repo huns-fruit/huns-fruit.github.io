@@ -1071,3 +1071,83 @@ PRODUCTS.splice(sumifruAnchor1212 >= 0 ? sumifruAnchor1212+1 : PRODUCTS.length,0
 var avocadoAnchor1212 = PRODUCTS.findIndex(function(p){return p.id === "banana-sumifru-1212";});
 PRODUCTS.splice(avocadoAnchor1212 >= 0 ? avocadoAnchor1212+1 : PRODUCTS.length,0,P({"id":"avocado-chile-1-1209","name":"아보카도","unit":"1개","price":1500,"origin":"칠레산","cats":["fruit"],"tags":["아보카도"]}));
 PRODUCTS.sort(function(a,b){return retailFruitGroup(a)-retailFruitGroup(b);});
+
+/* 12/13 21:00: 새 단위 상품은 별도 ID로 두어 과거 5개 묶음 장바구니·주문 내역을 보존한다. */
+var RETAIL_START_1214 = "2026-12-13 21:00";
+var RETAIL_NEW_1214 = [
+  {
+    "id": "strawberry-leftover-500-1214",
+    "name": "재고 딸기",
+    "unit": "500g · 1팩",
+    "price": 6000,
+    "grade": "C",
+    "pickupOnly": true,
+    "origin": "국내산",
+    "img": "strawberry",
+    "cats": [
+      "fruit",
+      "deal"
+    ],
+    "badges": [
+      [
+        "픽업 특가",
+        "hot"
+      ]
+    ],
+    "tags": [
+      "딸기",
+      "재고",
+      "픽업"
+    ],
+    "retailAvailableFrom": "2026-12-13 21:00"
+  },
+  {
+    "id": "strawberry-yanggu-1dan-1214",
+    "name": "양구 딸기",
+    "unit": "500g · 1단 · 1팩",
+    "price": 12800,
+    "grade": "A",
+    "origin": "강원 양구",
+    "img": "strawberry",
+    "cats": [
+      "fruit"
+    ],
+    "tags": [
+      "딸기",
+      "양구",
+      "1단"
+    ],
+    "retailAvailableFrom": "2026-12-13 21:00"
+  },
+  {
+    "id": "dragonfruit-white-single-1214",
+    "name": "화이트 용과",
+    "unit": "1개",
+    "price": 2000,
+    "origin": "베트남산",
+    "cats": [
+      "fruit"
+    ],
+    "tags": [
+      "용과",
+      "화이트용과",
+      "드래곤후르츠"
+    ],
+    "retailAvailableFrom": "2026-12-13 21:00"
+  }
+];
+PRODUCTS.forEach(function(p){
+  if (p.id === "dragonfruit-white-4-1127") {
+    p.retailHiddenFrom = RETAIL_START_1214;
+    p.retailHiddenUntil = "2099-12-31 23:59";
+  }
+  if (p.id === "strawberry-3x5") p.name = "행사 딸기 3×5";
+});
+PRODUCTS.push.apply(PRODUCTS, RETAIL_NEW_1214);
+var RETAIL_STRAWBERRY_ORDER_1214 = ["strawberry-leftover-500-1214","strawberry-3x5","strawberry-3x4-2dan","strawberry-chungju-500-1211","strawberry-hongcheon-1dan-1210","strawberry-yanggu-1dan-1214"];
+PRODUCTS.sort(function(a,b){
+  var group=retailFruitGroup(a)-retailFruitGroup(b);
+  if (group || retailFruitGroup(a)!==0) return group;
+  var ax=RETAIL_STRAWBERRY_ORDER_1214.indexOf(a.id), bx=RETAIL_STRAWBERRY_ORDER_1214.indexOf(b.id);
+  return (ax<0?999:ax)-(bx<0?999:bx);
+});
