@@ -316,6 +316,7 @@ var PRODUCTS = [
      badges:[["행사","hot"]], origin:"태국산", desc:"4개 한 세트 · 오늘 행사가", price:9900, tags:["망고"]}),
 
   /* 대봉감 4kg — 12/1(화) 세일 9,900원 (2026-11-30 밤 사장님). 예전 선물용 15,000원에서 내림 */
+  P({id:"daebong-10-1214", name:"대봉감", unit:"10개", cats:["fruit","deal"], img:"daebong", badges:[["특가","hot"]], price:7900, tags:["대봉감","대봉","감"]}),
   P({id:"daebong-gift", name:"대봉감", unit:"4kg", cats:["fruit","deal"], img:"daebong", grade:"A",
      badges:[["행사","hot"]], origin:"국내산", desc:"후숙해서 달달하게 드시는 대봉감 4kg 세일", price:9900, tags:["감"]}),
 
