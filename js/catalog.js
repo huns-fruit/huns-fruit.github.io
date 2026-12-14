@@ -1147,3 +1147,36 @@ PRODUCTS.sort(function(a,b){
   var ax=RETAIL_STRAWBERRY_ORDER_1214.indexOf(a.id), bx=RETAIL_STRAWBERRY_ORDER_1214.indexOf(b.id);
   return (ax<0?999:ax)-(bx<0?999:bx);
 });
+
+/* 12/14 저녁 가격표. 단위가 바뀐 사과와 한정 딸기는 기존 주문과 구분한다. */
+var RETAIL_EVENING_PRICES_1214 = {
+  "strawberry-3x5":7500,"strawberry-3x4-2dan":8500,
+  "tangerine-high-brix-m-1207":22800,"cabbage-yang-1":8500,
+  "daepa-gwan-1130":9900,"buchu":6000,"tangerine-dalgona":19800
+};
+PRODUCTS.forEach(function(p){
+  if (Object.prototype.hasOwnProperty.call(RETAIL_EVENING_PRICES_1214,p.id)) p.price=RETAIL_EVENING_PRICES_1214[p.id];
+  if (["strawberry-leftover-500-1214","strawberry-chungju-500-1211","apple-15"].indexOf(p.id)>=0) p.endsOnSale=true;
+});
+function insertEveningProduct1214(anchor,p){
+  var index=PRODUCTS.findIndex(function(x){return x.id===anchor;});
+  if(index<0) throw new Error("Evening catalog anchor missing: "+anchor);
+  PRODUCTS.splice(index+1,0,P(p));
+}
+insertEveningProduct1214("strawberry-chungju-500-1211",{
+  id:"strawberry-chungju-stock-3x4-1214", name:"충주 재고 딸기 3×4", unit:"500g · 1팩",
+  price:6000, origin:"충주", cats:["fruit","deal"], img:"strawberry", maxQty:2,
+  badges:[["주문당 2팩","hot"]], tags:["충주","딸기","재고"]
+});
+insertEveningProduct1214("strawberry-yanggu-1dan-1214",{
+  id:"strawberry-chiaksan-1214", name:"치악산 딸기", unit:"1팩",
+  price:9900, origin:"치악산 (국내산)", cats:["fruit"], tags:["치악산","딸기"]
+});
+insertEveningProduct1214("apple-15",{
+  id:"apple-andong-10-1214", name:"안동 부사사과", unit:"10개",
+  price:5900, origin:"안동", cats:["fruit"], img:"apple", grade:"normal", tags:["안동","사과","부사"]
+});
+insertEveningProduct1214("apple-10kg",{
+  id:"pear-singo-7-1214", name:"신고배", unit:"7개",
+  price:9900, origin:"국내산", cats:["fruit"], tags:["배","신고배"]
+});
