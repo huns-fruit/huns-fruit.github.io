@@ -963,6 +963,13 @@ function zoneInfo(){ return state.mode === "pickup" ? ZONES.pickup : ZONES[state
 var STRAWBERRY_ADDON_MIN = 15000;
 function isStrawberryProduct(p){ return !!p && (p.id === STRAWBERRY_BOX || String(p.id).indexOf("strawberry") === 0); }
 
+var STRAWBERRY_TIP = "받은 당일 섭취 권장";
+function strawberryCartNoticeHtml(){
+  if (!state.cart.some(function(line){ return isStrawberryProduct(byId(line.pid)); })) return "";
+  return '<div class="warn green"><b>🍓 딸기는 받은 당일에 드시는 걸 권장해요.</b><br>'
+    + '쉽게 무를 수 있으니 바로 드시지 않을 때는 냉장 보관해 주세요.</div>';
+}
+
 function deliveryRequirements(){
   var hasBox = false, otherTotal = 0, egg = 0;
   state.cart.forEach(function(line){
@@ -1175,6 +1182,7 @@ function rowAction(p){
 }
 function rowHtml(p){
   var sold = isSold(p);
+  var tip = isStrawberryProduct(p) ? STRAWBERRY_TIP : p.tip;
   var egg = isEggProduct(p);
   var badges = gradeChipHtml(p);
   var clb = clearanceOf(p.id);
@@ -1199,7 +1207,7 @@ function rowHtml(p){
     +   '<div class="mprice">' + price + stockBadgeHtml(p) + '</div>'
     +   (priceOf(p,0) < regularPriceOf(p,0) ? '<p class="business-price">사업자 가격 적용</p>' : '')
     +   pickupTagHtml(p)
-    +   (sold ? '' : (p.tip ? '<p class="tip">💡 ' + esc(p.tip) + '</p>' : ''))
+    +   (!sold && tip ? '<p class="tip">💡 ' + esc(tip) + '</p>' : '')
     +   (cmt ? '<div class="cmt">💬 사장님 · ' + esc(cmt) + '</div>' : '')
     + '</div>'
     + '<div class="mright">'
@@ -1263,6 +1271,7 @@ function dealCardHtml(p){
     +   (q ? '<span class="dcnt">' + q + '</span>' : '') + '</div>'
     + '<div class="dt"><h3>' + esc(p.name) + '</h3>'
     +   '<p>' + esc((p.origin ? p.origin + " · " : "") + p.unit) + '</p>'
+    +   (isStrawberryProduct(p) ? '<p>' + esc(STRAWBERRY_TIP) + '</p>' : '')
     +   (priceOf(p,0) < regularPriceOf(p,0) ? '<p class="business-price">사업자 가격 적용</p>' : '')
     +   (dcl && dcl.pickupOnly ? '<p>🏪 픽업 전용</p>' : '')
     +   '<div class="dprice">' + price + (dcl && dcl.pickupOnly ? stockBadgeHtml(p) : '') + '</div>' + pickupTagHtml(p) + '</div>'
@@ -1580,7 +1589,7 @@ function renderCart(){
   h += pickupOnlyCardHtml();
   h += pickupSavingCardHtml();
   h += slotBoxHtml();
-  h += '<div class="cartlist">';
+  h += '<div class="cartlist">' + strawberryCartNoticeHtml();
   for (var i=0;i<state.cart.length;i++) h += cartRowHtml(state.cart[i]);
   h += '</div>';
   h += '<button class="morebtn" id="moreBtn">+ 더 담으러 가기</button>';
@@ -2089,6 +2098,7 @@ function renderCheckout(){
 
   h += '<div class="band"></div>'
     + '<section class="csec"><h3><span class="sn">3</span>주문 메뉴 <span style="font-size:13px;color:#8F8F8F;font-weight:700">' + count() + '개</span></h3>'
+    + strawberryCartNoticeHtml()
     + '<div class="oitems">';
   for (var i=0;i<state.cart.length;i++){
     var l = state.cart[i], p = byId(l.pid), o = optOf(p, l.oi);
