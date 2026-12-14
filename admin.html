@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="css/admin.css?v=20261204-order-history">
 <link rel="stylesheet" href="css/business.css?v=20261208-business-invite">
 <link rel="stylesheet" href="css/inquiries.css?v=20261208-inquiry-v1">
+<link rel="stylesheet" href="css/purchase-wait.css?v=20261214-wait">
 </head>
 <body class="locked">
 
@@ -67,6 +68,7 @@
     <button data-tab="claims">📷 사진 접수 <span class="num" id="tabClaimNum">0</span></button>
     <button type="button" id="hq-admin" aria-haspopup="dialog" hidden>고객 문의</button>
     <button data-tab="products">🍎 상품·품절</button>
+    <button data-tab="wait" id="waitTabBtn" hidden>구매 대기 관리</button>
     <button data-tab="security" id="secTabBtn">🛡️ <span class="tl">주문 </span>보안 로그 <span class="num" id="tabSecNum" hidden>0</span></button>
     <button data-tab="push" id="pushTabBtn">📣 푸시<span class="tl"> 알림 관리</span></button>
   </div>
@@ -181,6 +183,16 @@
   <details class="secbox" id="secSettings"><summary>⚙️ 주문 보안 설정</summary><div id="secSetBody"></div></details>
 </main>
 
+<main id="tabWait" class="wait-admin" hidden>
+  <h2>구매 대기 관리</h2>
+  <p>상품·품절 메뉴에서 가격과 판매 가능 수량을 저장한 뒤 판매를 확정하세요.</p>
+  <div class="wait-actions">
+    <button class="morebtn" id="waitAdminRefresh" type="button">새로고침</button>
+    <button class="morebtn wait-primary" id="waitPublish" type="button">판매 확정</button>
+  </div>
+  <div id="waitAdminData" aria-live="polite"></div>
+</main>
+
 <main id="tabPush" hidden>
   <div class="sums pushsums" id="pushSums"></div>
   <p class="secmsg" id="pushMsgBar" hidden></p>
@@ -233,7 +245,9 @@
 <script src="js/catalog.js?v=20261214-evening"></script>
 <script src="js/business.js?v=20261208-business-product-price"></script>
 <script src="js/claim-flow.js?v=20261210-claim-safe"></script>
-<script src="js/admin.js?v=20261213-claimlite"></script>
+<script src="js/purchase-wait.js?v=20261214-wait"></script>
+<script src="js/admin.js?v=20261214-wait"></script>
 <script src="js/inquiries.js?v=20261208-inquiry-v1" defer></script>
 </body>
 </html>
+

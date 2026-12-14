@@ -2460,7 +2460,7 @@ function openPush(){
 
 /* ── 탭 ────────────────────────────────── */
 function setTab(t){
-  if (isStaff() && (t === "claims" || t === "security" || t === "push")) t = "orders";
+  if (isStaff() && (t === "claims" || t === "security" || t === "push" || t === "wait")) t = "orders";
   if (t !== "claims" && state.tab === "claims") $("#claimList").textContent = "";
   state.tab = t;
   $$("#tabs button").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-tab") === t); });
@@ -2469,10 +2469,12 @@ function setTab(t){
   $("#tabProducts").hidden = t !== "products";
   $("#tabSecurity").hidden = t !== "security";
   $("#tabPush").hidden = t !== "push";
+  $("#tabWait").hidden = t !== "wait";
   if (t === "orders") renderOrders();
   else if (t === "claims"){ renderClaims(); pullClaims(true); }
   else if (t === "security") openSecurity();
   else if (t === "push") openPush();
+  else if (t === "wait") PurchaseWaitAdmin.open();
   else renderProducts();
   window.scrollTo(0, 0);
 }
@@ -2881,6 +2883,10 @@ function applyRole(){
   if (sn) sn.hidden = !isStaff();
   if (an) an.hidden = isStaff();
   var st = $("#secTabBtn"); if (st) st.hidden = isStaff();     /* 보안 로그는 사장님 계정만 */
+  if (ROLE === "admin") sbRpc("purchase_wait_status",{}).then(function(r){
+    $("#waitTabBtn").hidden = ROLE !== "admin" || !r.enabled;
+  }).catch(function(){});
+  else $("#waitTabBtn").hidden = true;
   var pt = $("#pushTabBtn"); if (pt) pt.hidden = isStaff();    /* 푸시 알림도 사장님 계정만 */
 }
 
@@ -2991,6 +2997,7 @@ function bootAdmin(){
     });
   }
   unlockApp();
+  PurchaseWaitAdmin.bind();
   init();
 }
 function bindAuth(){
@@ -3019,3 +3026,4 @@ function authStart(){
 
 /* 로그인 확인부터 시작 — 인증 전에는 init() 이 돌지 않는다 */
 authStart();
+

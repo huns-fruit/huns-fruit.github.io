@@ -20,6 +20,7 @@
 <meta name="apple-mobile-web-app-title" content="훈이네">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="css/inquiries.css?v=20261208-inquiry-v1">
+<link rel="stylesheet" href="css/purchase-wait.css?v=20261214-wait">
 </head>
 <body>
 <div class="app">
@@ -62,6 +63,7 @@
   <a id="houParcelEntry" href="/parcel.html" hidden style="display:block;margin:9px 16px 0;padding:10px 12px;border-radius:9px;background:#23583a;color:white;text-align:center;text-decoration:none;font-weight:800">택배 가능 상품</a>
   <style>#houParcelEntry[hidden]{display:none}</style>
   <div class="mb" id="modeBanner"></div>
+  <button class="morebtn wait-history" id="waitHistory" type="button" hidden>구매 대기 내역</button>
 
   <!-- 오늘의 행사 — 사진·가격을 크게, 메뉴 목록 위에 (2026-11-23) -->
   <section class="deals" id="dealSec" hidden aria-label="오늘의 행사 상품"></section>
@@ -222,12 +224,18 @@
   <form method="dialog"><button class="cta" autofocus>확인</button></form>
 </dialog>
 
+<dialog id="waitDialog" class="wait-dialog" aria-labelledby="waitTitle">
+  <form method="dialog"><button class="wait-close" aria-label="구매 대기 창 닫기">닫기</button></form>
+  <h2 id="waitTitle">구매 대기</h2>
+  <div id="waitContent"></div>
+</dialog>
 <script src="https://js.tosspayments.com/v2/standard"></script>
 <script src="js/core.js?v=20261208-business-order-isolation"></script>
 <script src="js/catalog.js?v=20261214-evening"></script>
 <script src="js/business.js?v=20261208-business-product-price"></script>
 <script src="js/claim-flow.js?v=20261210-claim-safe"></script>
-<script src="js/shop.js?v=20261214-evening-tip"></script>
+<script src="js/purchase-wait.js?v=20261214-wait"></script>
+<script src="js/shop.js?v=20261214-wait"></script>
 <script src="js/parcel.js?v=20261211-parcel9-v2" defer></script>
 <script src="js/push.js?v=20261202-policy1" defer></script>
 
@@ -243,3 +251,4 @@ if(window.wcs) {
 <script src="js/inquiries.js?v=20261208-inquiry-v1" defer></script>
 </body>
 </html>
+

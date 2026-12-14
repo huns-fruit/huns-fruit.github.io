@@ -1,0 +1,26 @@
+.wait-history { margin: .6rem 1rem; }
+.wait-dialog {
+  width: min(92vw, 34rem);
+  max-height: 85dvh;
+  overflow: auto;
+  padding: 1.2rem;
+  border: 1px solid #dbe9e6;
+  border-radius: 1rem;
+  background: #fff;
+  color: #172e2a;
+}
+.wait-dialog::backdrop { background: #14262283; }
+.wait-dialog h2, .wait-admin h2 { margin: 0 0 .8rem; }
+.wait-close { float: right; min-height: 44px; padding: .25rem .65rem; }
+.wait-card { padding: .9rem; margin: .65rem 0; border: 1px solid #cee4df; border-radius: .75rem; background: #f7fcfb; }
+.wait-card p { margin: .35rem 0; }
+.wait-card li { margin: .3rem 0; }
+.wait-line { display: flex; gap: 1rem; align-items: center; justify-content: space-between; padding: .5rem 0; }
+.wait-line input, .wait-procure input { width: 5.3rem; padding: .45rem; border: 1px solid #a4c6be; border-radius: .4rem; }
+.wait-muted { color: #465e59; font-size: .9rem; }
+.wait-error { color: #962d25; }
+.wait-admin { padding: 1rem; }
+.wait-actions, .wait-metrics { display: flex; flex-wrap: wrap; gap: .65rem; }
+.wait-metrics p { margin: .5rem 0; padding: .65rem; background: #edf9f6; border-radius: .5rem; }
+.wait-primary { background: #116c65; color: #fff; }
+.wait-procure { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: .5rem; }

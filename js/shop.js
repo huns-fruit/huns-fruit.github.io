@@ -1011,6 +1011,7 @@ function meetMin(){
 }
 /* 주문 버튼이 잠긴 이유 (장바구니·주문서 공용) — 없으면 빈 문자열 */
 function blockReason(){
+  if (PurchaseWait.waiting()) return "가격·재고 확정 후 주문할 수 있어요";
   if (orderPaused()) return pauseUntilText() + "부터 주문할 수 있어요";
   if (state.mode === "delivery" && deliveryPaused()) return "배달 주문은 " + pauseUntilText() + "부터 가능해요";
   if (state.mode === "delivery" && weekendDeliveryOff()) return "배달 주문은 일요일 밤 9시부터 월요일 오전 예약으로 받아요 · 포장은 가능해요";
@@ -1112,6 +1113,12 @@ function renderMode(){
     b.setAttribute("aria-selected", on ? "true" : "false");
   });
   var el = $("#modeBanner");
+  if (PurchaseWait.waiting()){
+    var maintenance = $("#maintenanceNotice");
+    if (maintenance.open) maintenance.close();
+    el.innerHTML = PurchaseWait.banner();
+    return;
+  }
   if (state.mode === "pickup") {
     el.innerHTML = (pickupSameDayOrderable() ? '' : pickupClosedBannerHtml())
       + '<div class="banner pick">'
@@ -1144,7 +1151,7 @@ function renderMode(){
    7. 카테고리 · 메뉴 목록
    ──────────────────────────────────────────────── */
 function matches(p){
-  if (isSold(p)) return false;
+  if (isSold(p) && !(PurchaseWait.enabled() && productAvailable(p) && (ov(p.id).soldout === true || ov(p.id).stock === 0))) return false;
   if (state.filter !== "all" && p.cats.indexOf(state.filter) < 0
       && !(state.filter === "deal" && clearanceOf(p.id) && clearanceOf(p.id).deal)) return false;
   var q = state.q.trim().toLowerCase();
@@ -1194,7 +1201,9 @@ function rowHtml(p){
   var price = p.opts
     ? money(fromPrice(p)) + '원<span class="from">부터</span>'
     : money(priceOf(p, 0)) + '원';
-  if (clb && clb.was && !p.opts) price = '<s class="was">' + money(clb.was) + '원</s> ' + price;
+  var waiting = PurchaseWait.waiting();
+  if (waiting) price = "가격 확정 전";
+  if (!waiting && clb && clb.was && !p.opts) price = '<s class="was">' + money(clb.was) + '원</s> ' + price;
   var cmt = commentOf(p);
   return '<article class="mrow' + (sold ? ' sold' : '') + '" data-id="' + p.id + '">'
     + '<div class="mleft">'
@@ -1204,16 +1213,18 @@ function rowHtml(p){
     +   ((egg || p.id === STRAWBERRY_BOX || p.id === APPLE_DEAL_ID) && (egg || p.desc)
           ? '<p class="mdesc">' + esc(egg ? EGG_MIN_NOTE : p.desc) + '</p>' : '')
     +   (isPickupOnly(p, 0) ? '<p class="mdesc">🏪 ' + pickupOnlyWhy(p, 0) + '</p>' : '')
-    +   '<div class="mprice">' + price + stockBadgeHtml(p) + '</div>'
-    +   (priceOf(p,0) < regularPriceOf(p,0) ? '<p class="business-price">사업자 가격 적용</p>' : '')
-    +   pickupTagHtml(p)
+    +   '<div class="mprice">' + price + (waiting ? '' : stockBadgeHtml(p)) + '</div>'
+    +   (!waiting && priceOf(p,0) < regularPriceOf(p,0) ? '<p class="business-price">사업자 가격 적용</p>' : '')
+    +   (waiting ? "" : pickupTagHtml(p))
     +   (!sold && tip ? '<p class="tip">💡 ' + esc(tip) + '</p>' : '')
     +   (cmt ? '<div class="cmt">💬 사장님 · ' + esc(cmt) + '</div>' : '')
     + '</div>'
     + '<div class="mright">'
     +   '<div class="mimg">' + thumb(p) + (sold ? '<span class="soldtag">품절</span>' : '')
     +     (!sold && p.opts && qtyOf(p.id) ? '<span class="mcnt">' + qtyOf(p.id) + '</span>' : '') + '</div>'
-    +   (sold ? '<button class="madd sold" disabled aria-label="' + esc(p.name) + ' 품절">품절</button>' : rowAction(p))
+    +   (sold && PurchaseWait.enabled() && productAvailable(p)
+          ? '<button class="madd" data-wait-restock="' + esc(p.id) + '">입고 알림 신청</button>'
+          : sold ? '<button class="madd sold" disabled aria-label="' + esc(p.name) + ' 품절">품절</button>' : rowAction(p))
     + '</div>'
     + '</article>';
 }
@@ -1281,6 +1292,7 @@ function dealCardHtml(p){
 function renderDeals(){
   var sec = $("#dealSec");
   if (!sec) return;
+  if (PurchaseWait.waiting()){ sec.hidden=true; sec.innerHTML=""; return; }
   if (state.q.trim() || state.filter !== "all"){ sec.hidden = true; sec.innerHTML = ""; return; }
   var list = dealProducts().filter(function(p){ return !isSold(p); });
   if (!list.length){ sec.hidden = true; sec.innerHTML = ""; return; }
@@ -1314,6 +1326,7 @@ function dealTimerText(){
    8. 담기 · 수량
    ──────────────────────────────────────────────── */
 function add(pid, oi, qty){
+  if (PurchaseWait.addDraft(pid, oi, qty)) return;
   var p = byId(pid);
   if (!p) return;
   oi = oi || 0;
@@ -1346,12 +1359,14 @@ function setQty(key, delta){
   for (var i=0;i<state.cart.length;i++){
     var l = state.cart[i];
     if (lineKey(l) === key){
-      var stockIssue = delta > 0 && stockLimitIssue(byId(l.pid), delta);
+      var waiting = PurchaseWait.waiting();
+      if (waiting && l.qty + delta > 20) return;
+      var stockIssue = !waiting && delta > 0 && stockLimitIssue(byId(l.pid), delta);
       if (stockIssue){
         toast(stockIssue);
         return;
       }
-      var qtyIssue = delta > 0 && maxQtyIssue(byId(l.pid), delta);
+      var qtyIssue = !waiting && delta > 0 && maxQtyIssue(byId(l.pid), delta);
       if (qtyIssue){
         toast(qtyIssue);
         return;
@@ -1388,7 +1403,7 @@ function renderBar(){
   document.body.classList.toggle("hasbar", show);
   if (!show) return;
   $("#cbBadge").textContent = n;
-  $("#cbAmt").textContent = money(payable()) + "원";
+  $("#cbAmt").textContent = PurchaseWait.waiting() ? "가격 확정 전" : money(payable()) + "원";
 }
 
 /* ────────────────────────────────────────────────
@@ -1418,7 +1433,7 @@ function cartRowHtml(l){
     +   (isEggProduct(p) ? '<div class="op">' + esc(EGG_MIN_NOTE) + '</div>' : '')
     +   (isPickupOnly(p, l.oi) ? '<div class="op">🏪 ' + pickupOnlyWhy(p, l.oi) + '</div>' : '')
     +   (maxQtyOf(p) ? '<div class="op">1주문 최대 ' + maxQtyOf(p) + unitWord(p) + '까지</div>' : '')
-    +   '<div class="pr"><b>' + money(linePrice(l) * l.qty) + '원</b>'
+    +   '<div class="pr"><b>' + (PurchaseWait.waiting() ? '가격 확정 전' : money(linePrice(l) * l.qty) + '원') + '</b>'
     +     '<button class="del" data-rm="' + k + '">삭제</button>'
     +     '<span class="stp">'
     +       '<button data-dec="' + k + '" aria-label="수량 줄이기">−</button>'
@@ -1566,6 +1581,12 @@ function sumRowsHtml(){
 function renderCart(){
   if (state.view !== "cart") return;
   var body = $("#cartBody"), btn = $("#toCheckout");
+  if (PurchaseWait.waiting()){
+    body.innerHTML = PurchaseWait.cartHtml();
+    btn.disabled = !state.cart.length;
+    btn.textContent = "구매 대기 신청";
+    return;
+  }
   if (!state.cart.length){
     body.innerHTML = modeSegHtml()
       + '<div class="cartempty"><span class="em">🧺</span><b>장바구니가 비어 있어요</b>오늘 특가부터 담아 보세요.</div>'
@@ -1624,7 +1645,7 @@ function openOpt(pid){
 }
 function renderOpt(){
   var o = state.opt; if (!o) return;
-  var p = byId(o.pid);
+  var p = byId(o.pid), waiting = PurchaseWait.waiting();
   $("#optTitle").textContent = p.name;
   var h = '<div class="optprod"><div class="th">' + thumb(p) + '</div>'
     + '<div><p class="og">' + esc(p.origin || "") + '</p><h4>' + esc(p.name) + '</h4>'
@@ -1636,15 +1657,15 @@ function renderOpt(){
     h += '<button class="obtn' + (i===o.oi ? ' on' : '') + '" data-oi="' + i + '" role="radio" aria-checked="' + (i===o.oi) + '">'
       + '<span class="rad"></span>'
       + '<span class="ol">' + esc(op.label) + gradeChipHtml(p, i, true) + (op.sub ? '<span class="os">' + esc(op.sub) + '</span>' : '') + '</span>'
-      + '<span class="op">' + money(priceOf(p, i)) + '원</span></button>';
+      + '<span class="op">' + (waiting ? '가격 확정 전' : money(priceOf(p, i)) + '원') + '</span></button>';
   }
   h += '</div>';
-  h += '<div class="qrow"><span class="ql">수량</span><span class="qu">' + money(priceOf(p, o.oi)) + '원 / 개</span>'
+  h += '<div class="qrow"><span class="ql">수량</span><span class="qu">' + (waiting ? '가격 확정 전' : money(priceOf(p, o.oi)) + '원 / 개') + '</span>'
     + '<span class="qstp"><button id="optMinus" aria-label="수량 줄이기">−</button><b id="optQty">' + o.qty + '</b>'
     + '<button id="optPlus" aria-label="수량 늘리기">+</button></span></div>';
   if (p.warn) h += '<div class="warn">' + esc(p.warn) + '</div>';
   $("#optBody").innerHTML = h;
-  $("#optAdd").textContent = money(priceOf(p, o.oi) * o.qty) + "원 담기";
+  $("#optAdd").textContent = waiting ? "희망 상품 담기" : money(priceOf(p, o.oi) * o.qty) + "원 담기";
   $("#optAdd").disabled = false;
 }
 function openSheet(){
@@ -1965,6 +1986,7 @@ function showView(v){
 function openCart(){ showView("cart"); renderCart(); window.scrollTo(0,0); }
 function goCheckout(){
   if (!state.cart.length) return;
+  if (PurchaseWait.waiting()){ PurchaseWait.draftCart(); return; }
   showView("checkout");
   renderCheckout();
   window.scrollTo(0,0);
@@ -2275,6 +2297,7 @@ function maintCheck(){
 async function pay(){
   if (checkingStock || sendingOrder || state.view !== "checkout") return;
   if (!state.cart.length){ toast("장바구니가 비어 있어요"); return; }
+  if (PurchaseWait.waiting()){ openCart(); PurchaseWait.draftCart(); return; }
   if (orderPaused()){ toast(orderPauseMsg()); updatePayBtn(); return; }
   if (state.mode === "delivery" && deliveryPaused()){ toast(delivPauseMsg()); updatePayBtn(); return; }
   if (state.mode === "delivery" && weekendDeliveryOff()){ toast("일요일은 배달을 쉬어요 · 밤 9시부터 월요일 배달 예약을 받아요 · 포장 주문은 가능해요"); updatePayBtn(); return; }
@@ -2351,7 +2374,7 @@ async function pay(){
   }
 
   /* 카드·간편결제 → 토스페이먼츠 결제창. 주문은 결제창에서 돌아온 뒤(정식 오픈 시 결제 승인 후) 접수한다. */
-  if (f.pay === "card" && (!CARD_PAYMENT_ENABLED || businessCheckout())){ f.pay = PAY_ONLY; renderCheckout(); toast("현재 이 주문은 무통장입금으로 가능해요. 주문 내용을 다시 확인해 주세요."); return; }
+  if (f.pay === "card" && (!CARD_PAYMENT_ENABLED || businessCheckout() || PurchaseWait.linked())){ f.pay = PAY_ONLY; renderCheckout(); toast("현재 이 주문은 무통장입금으로 가능해요. 주문 내용을 다시 확인해 주세요."); return; }
   if (f.pay === "card"){
     var cb = $("#payBtn");
     cb.disabled = true;
@@ -2412,13 +2435,29 @@ async function pay(){
   if (businessToken) ord.businessPricing = true;
   sendingOrder = true;
   var sent;
-  try { sent = await pushOrder(ord, businessToken); }
+  try {
+    var checkoutSnapshot = JSON.stringify([state.cart,state.mode,state.zone,payable()]);
+    try { Object.assign(ord,await PurchaseWait.orderFields()); }
+    catch(e){
+      if (!failedOrder || failedOrder.key !== sendKey || !failedOrder.waitProof){
+        toast("구매 대기 가격과 재고를 다시 확인해 주세요");
+        return;
+      }
+      // An unknown result is retried with the same existing order number and proof.
+      Object.assign(ord,failedOrder.waitProof);
+    }
+    if (checkoutSnapshot !== JSON.stringify([state.cart,state.mode,state.zone,payable()])) return;
+    sent = await pushOrder(ord, businessToken);
+  }
   catch(e){ sent = {ok:false, code:"network"}; }
-  finally { sendingOrder = false; }
+  finally { sendingOrder = false; if (state.view === "checkout") updatePayBtn(); }
+  var waitProof = ord.purchaseWaitId ? {purchaseWaitId:ord.purchaseWaitId,purchaseWaitKey:ord.purchaseWaitKey} : null;
+  delete ord.purchaseWaitId;
+  delete ord.purchaseWaitKey;
   delete ord.stockHint;          /* 이 기기에 저장하는 주문에는 남기지 않는다 */
   if (!sent.ok){
     if (sent.code === "network"){
-      failedOrder = { key: sendKey, no: no };     /* 같은 내용으로 다시 누르면 같은 번호로 → 서버가 '이미 접수됨'으로 처리 */
+      failedOrder = { key: sendKey, no: no, waitProof: waitProof };     /* 같은 내용으로 다시 누르면 같은 번호로 → 서버가 '이미 접수됨'으로 처리 */
       if (state.view === "checkout") updatePayBtn();
       alert("주문 접수 여부를 아직 확인하지 못했어요.\n인터넷 연결을 확인하고 '주문하기'를 다시 눌러 주세요.\n계속 안 되면 가게로 전화 주세요: " + STORE.tel);
       return;
@@ -2455,6 +2494,7 @@ async function pay(){
     ord.deliveryDate = sent.deliveryDate; ord.slot = sent.slot; ord.slotLabel = sent.slotLabel; ord.eta = sent.slotLabel;
   }
   failedOrder = null;
+  PurchaseWait.clearOrder();
   state.order = ord;
   state.orders.unshift(ord);
   rememberMyOrder(ord.no);
@@ -2881,6 +2921,7 @@ function init(){
   renderReorder();
   maintCheck();
   bind();
+  PurchaseWait.bind();
   /* 토스페이먼츠 결제창에서 돌아온 화면이면 그 안내를 보여 준다 */
   tossReturn();
   /* 사장님 페이지에서 가격·품절·주문 상태를 바꾸면 이 화면도 바로 바뀜 */
@@ -2959,3 +3000,4 @@ function init(){
 
 init();
 if (typeof Business !== "undefined") Business.mountCustomer(renderAll);
+

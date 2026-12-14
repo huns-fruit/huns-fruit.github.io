@@ -7,6 +7,7 @@
 // 배포: supabase functions deploy push-send --no-verify-jwt   (인증은 아래에서 직접 확인)
 import webpush from "npm:web-push@3.6.7";
 import { runSend } from "./core.js";
+import { runPurchaseWait } from "./purchase-wait.js";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -39,6 +40,15 @@ Deno.serve(async (req) => {
   let body: Record<string, unknown> = {};
   try { body = await req.json(); } catch { /* 빈 본문 */ }
 
+  if (body.mode === "purchase-wait") {
+    const secret = Deno.env.get("PUSH_CRON_SECRET");
+    if (!secret || req.headers.get("x-cron-secret") !== secret) return json(401, {ok:false});
+    const mode = Deno.env.get("PURCHASE_WAIT_PUSH_MODE");
+    if (mode !== "dry-run" && mode !== "live") return json(200,{ok:true,disabled:true});
+    const jobs = await runPurchaseWait(deps,mode);
+    return json(200,{ok:true,jobs});
+  }
+
   // 2) 예약 발송 (pg_cron)
   if (body.mode === "cron") {
     const secret = Deno.env.get("PUSH_CRON_SECRET");
@@ -64,3 +74,4 @@ Deno.serve(async (req) => {
     return json(500, { ok: false, code: "send_failed", error: String((e as Error).message || e).slice(0, 200) });
   }
 });
+
