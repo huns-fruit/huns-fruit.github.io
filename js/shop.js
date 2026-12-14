@@ -1065,7 +1065,7 @@ function save(){
    딸기(2026-11-25) · 안동 부사사과 15개/10kg/A급 10kg(2026-11-26) */
 var LEGACY_SPLITS = {
   strawberry: ["strawberry-4x5", "strawberry-3x5", "strawberry-3x4"],
-  apple: ["apple-15", "apple-10kg", "apple-a-10kg"]
+  apple: ["apple-andong-10-1214", "apple-10kg", "apple-a-10kg"]
 };
 function migrateLegacyStrawberryLine(line){
   var ids = line && LEGACY_SPLITS[line.pid];
