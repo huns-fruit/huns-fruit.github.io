@@ -41,7 +41,7 @@ const contentTypes = {'.js':'text/javascript','.html':'text/html','.css':'text/c
       else if (fn==='purchase_wait_publish'){
         if(failPublish){status=500; data={};}
         else data={day:'2026-12-14',confirmed:2};
-      } else if (fn==='place_order') data={ok:true,code:'ok',notified:true};
+      } else if (fn==='place_order') data={ok:true,code:'ok',no:body.p_order.no,notified:true};
       else if (fn==='get_customer_order_statuses' || fn==='retail_orders') data=[];
       return route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
     });
@@ -104,15 +104,16 @@ const contentTypes = {'.js':'text/javascript','.html':'text/html','.css':'text/c
     await page.clock.setFixedTime(new Date('2026-12-14T12:05:00Z'));
     await page.evaluate(()=>{
       PurchaseWait.clearOrder();
-      state.cart=[{pid:"daepa",oi:0,qty:10}];
+      state.cart=[{pid:"daepa",oi:0,qty:20}];
       state.mode="pickup";
       openCart();
     });
     await page.locator('#toCheckout').click();
     await page.locator('#ckName').fill('가상 고객');
     await page.locator('#ckPhone').fill('01000000001');
+    await page.locator('#agreeCk').check();
     await page.locator('#payBtn').click();
-    await page.locator('#viewDone').waitFor();
+    try { await page.locator('#viewDone').waitFor({timeout:5000}); } catch(e){ console.log({toast:await page.locator('#toast').textContent(),errors,calls:calls.map(c=>c[0])}); throw e; }
     const ordinary=calls.filter(([fn])=>fn==='place_order');
     assert.equal(ordinary.length,1);
     assert.equal(ordinary[0][1].p_order.mode,'pickup');
