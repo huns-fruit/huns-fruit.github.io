@@ -1180,3 +1180,12 @@ insertEveningProduct1214("apple-10kg",{
   id:"pear-singo-7-1214", name:"신고배", unit:"7개",
   price:9900, origin:"국내산", cats:["fruit"], tags:["배","신고배"]
 });
+
+/* 2026-12-15 단구점 야간 카탈로그 */
+(function(){
+ var patch={"strawberry-3x5":{price:6900},"strawberry-3x4-2dan":{price:7900},"strawberry-schi-1kg":{price:19800},"tangerine-home-2l":{name:"행사용 감귤",price:9900,endsOnSale:false},"hallabong-3kg-8-1209":{unit:"3kg · 8~11수"},"goldkiwi-local-12":{endsOnSale:true},"cafe-grapefruit-case-1211":{price:40000}};
+ Object.keys(patch).forEach(function(id){var product=PRODUCTS.find(function(p){return p.id===id;});if(!product) throw new Error("Missing catalog item: "+id);Object.assign(product,patch[id]);});
+ var additions=[{"id":"cafe-strawberry-2kg-3x5-5box-1215","name":"카페용 딸기 3×5","unit":"2kg × 5박스 · 총 10kg","price":120000,"cats":["cafe-box","fruit"],"tags":["카페용","딸기","묶음","3x5"]},{"id":"cafe-strawberry-1kg-4x5-5box-1215","name":"카페용 딸기 4×5","unit":"1kg × 5박스 · 총 5kg","price":90000,"cats":["cafe-box","fruit"],"tags":["카페용","딸기","묶음","4x5"]},{"id":"cherry-chile-1pack-1215","name":"체리","unit":"1팩","origin":"칠레산","price":13800,"cats":["fruit"],"tags":["체리"]},{"id":"tangerine-haetbit-s-5kg-1215","name":"햇빛 감귤","unit":"5kg · S","price":25000,"cats":["fruit"],"tags":["햇빛","귤","감귤"]},{"id":"goldkiwi-local-10-1215","name":"국내산 골드키위","unit":"10알","price":5900,"origin":"국내산","img":"kiwi","cats":["fruit"],"tags":["골드키위","키위"]},{"id":"green-kiwi-box-10kg-1215","name":"국내산 참다래(그린)","unit":"10kg · 약 130~150과","price":15000,"origin":"국내산","pickupOnly":true,"img":"assets/img/green-kiwi-box-1215.jpg","tip":"아직 단단해요. 후숙해서 드세요. 업체용으로 추천해요.","cats":["fruit","cafe-box"],"tags":["참다래","그린키위","후숙"]}];
+ var anchor=["strawberry-chiaksan-1214","strawberry-chiaksan-1214","strawberry-schi-1kg","tangerine-high-brix-m-1207","goldkiwi-local-12","greenkiwi"];
+ for(var i=additions.length-1;i>=0;i--){var n=PRODUCTS.findIndex(function(p){return p.id===anchor[i];});if(n<0) throw new Error("Missing catalog anchor: "+anchor[i]);PRODUCTS.splice(n+1,0,P(additions[i]));}
+})();
