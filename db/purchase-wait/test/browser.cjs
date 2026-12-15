@@ -11,6 +11,7 @@ const contentTypes = {'.js':'text/javascript','.html':'text/html','.css':'text/c
     const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
     const errors=[], calls=[];
     const catalog={items:{daepa:{stock:20},mu:{stock:0,soldout:true}},updatedAt:2000000000000};
+    let rejectCapacity=true;
     let config={enabled:true,delivery:true,pickup:false}, saved=[], failPublish=false;
     const requestId='00000000-0000-4000-8000-000000000001';
     await context.route('**/*',async route=>{
@@ -41,7 +42,10 @@ const contentTypes = {'.js':'text/javascript','.html':'text/html','.css':'text/c
       else if (fn==='purchase_wait_publish'){
         if(failPublish){status=500; data={};}
         else data={day:'2026-12-14',confirmed:2};
-      } else if (fn==='place_order') data={ok:true,code:'ok',no:body.p_order.no,notified:true};
+      } else if (fn==='place_order') {
+        data=rejectCapacity ? {ok:false,code:'delivery_capacity',msg:'해당 날짜 배달이 마감됐어요'}
+          : {ok:true,code:'ok',no:body.p_order.no,notified:true};
+      }
       else if (fn==='get_customer_order_statuses' || fn==='retail_orders') data=[];
       return route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
     });
@@ -112,10 +116,15 @@ const contentTypes = {'.js':'text/javascript','.html':'text/html','.css':'text/c
     await page.locator('#ckName').fill('가상 고객');
     await page.locator('#ckPhone').fill('01000000001');
     await page.locator('#agreeCk').check();
+    const [capacityDialog]=await Promise.all([page.waitForEvent('dialog'),page.locator('#payBtn').click()]);
+    assert.match(capacityDialog.message(),/^해당 날짜 배달이 마감됐어요/);
+    assert.equal(calls.filter(([fn])=>fn==='place_order').length,1);
+    assert.equal(await page.locator('#viewDone').isVisible(),false);
+    rejectCapacity=false;
     await page.locator('#payBtn').click();
     try { await page.locator('#viewDone').waitFor({timeout:5000}); } catch(e){ console.log({toast:await page.locator('#toast').textContent(),errors,calls:calls.map(c=>c[0])}); throw e; }
     const ordinary=calls.filter(([fn])=>fn==='place_order');
-    assert.equal(ordinary.length,1);
+    assert.equal(ordinary.length,2);
     assert.equal(ordinary[0][1].p_order.mode,'pickup');
     assert.equal(ordinary[0][1].p_order.purchaseWaitId,undefined);
     console.log('PASS Sunday delivery restriction and 17:59 existing path; simulated ordinary order RPC');
