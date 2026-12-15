@@ -1157,7 +1157,7 @@ function renderMode(){
    7. 카테고리 · 메뉴 목록
    ──────────────────────────────────────────────── */
 function matches(p){
-  if (isSold(p) && !(PurchaseWait.enabled() && productAvailable(p) && (ov(p.id).soldout === true || ov(p.id).stock === 0))) return false;
+  if (isSold(p)) return false;
   if (state.filter !== "all" && p.cats.indexOf(state.filter) < 0
       && !(state.filter === "deal" && clearanceOf(p.id) && clearanceOf(p.id).deal)) return false;
   var q = state.q.trim().toLowerCase();
