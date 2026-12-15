@@ -412,7 +412,9 @@ function kstDate(){
   var d = new Date();
   return new Date(d.getTime() + d.getTimezoneOffset() * 60000 + 9 * 3600000);
 }
-function deliveryClosed(){ return kstDate().getHours() >= 12; }
+function cleaningDeliveryDay(){ return todayStr() === "2026-12-15"; }
+function deliveryCutoffLabel(){ return cleaningDeliveryDay() ? "오전 7시" : "낮 12시"; }
+function deliveryClosed(){ return kstDate().getHours() >= (cleaningDeliveryDay() ? 7 : 12); }
 /* 오후 8시~9시(한국 시간)는 사장님이 내일 팔 상품 가격을 고치는 시간 — 배달·포장 모두 주문을 받지 않는다 (2026-11-27 사장님 지시).
    9시가 되면 바뀐 가격으로 다시 주문을 받는다.
    하루만 9시 30분까지 늘려야 하면 PAUSE_EXTEND_DAY 에 그날 날짜("2026-11-27" 꼴)를 넣는다 (지난 11/27 연장은 비움). */
@@ -492,19 +494,19 @@ function pickupSlots(){
   return list;
 }
 function closedMsg(){
-  return "오늘 당일 배달은 낮 12시에 마감되었어요. 지금 주문하시면 " + nextDeliveryMorningWord() + " 순차 배달로 접수됩니다. ("
+  return "오늘 당일 배달은 " + deliveryCutoffLabel() + "에 마감되었어요. 지금 주문하시면 " + nextDeliveryMorningWord() + " 순차 배달로 접수됩니다. ("
     + (pickupOpenNow() ? "매장 포장은 " + pickupHoursNow() + " 안에서 지금도 가능해요"
                        : "매장 포장은 영업시간 " + pickupHoursNow() + "에 가능해요") + ")";
 }
 function deliveryClosedBannerHtml(){
   return '<div class="banner closed" id="closedBanner">'
-    + '<b><span class="bn-ico">⏰</span>오늘 배달은 낮 12시에 마감됐어요</b>'
+    + '<b><span class="bn-ico">⏰</span>오늘 배달은 ' + deliveryCutoffLabel() + '에 마감됐어요</b>'
     + '<small>' + closedMsg() + '</small>'
     + '<div class="chips"><button data-mode="pickup">🏪 포장으로 바꾸기</button></div></div>';
 }
 function deliveryClosedNote(pad){
   return '<div class="banner closed" style="margin:' + (pad ? '12px 0 0' : '10px 16px 0') + '">'
-    + '<b><span class="bn-ico">⏰</span>낮 12시 마감 · ' + nextDeliveryMorningWord() + ' 순차 배달로 접수돼요</b>'
+    + '<b><span class="bn-ico">⏰</span>' + deliveryCutoffLabel() + ' 마감 · ' + nextDeliveryMorningWord() + ' 순차 배달로 접수돼요</b>'
     + '<small>' + closedMsg() + '</small>'
     + '<div class="chips"><button data-mode="pickup">🏪 포장으로 바꾸기</button></div></div>';
 }
@@ -1107,6 +1109,10 @@ function load(){
    6. 배달 / 포장 탭 · 안내 배너
    ──────────────────────────────────────────────── */
 function renderMode(){
+  var cutoffLabel = deliveryCutoffLabel();
+  var f = $("#heroDeliveryCutoff"), detail = $("#footerDeliveryCutoff");
+  if (f) f.textContent = cutoffLabel + " 마감";
+  if (detail) detail.textContent = "배달 " + cutoffLabel;
   $$("#modeTabs button").forEach(function(b){
     var on = b.getAttribute("data-mode") === state.mode;
     b.classList.toggle("on", on);
@@ -2982,7 +2988,7 @@ function init(){
     var endedTodayPickup = wasPickupSameDay && !psd;
     wasClosed = c; wasPickupOpen = po; wasPickupSameDay = psd;
     renderAll();
-    if (c && state.mode === "delivery" && !businessDelivery()) toast("낮 12시가 지나 오늘 배달이 마감됐어요 · 포장은 " + (pickupOpenNow() ? pickupHoursNow() + " 안에서 가능해요" : (pickupSameDayOrderable() ? "오늘 오후 픽업 예약이 가능해요" : pickupNext().when + "부터 가능해요")));
+    if (c && state.mode === "delivery" && !businessDelivery()) toast(deliveryCutoffLabel() + "가 지나 오늘 배달이 마감됐어요 · 포장은 " + (pickupOpenNow() ? pickupHoursNow() + " 안에서 가능해요" : (pickupSameDayOrderable() ? "오늘 오후 픽업 예약이 가능해요" : pickupNext().when + "부터 가능해요")));
     if (state.mode === "pickup" && startedTodayPickup) toast("오늘 픽업 주문 접수가 시작됐어요 · 오늘 오후 픽업을 선택할 수 있어요");
     else if (state.mode === "pickup" && endedTodayPickup) toast("오늘 픽업 주문이 마감됐어요 · " + pickupNext().label + "으로 예약돼요");
   }, 30000);
@@ -3000,4 +3006,3 @@ function init(){
 
 init();
 if (typeof Business !== "undefined") Business.mountCustomer(renderAll);
-
