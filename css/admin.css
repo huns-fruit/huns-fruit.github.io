@@ -14,8 +14,8 @@
 .open.off{background:#F1F1F1;color:#8F8F8F}
 .open.off::before{background:#BDBDBD}
 .shoplink{display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--line);font-size:12px;font-weight:800;color:var(--ink2);text-decoration:none;background:#fff}
-.tabs{display:flex;gap:4px;padding:0 12px 10px}
-.tabs button{flex:1 1 0;min-width:0;height:46px;border-radius:10px;background:var(--bg);font-size:13.5px;font-weight:800;color:var(--ink3);letter-spacing:-.4px;display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;padding:0 12px 10px}
+.tabs button{flex:1 0 auto;min-height:42px;padding:0 8px;border-radius:10px;background:var(--bg);font-size:13.5px;font-weight:800;color:var(--ink3);letter-spacing:-.4px;display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
 .tabs button.on{background:var(--mint);color:#fff}
 .tabs .num{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#fff;color:var(--mint-d);font-size:11.5px;font-weight:800}
 .tabs button.on .num{background:rgba(255,255,255,.25);color:#fff}
@@ -365,7 +365,6 @@ body.staff #tabOrders .sums{grid-template-columns:repeat(2,1fr)}
 .blkrow button{margin-left:auto;height:32px;padding:0 11px;border-radius:8px;border:1.5px solid #E4E6E8;background:#fff;font-size:12px;font-weight:800}
 
 /* ── 주문 보안 로그 (2026-12-01) ── */
-@media (max-width:520px){ .tabs button{font-size:12.5px;letter-spacing:-.6px} .tabs .tl{display:none} }
 .secsums{grid-template-columns:repeat(4,1fr)}
 .sum.red b{color:#B42318}
 .secq{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:8px;padding:12px 16px 0;align-items:end}
@@ -459,9 +458,3 @@ body.staff #tabOrders .sums{grid-template-columns:repeat(2,1fr)}
 .pcbtns{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:10px}
 .pcbtns .cxno{border:1.5px solid #DDE1E4;background:#fff;color:var(--ink2)}
 .pfhelp{font-size:12px;font-weight:700;color:var(--ink3);line-height:1.45}
-/* 탭이 6개가 되어 좁은 화면에서는 옆으로 밀어서 본다 */
-@media (max-width:600px){
-  .tabs{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
-  .tabs::-webkit-scrollbar{display:none}
-  .tabs button{flex:1 0 auto;padding:0 10px}
-}
