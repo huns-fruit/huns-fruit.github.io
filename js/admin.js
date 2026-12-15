@@ -476,7 +476,7 @@ var RING_MS      = 12000;               /* 접수 확인 전 반복 간격 */
 var ALARM_WINDOW = 30 * 60 * 1000;      /* 이보다 오래된 미확인 주문은 조용히 지나간다 */
 var alarm = {
   on: false, seeded: false, ack: {}, pending: {}, ctx: null, sig: "",
-  timer: null, lastRing: 0, titleTimer: null, baseTitle: document.title
+  timer: null, voiceTimer: null, lastRing: 0, titleTimer: null, baseTitle: document.title
 };
 var keepWanted = false, wakeLock = null;
 
@@ -488,8 +488,28 @@ function alarmRead(){
     if (d.ack && typeof d.ack === "object") alarm.ack = d.ack;
   } catch(e){}
 }
+/* Acknowledgements are monotonic across tabs sharing this browser storage. */
+function mergeAlarmAck(){
+  var shared;
+  try { shared = (JSON.parse(localStorage.getItem(ALARM_KEY) || "{}") || {}).ack; } catch(e){}
+  if (!shared || typeof shared !== "object") return false;
+  var changed = false;
+  Object.keys(shared).forEach(function(no){
+    if (!Object.prototype.hasOwnProperty.call(shared, no)) return;
+    var at = Number(shared[no]);
+    if (!Number.isFinite(at) || at <= 0 || no === "__proto__") return;
+    if (at > (Number(alarm.ack[no]) || 0)) alarm.ack[no] = at;
+    if (alarm.pending[no]){
+      delete alarm.pending[no];
+      changed = true;
+    }
+  });
+  if (changed && !pendingNos().length) stopVoice();
+  return changed;
+}
 function alarmSave(){
   try {
+    mergeAlarmAck();
     var ack = alarm.ack, keys = Object.keys(ack);
     if (keys.length > 200){
       keys.sort(function(a, b){ return (ack[b] || 0) - (ack[a] || 0); });
@@ -548,7 +568,7 @@ function playChime(pairs){
   alarm.lastRing = now;
   var ctx = alarm.ctx;
   if (ctx.state === "suspended" && ctx.resume){
-    ctx.resume().then(function(){ bellPattern(pairs); }).catch(function(){});
+    ctx.resume().then(function(){ if (alarm.on && (pairs === 1 || pendingNos().length)) bellPattern(pairs); }).catch(function(){});
   } else {
     bellPattern(pairs);
   }
@@ -567,6 +587,8 @@ function sayOrder(){
   } catch(e){}          /* 음성 미지원 브라우저에서도 벨소리는 그대로 울린다 */
 }
 function stopVoice(){
+  if (alarm.voiceTimer !== null) clearTimeout(alarm.voiceTimer);
+  alarm.voiceTimer = null;
   try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch(e){}
 }
 
@@ -654,7 +676,8 @@ function ensureRinging(){
   if (!alarm.on || !pendingNos().length){ stopRinging(); return; }
   if (alarm.timer) return;
   alarm.timer = setInterval(function(){
-    if (!pendingNos().length){ stopRinging(); return; }
+    if (mergeAlarmAck()) alarmSync();
+    if (!alarm.on || !pendingNos().length){ stopRinging(); return; }
     playChime();
   }, RING_MS);
 }
@@ -678,9 +701,14 @@ function flashTitle(on){
 }
 function raiseAlarm(fresh){
   if (!fresh || !fresh.length) return;
-  if (alarm.on){
+  if (alarm.on && pendingNos().length){
     playChime();
-    setTimeout(sayOrder, 1900);
+    if (alarm.voiceTimer !== null) clearTimeout(alarm.voiceTimer);
+    alarm.voiceTimer = setTimeout(function(){
+      alarm.voiceTimer = null;
+      if (mergeAlarmAck()) alarmSync();
+      if (alarm.on && pendingNos().length) sayOrder();
+    }, 1900);
   }
   renderBanner();
   refreshAlarmUI();
@@ -688,6 +716,7 @@ function raiseAlarm(fresh){
   if (state.tab === "orders") renderOrders();
 }
 function checkNewOrders(list){
+  if (mergeAlarmAck()) alarmSync();
   list = list || state.orders || [];
   var now = Date.now();
   if (!alarm.seeded){
@@ -718,6 +747,7 @@ function checkNewOrders(list){
   else { refreshAlarmUI(); }
 }
 function alarmSync(){
+  if (!pendingNos().length) stopVoice();
   renderBanner();
   refreshAlarmUI();
   ensureRinging();
@@ -796,6 +826,7 @@ function alarmBoot(){
   document.addEventListener("visibilitychange", function(){
     if (document.hidden) return;
     fitBanner();
+    if (mergeAlarmAck()) alarmSync();
     refreshAlarmUI();
     if (keepWanted && !wakeLock) requestWake();
     if (pendingNos().length) playChime();
@@ -2805,6 +2836,7 @@ function bind(){
   /* 손님 화면에서 주문이 들어오면 바로 새로고침 */
   window.addEventListener("storage", function(e){
     if (!e.key) return;
+    if (e.key === ALARM_KEY){ if (mergeAlarmAck()) alarmSync(); return; }
     if (e.key === ORDERS_KEY){ state.orders = readOrders(); if (state.tab === "orders") renderOrders(); checkNewOrders(state.orders); }
     else if (e.key === CATALOG_KEY){ state.catalog = readCatalog().items; if (state.tab === "products") renderProducts(); renderOrders(); }
   });
