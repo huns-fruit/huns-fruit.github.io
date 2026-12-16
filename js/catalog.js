@@ -1204,3 +1204,5 @@ IMG.greenKiwiNight = 'assets/img/green-kiwi-box-1215.jpg';
   IMG.yangguApple1216="assets/img/yanggu-apple-1216.jpg";
   PRODUCTS.splice(i+1,0,P({id:'yanggu-apple-2kg-1216',name:'양구사과',unit:'2kg',price:15000,cats:['fruit'],img:'yangguApple1216',origin:'강원 양구 (국내산)',grade:'A',badges:[['맛보증','hot']],tags:['양구','사과','맛보증']}));
 })();
+
+PRODUCTS.push(P({id:"chungju-honey-5kg-1216",name:"충주 꿀고구마",unit:"5kg",price:20000,origin:"국내산",cats:["veg"],tags:["충주","꿀고구마","고구마"]}));
