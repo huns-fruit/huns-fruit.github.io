@@ -1,0 +1,120 @@
+import {mapped} from './product-link.mjs'
+const norm=s=>String(s||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase()
+const won=n=>Math.round(n).toLocaleString('ko-KR')+'원'
+const date=t=>new Date(t+32400000).toISOString().slice(0,10)
+const id=d=>-30000000000-Number(d.replaceAll('-',''))
+const table='hoonie_chat_events'
+const pct=n=>n.toFixed(2)+'%'
+const moneyKey=r=>JSON.stringify([r.productId||norm(r.name),r.unit||''])
+export function isMargin(s){return /마진|이익률|이윤|매입총액|총매입|매입액|매입금액|매입얼마|얼마.*남[아는겨]|얼마.*팔아|남기려면|남길려면/.test(norm(s))}
+export async function storePrices(payload,db){
+ const {day,ts,prices}=payload||{}
+ if(!Number.isSafeInteger(ts)||ts>Date.now()+60000||date(ts)!==day||!Array.isArray(prices)||prices.length>350||!prices.every(x=>typeof x.name==='string'&&x.name.length<100&&Number.isSafeInteger(x.price)&&x.price>0&&x.price<100000000))return 400
+ const key=id(day),ticket=JSON.stringify({day,ts,prices})
+ const made=await db(table,'POST',{update_id:key,state:'margin_prices',ticket})
+ if(!made.length){
+ const path=table+'?update_id=eq.'+key+'&state=eq.margin_prices'
+ const [row]=await db(path+'&select=ticket')
+ if(!row||JSON.parse(row.ticket).ts>ts)return 409
+ await db(path,'PATCH',{ticket})
+ }
+ return 200
+}
+export function aggregate(book,day,prices=[]){
+ const g=new Map(),seen=new Set()
+ let pending=0,undated=false
+ for(const t of book){
+ if(t.date!==day||seen.has(t.id))continue
+ seen.add(t.id)
+ for(const r of t.rows){
+ if(!r.ok||!Number.isSafeInteger(r.qty)||r.qty<1||!Number.isSafeInteger(r.sum)||r.sum<=0){if(r.why!=='제외')pending++;continue}
+ if(!t.dated)undated=true
+ const k=moneyKey(r),group=k+JSON.stringify(r.productId?'':norm(t.vendor)||t.id)
+ const row=g.get(group)||{name:r.name,unit:r.unit||'단위',vendor:r.productId?'':t.vendor,aliases:[],qty:0,total:0,k}
+ row.qty+=r.qty;row.total+=r.sum
+ row.aliases.push(norm(r.originalName),norm(r.name))
+ g.set(group,row)
+ }}
+ const groups=[...g.values()].sort((a,b)=>b.total-a.total)
+ for(const x of groups){
+ x.avg=x.total/x.qty
+ const matches=prices.filter(r=>moneyKey(r)===x.k)
+ if(matches.length===1&&matches[0].price>0)x.price=matches[0].price
+ }
+ return {groups,pending,undated,total:groups.reduce((s,r)=>s+r.total,0)}
+}
+const priceFor=(x,p)=>Math.ceil((x.total*10000)/(x.qty*(10000-Math.round(p*100))))
+function metrics(x,price){
+ const revenue=price*x.qty,profit=revenue-x.total
+ return {profit,rate:100*profit/revenue}
+}
+function label(x){return (x.vendor?x.vendor+' · ':'')+x.name}
+export function render(book,day,prices,options={}){
+ const {groups,pending,undated,total}=aggregate(book,day,prices)
+ const {query='',target,threshold,override,brief}=options
+ const title='🧾 '+day+' 매입'+(undated?' (접수일 포함)':'')
+ if(!groups.length)return title+' · '+(pending?'미확인 '+pending+'줄 · 원가 확인 필요':'확인된 매입 기록 없음')
+ const lines=[title+' · '+won(total)+(pending?' · 확인 대기 '+pending+'줄 제외':'')]
+ if(options.totalOnly)return lines[0]
+ let list=groups.filter(x=>!query||x.aliases.some(s=>s.includes(query)))
+ if(!list.length)return title+' · 해당 품목의 확인된 매입이 없습니다.'
+ if(override&&list.length!==1)return '판매가를 적용할 품목을 규격까지 지정해 주세요.'
+ const missing=list.filter(x=>!x.price).length
+ if(threshold!=null){
+ lines.push('예상 마진율 '+threshold+'% 이하')
+ list=list.filter(x=>x.price&&metrics(x,x.price).rate<=threshold+1e-8)
+ if(!list.length)lines.push('판매가 확인분 중 해당 없음')
+ if(missing)lines.push('판매가 미확인 '+missing+'개 제외')
+ }
+ const limit=brief?3:8
+ for(const x of list.slice(0,limit)){
+ const price=override||x.price
+ lines.push(label(x)+' · '+x.qty+x.unit+' · 평균 원가 '+won(x.avg))
+ if(!brief)lines.push('매입 합계 '+won(x.total))
+ if(target!=null)lines.push('목표 '+target+'% 최소 판매가 '+won(priceFor(x,target)))
+ if(price){
+ const {profit,rate}=metrics(x,price)
+ lines.push((override?'가정 판매가 ':'당일 수집가 ')+won(price)+' · 예상 마진 '+pct(rate))
+ lines.push('단위당 '+won(profit/x.qty)+' · 전량 판매 시 '+won(profit))
+ }else if(target==null)lines.push('당일 판매가 미확인 · 마진 보류')
+ }
+ if(list.length>limit)lines.push('외 '+(list.length-limit)+'개 · 품명으로 조회하세요.')
+ lines.push('매입원가만 차감한 예상치입니다. 실제 판매이익은 아닙니다.')
+ return lines.join('\n')
+}
+export function intent(s,now=Date.now()){
+ const str=norm(s).replace(/,/g,'')
+ const iso=str.match(/20\d\d-\d\d-\d\d/)?.[0]
+ const md=str.match(/(\d{1,2})월(\d{1,2})일/)
+ const day=iso||(md?date(now).slice(0,4)+'-'+md[1].padStart(2,'0')+'-'+md[2].padStart(2,'0'):str.includes('그제')?date(now-172800000):str.includes('어제')?date(now-86400000):str.includes('오늘')?date(now):null)
+ const rate=str.match(/(\d+(?:\.\d+)?)\s*(?:%|퍼센트|프로|퍼)/)
+ const value=str.match(/(\d+)원/)
+ const threshold=rate&&/이하/.test(str)?+rate[1]:null
+ const target=rate&&threshold==null?+rate[1]:null
+ const query=str.replace(/20\d\d-\d\d-\d\d|\d+월\d+일|오늘|어제|그제|[?!.~]|얼마나|얼마|가격|어느정도|총매입금액|원가대비|내려면|원하려면|맞추려면|남기려면|마진율|마진|이익률|이윤|매출총이익|예상이익|총매입액|총매입|매입총액|매입금액|매입액|매입|총액|총|전체|알려줘|보여줘|계산해줘|조회|상품|품목|이하|남기려면|남길려면|남아요|남아|팔아야|팔면|판매가|몇퍼센트|몇프로|몇퍼|몇|어떻게|되나요|되지|일까|이야|인가요|해줘|야|예상|좀|\d+(?:\.\d+)?(?:%|퍼센트|프로|퍼)|\d+원/g,'').replace(/(?:으로|에서|은|는|이|가|을|를|에|로|도|해|줘|지|요|야)+$/g,'')
+ return {day,query,target,threshold,override:value?Number(value[1]):null,totalOnly:!query&&/총매입|매입총액|매입액|매입금액|매입얼마/.test(str)}
+}
+export async function margin(db,s,reportDay=null,now=Date.now()){
+ const opt=reportDay?{day:reportDay,brief:true}:intent(s,now)
+ if(opt.target>=100||opt.override===0||opt.override>99999999)return '판매가는 양수, 목표 마진율은 100% 미만으로 입력해 주세요.'
+ const book=[]
+ for(let offset=0;offset<5000;offset+=500){
+ const batch=await db(table+'?state=like.cost_book_*&select=ticket&order=started.desc,update_id.desc&limit=500&offset='+offset)
+ book.push(...batch.map(x=>mapped(JSON.parse(x.ticket))))
+ if(batch.length<500)break
+ if(offset===4500)throw Error('incomplete')
+ }
+ const relevant=book.filter(t=>t.date<=date(now)&&t.rows.some(r=>!opt.query||[r.name,r.originalName].some(n=>norm(n).includes(opt.query))))
+ const day=opt.day||relevant.map(t=>t.date).sort().at(-1)
+ if(!day)return '해당 품목의 매입 기록을 찾지 못했습니다. 예시 “귤 마진”, “오늘 매입 총액”.'
+ const [price]=await db(table+'?update_id=eq.'+id(day)+'&state=eq.margin_prices&select=ticket')
+ const snap=price?JSON.parse(price.ticket):null
+ const result=render(book,day,snap?.day===day?snap.prices:[],opt)
+ return (!opt.day?'최근 매입 기준\n':'')+result
+}
+export async function appendMargin(text,db,day){
+ try{
+ const extra=await margin(db,'',day)
+ return text.length+extra.length<4000?text+'\n\n'+extra:text
+ }catch{return text.length<3950?text+'\n\n🧾 매입 통계 조회 지연 · 기존 보고 유지':text}
+}

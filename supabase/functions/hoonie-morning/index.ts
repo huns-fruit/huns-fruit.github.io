@@ -1,3 +1,4 @@
+import {appendMargin} from './margin.mjs'
 import {addChannels} from './channels.mjs'
 import {withStore} from './report.mjs'
 const digest=async (s:string)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))), b=>b.toString(16).padStart(2,"0")).join("");
@@ -40,7 +41,8 @@ Deno.serve(async req=>{
  '결정은 관리자 화면에서 직접 반영해 주세요. 자동 변경은 없습니다.',
  '', '한국시간 · 취소 제외 주문액(정산 전) · 고객 구분은 저장된 연락처별 주문 이력 기준'].join('\n');
  const combined=await withStore(online,{p_start:day,p_end:day,p_item:'',onlineAmount:p.amount},Deno.env.get('SUPABASE_URL')!,key);
- const text=await addChannels(combined,p,day,Deno.env.get('SUPABASE_URL')!,key);
+ const channels=await addChannels(combined,p,day,Deno.env.get('SUPABASE_URL')!,key);
+ const text=await Promise.race([appendMargin(channels,db,day),new Promise<string>(resolve=>setTimeout(()=>resolve(channels),3500))]);
  stage='delivery_unknown';
  const res=await fetch('https://api.telegram.org/bot'+token.trim()+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:owner.chat_id,text,protect_content:true,link_preview_options:{is_disabled:true}}),signal:AbortSignal.timeout(12000),redirect:'error'});
  const reply=await res.json();
