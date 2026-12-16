@@ -423,20 +423,21 @@ function deliveryClosed(){ return kstDate().getHours() >= (cleaningDeliveryDay()
 var ORDER_PAUSE_FROM_H = 20, ORDER_PAUSE_TO_H = 21;
 var PAUSE_EXTEND_DAY = "";
 function pauseExtendsToday(){ return !!PAUSE_EXTEND_DAY && todayStr() === PAUSE_EXTEND_DAY; }
-function orderPauseToMin(){ return pauseExtendsToday() ? 21*60 + 30 : ORDER_PAUSE_TO_H*60; }
+function earlyOpenToday(){ return todayStr() === "2026-12-16"; }
+function orderPauseToMin(){ return earlyOpenToday() ? 20*60 + 30 : pauseExtendsToday() ? 21*60 + 30 : ORDER_PAUSE_TO_H*60; }
 function orderPaused(){ var d = kstDate(), m = d.getHours()*60 + d.getMinutes(); return m >= ORDER_PAUSE_FROM_H*60 && m < orderPauseToMin(); }
 /* 안내 문구는 실제로 막혀 있는 시각을 그대로 쓴다 (오늘만 9시 30분) */
-function pauseUntilText(){ return pauseExtendsToday() ? "오후 9시 30분" : "오후 9시"; }
-function pauseUntilSubject(){ return pauseExtendsToday() ? "오후 9시 30분이" : "오후 9시가"; }
-function orderPauseRange(){ return pauseExtendsToday() ? "오후 8시~9시 30분" : "오후 8시~9시"; }
-function delivPauseRange(){ return pauseExtendsToday() ? "오후 6시~9시 30분" : "오후 6시~9시"; }
+function pauseUntilText(){ return earlyOpenToday() ? "오후 8시 30분" : pauseExtendsToday() ? "오후 9시 30분" : "오후 9시"; }
+function pauseUntilSubject(){ return earlyOpenToday() ? "오후 8시 30분이" : pauseExtendsToday() ? "오후 9시 30분이" : "오후 9시가"; }
+function orderPauseRange(){ return earlyOpenToday() ? "오후 8시~8시 30분" : pauseExtendsToday() ? "오후 8시~9시 30분" : "오후 8시~9시"; }
+function delivPauseRange(){ return earlyOpenToday() ? "오후 6시~8시 30분" : pauseExtendsToday() ? "오후 6시~9시 30분" : "오후 6시~9시"; }
 /* 받침에 맞는 조사 — 9시(는) / 9시 30분(은) */
-function pauseRangeParticle(){ return pauseExtendsToday() ? "은" : "는"; }
+function pauseRangeParticle(){ return (earlyOpenToday() || pauseExtendsToday()) ? "은" : "는"; }
 function orderPauseMsg(){ return orderPauseRange() + pauseRangeParticle() + " 내일 상품 준비 시간이라 주문을 잠시 쉬어요 · " + pauseUntilText() + "부터 다시 주문할 수 있어요"; }
 /* 오후 6시~9시는 배달 주문을 받지 않는다 — 사장님이 재고를 확인하고 9시에 새 상품·가격을 올린다 (2026-11-27 사장님 지시: "재고가 안 맞을 가능성이 높아").
    포장은 평소대로(오후 8시까지), 8시~9시는 위의 전체 주문 쉼이 함께 걸린다. */
 var DELIV_PAUSE_FROM_H = 18, DELIV_PAUSE_TO_H = 21;
-function delivPauseToMin(){ return pauseExtendsToday() ? 21*60 + 30 : DELIV_PAUSE_TO_H*60; }
+function delivPauseToMin(){ return earlyOpenToday() ? 20*60 + 30 : pauseExtendsToday() ? 21*60 + 30 : DELIV_PAUSE_TO_H*60; }
 function emergencyDeliveryPaused(){ return todayStr() === "2026-12-08" && kstMin() < 21*60; }
 function deliveryPaused(){ var d = kstDate(), m = d.getHours()*60 + d.getMinutes(); return emergencyDeliveryPaused() || (m >= DELIV_PAUSE_FROM_H*60 && m < delivPauseToMin()); }
 function delivPauseMsg(){ if (emergencyDeliveryPaused()) return "배달 주문 폭주로 오늘 배달 접수를 마감했어요. 매장 픽업은 가능합니다."; return delivPauseRange() + pauseRangeParticle() + " 재고 확인 시간이라 배달 주문을 잠시 받지 않아요 · " + pauseUntilText() + "부터 다시 배달 주문할 수 있어요"; }
@@ -3069,6 +3070,7 @@ function init(){
     var pz = orderPaused();
     if (pz !== wasPaused){
       wasPaused = pz;
+      if (!pz && earlyOpenToday()) PurchaseWait.refresh();
       if (!pz && maintenanceNotice.open) maintenanceNotice.close();
       renderAll();
       toast(pz ? orderPauseMsg() : pauseUntilSubject() + " 됐어요 · 지금부터 다시 주문할 수 있어요");
