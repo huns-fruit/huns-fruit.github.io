@@ -30,7 +30,7 @@ export function aggregate(book,day,prices=[]){
  if(!r.ok||!Number.isSafeInteger(r.qty)||r.qty<1||!Number.isSafeInteger(r.sum)||r.sum<=0){if(r.why!=='제외')pending++;continue}
  if(!t.dated)undated=true
  const k=moneyKey(r),group=k+JSON.stringify(r.productId?'':norm(t.vendor)||t.id)
- const row=g.get(group)||{name:r.name,unit:r.unit||'단위',vendor:r.productId?'':t.vendor,aliases:[],qty:0,total:0,k}
+ const row=g.get(group)||{group,comparable:!!(r.unit&&(r.productId||norm(t.vendor))),name:r.name,unit:r.unit||'단위',vendor:r.productId?'':t.vendor,aliases:[],qty:0,total:0,k}
  row.qty+=r.qty;row.total+=r.sum
  row.aliases.push(norm(r.originalName),norm(r.name))
  g.set(group,row)
@@ -49,6 +49,25 @@ function metrics(x,price){
  return {profit,rate:100*profit/revenue}
 }
 function label(x){return (x.vendor?x.vendor+' · ':'')+x.name}
+// Compare confirmed quantities at today's selling price to isolate cost changes.
+export function costWarnings(book,day,list){
+ const remaining=new Map(list.filter(x=>x.price&&x.comparable).map(x=>[x.group,x]))
+ const alerts=[]
+ const days=[...new Set(book.map(t=>t.date).filter(d=>d&&d<day))].sort().reverse()
+ for(const d of days){
+ if(!remaining.size)break
+ for(const prev of aggregate(book,d).groups){
+ const x=remaining.get(prev.group)
+ if(!x)continue
+ remaining.delete(prev.group)
+ const delta=x.avg-prev.avg
+ if(delta<0.5)continue
+ const impact=100*delta/x.price
+ if(impact<0.005)continue
+ alerts.push({impact,text:label(x)+' · '+d+' 대비 '+x.unit+'당 '+won(prev.avg)+' → '+won(x.avg)+' · 마진율 '+impact.toFixed(2)+'%p 하락'})
+ }}
+ return alerts.sort((a,b)=>b.impact-a.impact).map(a=>a.text)
+}
 export function render(book,day,prices,options={}){
  const {groups,pending,undated,total}=aggregate(book,day,prices)
  const {query='',target,threshold,override,brief}=options
@@ -65,6 +84,14 @@ export function render(book,day,prices,options={}){
  list=list.filter(x=>x.price&&metrics(x,x.price).rate<=threshold+1e-8)
  if(!list.length)lines.push('판매가 확인분 중 해당 없음')
  if(missing)lines.push('판매가 미확인 '+missing+'개 제외')
+ }
+ if(!override&&target==null){
+ const alerts=costWarnings(book,day,list)
+ if(alerts.length){
+ const cap=brief?2:5
+ lines.push('⚠️ 원가 상승 '+alerts.length+'건 · 당일 판매가 고정 시',...alerts.slice(0,cap))
+ if(alerts.length>cap)lines.push('외 '+(alerts.length-cap)+'건 · 품명으로 조회하세요.')
+ }
  }
  const limit=brief?3:8
  for(const x of list.slice(0,limit)){
