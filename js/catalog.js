@@ -1197,3 +1197,10 @@ IMG.greenKiwiNight = 'assets/img/green-kiwi-box-1215.jpg';
   if(i<0 || PRODUCTS.some(function(p){return p.id==='lettuce-event-1216';})) throw Error('Lettuce catalog mismatch');
   PRODUCTS.splice(i+1,0,P({id:'lettuce-event-1216',name:'양상추 [행사용]',unit:'1통',price:1500,cats:['veg','deal'],img:'lettuce',badges:[['행사','hot']],tags:['양상추','행사용']}));
 })();
+
+(function(){
+  var i=PRODUCTS.findIndex(function(p){return p.id==='apple-andong-10-1214';});
+  if(i<0 || PRODUCTS.some(function(p){return p.id==='yanggu-apple-2kg-1216';})) throw Error('Yanggu apple catalog mismatch');
+  IMG.yangguApple1216="assets/img/yanggu-apple-1216.jpg";
+  PRODUCTS.splice(i+1,0,P({id:'yanggu-apple-2kg-1216',name:'양구사과',unit:'2kg',price:15000,cats:['fruit'],img:'yangguApple1216',origin:'강원 양구 (국내산)',grade:'A',badges:[['맛보증','hot']],tags:['양구','사과','맛보증']}));
+})();
