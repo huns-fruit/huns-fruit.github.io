@@ -1,3 +1,4 @@
+import {operations,isOps,recommend,nextDay} from './operations.mjs'
 import {mapped} from './product-link.mjs'
 const norm=s=>String(s||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase()
 const won=n=>Math.round(n).toLocaleString('ko-KR')+'원'
@@ -6,9 +7,45 @@ const id=d=>-30000000000-Number(d.replaceAll('-',''))
 const table='hoonie_chat_events'
 const pct=n=>n.toFixed(2)+'%'
 const moneyKey=r=>JSON.stringify([r.productId||norm(r.name),r.unit||''])
-const posCommand=/^(?:판매확인|판매취소|판매연결|(?:오늘|어제)?(?:포스|pos)?(?:매출총이익|판매이익|실판매마진|판매마진))/i
+export function stockSummary(open,waste,g,p){
+ if(![open,waste,g.qty,p.qty].every(n=>Number.isSafeInteger(n)&&n>=0))return null
+ const available=open+g.qty,left=available-p.qty-waste
+ if(left<0||available===0)return null
+ return '기초 '+open+' + 매입 '+g.qty+' − 판매 '+p.qty+' − 폐기 '+waste+' = 예상 잔여 '+left+g.unit+' · 판매 소진율 '+pct(100*p.qty/available)
+}
+async function inventory(db,valid,confirmed,compact,cmd){
+ const state='stock_'+compact
+ const data=new Map()
+ const input=cmd.match(/^재고입력(\d{8})([a-f0-9]{8})기초(\d{1,7})폐기(\d{1,7})(?:입고(\d{1,7}))?$/)
+ const active=valid.filter(x=>confirmed.get(x.id)===x.signature)
+ if(cmd.startsWith('재고입력')){
+ if(!input)return {error:'재고입력 날짜 확인코드 기초 수량 폐기 수량 순서로 보내 주세요.'}
+ const x=active.find(v=>v.code===input[2])
+ if(!x||input[1]!==compact)return {error:'그날 판매 확인을 먼저 완료해 주세요. 판매연결 '+compact}
+ const open=Number(input[3]),waste=Number(input[4])
+ if(!stockSummary(open,waste,x.g,x.p))return {error:'판매와 폐기 합계가 기초재고와 매입 합계를 초과합니다. 저장하지 않았습니다.'}
+ const id=x.id-400000000000000
+ const ticket=JSON.stringify({signature:x.signature,open,waste,incoming:input[5]==null?null:Number(input[5])})
+ const path=table+'?update_id=eq.'+id+'&state=eq.'+state
+ const [old]=await db(path+'&select=ticket')
+ if(old?.ticket!==ticket){
+ const saved=old?await db(path+'&ticket=eq.'+encodeURIComponent(old.ticket),'PATCH',{ticket}):await db(table,'POST',{update_id:id,state,ticket})
+ if(!saved.length)return {error:'저장 충돌 · 재고조회 '+compact+' 후 다시 확인해 주세요.'}
+ }
+ active.sort((a,b)=>Number(b===x)-Number(a===x))
+ valid.sort((a,b)=>Number(b===x)-Number(a===x))
+ }
+ if(active.length){
+ const rows=await db(table+'?state=eq.'+state+'&select=ticket')
+ for(const r of rows){
+ try{const v=JSON.parse(r.ticket);data.set(v.signature,v)}catch{}
+ }
+ }
+ return {data,input}
+}
+const posCommand=/^(?:재고입력|재고조회|어제재고|판매확인|판매취소|판매연결|(?:오늘|어제)?(?:포스|pos)?(?:매출총이익|판매이익|실판매마진|판매마진))/i
 const digestSale=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),n=>n.toString(16).padStart(2,'0')).join('')
-export async function sales(db,book,day,cmd='',brief=false){
+export async function sales(db,book,day,cmd='',brief=false,history=null){
  const compact=day.replaceAll('-','')
  const change=cmd.match(/^판매(확인|취소)(\d{8})([a-f0-9]{8})$/i)
  const [row]=await db('hoonie_pos_daily?branch=eq.dangu&terminal=eq.POS10&day=eq.'+day+'&select=day,sales,products')
@@ -50,26 +87,39 @@ export async function sales(db,book,day,cmd='',brief=false){
  valid.sort((a,b)=>Number(b===x)-Number(a===x))
  }
  let total=0,cost=0,count=0
- const details=[],pending=[]
+ const details=[],pending=[],stocks=[]
+ const inv=await inventory(db,valid,confirmed,compact,cmd).catch(()=>({error:'재고 기록 조회 지연 · 재고조회 '+compact+' 로 확인해 주세요.'}))
+ if(inv.error&&cmd.startsWith('재고입력'))return inv.error
+ if(inv.input)note=day+' '+valid[0].p.name+' 기초재고·폐기 일계 저장 완료 (재입력 시 덮어쓰기)'
+
  for(const {p,g,id,signature,code} of valid){
  const key=compact+' '+code
  const info=p.name+' '+p.qty+'개 '+won(p.amount)+' ↔ '+label(g)+' '+p.qty+g.unit
  if(confirmed.get(id)!==signature){pending.push(info+'\n판매확인 '+key);continue}
  const c=g.total*p.qty/g.qty
  total+=p.amount;cost+=c;count++
- details.push(info+'\n원가 '+won(c)+' · 이익 '+won(p.amount-c)+' ('+pct(100*(1-c/p.amount))+')\n판매취소 '+key)
+ const v=inv.data?.get(signature)
+ const summary=v&&stockSummary(v.open,v.waste,g,p)
+ if(history&&summary&&g.comparable)history.push({day,group:g.group,name:g.name,unit:g.unit,sold:p.qty,waste:v.waste,left:v.open+g.qty-p.qty-v.waste,incoming:v.incoming,confirmed:true})
+ const guide='재고입력 '+key+' 기초 [수량] 폐기 [수량] 입고 [다음날 예정량]'
+ stocks.push(p.name+' · '+(summary||'기초·폐기 미입력'))
+ details.push(info+'\n원가 '+won(c)+' · 이익 '+won(p.amount-c)+' ('+pct(100*(1-c/p.amount))+')\n판매취소 '+key+'\n'+(summary?summary+' · 입고 예정 '+(v.incoming??'미확인'):'잔여 재고 미확정')+'\n'+guide)
  }
  const lines=[note,title,count?'확인 '+count+'/'+items.length+'품목 · 매출 '+won(total)+' · 이익 '+won(total-cost)+' ('+pct(100*(1-cost/total))+')':'연결 확인 전 · 이익 계산 보류']
- const search=cmd.match(/^판매연결\d{8}(.+)$/)?.[1]
+ if(inv.error)lines.push(inv.error)
+ if(brief&&stocks.length)lines.push(...stocks.slice(0,2))
+ if(!brief&&count)lines.push('기초는 매입 전 수량, 폐기는 하루 전체 수량입니다. 없으면 0을 입력하세요.')
+ const search=cmd.match(/^(?:판매연결|재고조회)\d{8}(.+)$/)?.[1]
  const show=arr=>search?arr.filter(v=>norm(v).includes(search)):arr
  if(!brief)lines.push(...show(details).slice(0,5))
  if(show(pending).length)lines.push('전량 같은 규격이고 판매 1개가 매입 1단위일 때만 아래 명령을 보내세요. 혼합 판매는 제외합니다.',...show(pending).slice(0,brief?2:8))
  if(!brief&&(pending.length>8||details.length>5))lines.push('품명 검색 · 판매연결 '+compact+' 품명')
+ if(brief&&pending.length)lines.push('판매 확인 후 기초재고와 폐기를 입력하면 잔여 재고를 계산합니다.')
  if(brief&&pending.length>2)lines.push('더 보기 · 판매연결 '+compact)
  lines.push('확인 품목만 당일 평균 매입원가 적용 · 온라인 중복 합산 없음')
  return lines.filter(Boolean).join('\n').slice(0,3900)
 }
-export function isMargin(s){return posCommand.test(norm(s))||/(?:판매가(?:격)?|가격|판가)추천|추천(?:판매가|가격|가)|적정판매가|얼마에팔까|마진|이익률|이윤|매입총액|총매입|매입액|매입금액|매입얼마|얼마.*남[아는겨]|얼마.*팔아|남기려면|남길려면/.test(norm(s))}
+export function isMargin(s){return isOps(s)||posCommand.test(norm(s))||/(?:판매가(?:격)?|가격|판가)추천|추천(?:판매가|가격|가)|적정판매가|얼마에팔까|마진|이익률|이윤|매입총액|총매입|매입액|매입금액|매입얼마|얼마.*남[아는겨]|얼마.*팔아|남기려면|남길려면/.test(norm(s))}
 export async function storePrices(payload,db){
  const {day,ts,prices}=payload||{}
  if(!Number.isSafeInteger(ts)||ts>Date.now()+60000||date(ts)!==day||!Array.isArray(prices)||prices.length>350||!prices.every(x=>typeof x.name==='string'&&x.name.length<100&&Number.isSafeInteger(x.price)&&x.price>0&&x.price<100000000))return 400
@@ -196,6 +246,9 @@ export function intent(s,now=Date.now()){
  return {day,query,recommend,target,threshold,override:value?Number(value[1]):null,totalOnly:!query&&/총매입|매입총액|매입액|매입금액|매입얼마/.test(str)}
 }
 export async function margin(db,s,reportDay=null,now=Date.now()){
+ const last=reportDay||date(now-86400000)
+ const plan=/^(내일)?매입추천/.test(norm(s))
+ if(!reportDay&&isOps(s)&&!plan&&!/^(종합보고|경영보고)/.test(norm(s)))return operations(db,s,last)
  const opt=reportDay?{day:reportDay,brief:true}:intent(s,now)
  if(opt.target>=100||opt.override===0||opt.override>99999999)return '판매가는 양수, 목표 마진율은 100% 미만으로 입력해 주세요.'
  const book=[]
@@ -206,6 +259,10 @@ export async function margin(db,s,reportDay=null,now=Date.now()){
  if(offset===4500)throw Error('incomplete')
  }
  const cmd=norm(s)
+ if(!reportDay&&isOps(s)){
+ const forecast=await purchasePlan(db,book,last)
+ return plan?forecast:(await operations(db,s,last))+'\n'+forecast
+ }
  if(!reportDay&&posCommand.test(cmd)){
  const digits=cmd.match(/\d{8}/)?.[0]
  if(/^판매(확인|취소)/.test(cmd)&&!/^판매(확인|취소)\d{8}[a-f0-9]{8}$/.test(cmd))return '보고에 표시된 날짜와 확인 코드를 함께 보내 주세요.'
@@ -220,13 +277,35 @@ export async function margin(db,s,reportDay=null,now=Date.now()){
  const snap=price?JSON.parse(price.ticket):null
  const result=render(book,day,snap?.day===day?snap.prices:[],opt)
  if(reportDay&&book.some(t=>t.date===day)){
- try{return result+'\n\n'+await sales(db,book,day,'',true)}catch{return result+'\nPOS 판매 연결 조회 지연'}
+ try{const [sold,plan]=await Promise.all([sales(db,book,day,'',true),purchasePlan(db,book,day).catch(()=>'')]);return result+'\n\n'+sold+(plan?'\n'+plan.split('\n').slice(0,2).join('\n'):'')}catch{return result+'\nPOS 판매 연결 조회 지연'}
  }
  return (!opt.day?'최근 매입 기준\n':'')+result
 }
+export async function purchasePlan(db,book,day){
+ const history=[]
+ const days=Array.from({length:7},(_,i)=>nextDay(day,-i)).filter(d=>book.some(t=>t.date===d))
+ if(!days.length)return '매입 추천 보류 · 최근 7일 매입 기록 없음'
+ const codes=days.map(d=>d.replaceAll('-',''))
+ const [pos,events]=await Promise.all([db('hoonie_pos_daily?branch=eq.dangu&terminal=eq.POS10&day=gte.'+nextDay(day,-6)+'&day=lte.'+day+'&select=day,sales,products'),db(table+'?state=in.('+codes.flatMap(c=>['pos_link_'+c,'stock_'+c]).join(',')+')&select=state,update_id,ticket&limit=1000')])
+ if(events.length>=1000)return '매입 추천 보류 · 기록 범위 확인 필요'
+ for(const d of days){
+ const local=async path=>path.startsWith('hoonie_pos_daily')?pos.filter(r=>r.day===d):events.filter(r=>path.includes('state=eq.'+r.state+'&'))
+ await sales(local,book,d,'',true,history)
+ }
+ const latest=history.filter(x=>x.day===day)
+ if(!latest.length)return '매입 추천 보류 · '+day+' 판매 연결과 기초재고·폐기를 확인하세요.'
+ return latest.slice(0,8).map(x=>{
+ const r=recommend(history,x.group,day,x.incoming)
+ if(r.reason)return x.name+' · '+r.reason
+ const excess=r.left+r.incoming-r.demand
+ return r.day+' '+r.name+' · 판매 예상 '+r.demand+x.unit+' / 재고 '+r.left+' / 입고 '+r.incoming+' → 추가 매입 '+r.qty+x.unit+(excess>0?' ⚠ 예상 판매량보다 '+excess+x.unit+' 많음':'')
+ }).join('\n')
+}
 export async function appendMargin(text,db,day){
  try{
- const extra=await margin(db,'',day)
- return text.length+extra.length<4000?text+'\n\n'+extra:text
+ const [extra,ops]=await Promise.all([margin(db,'',day),operations(db,'종합보고',day,true).catch(()=>'경영 보고 조회 지연')])
+ let output=text
+ for(const part of [extra,ops])if(output.length+part.length<3998)output+='\n\n'+part
+ return output
  }catch{return text.length<3950?text+'\n\n🧾 매입 통계 조회 지연 · 기존 보고 유지':text}
 }
