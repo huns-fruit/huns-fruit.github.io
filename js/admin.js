@@ -1193,6 +1193,15 @@ function orderCardHtml(o){
   });
   h += '</div>';
   if (o.memo) h += '<div class="omemo">📝 ' + esc(o.memo) + '</div>';
+  /* 카드(토스페이먼츠) 결제 주문 — 승인 시각·영수증. 무통장 '입금 확인'과 달리 돈은 이미 들어왔다 */
+  if (o.pg && o.pg.paymentKey){
+    h += '<div class="opaid ok"><span class="pbadge">💳 카드 결제완료'
+      + (o.pg.approvedAt ? ' · ' + esc(String(o.pg.approvedAt).slice(0, 16).replace('T', ' ')) : '')
+      + (Number(o.pg.installment) > 0 ? ' · 할부 ' + money(o.pg.installment) + '개월' : '')
+      + '</span>'
+      + (o.pg.receiptUrl ? '<a class="pgrcpt" href="' + esc(o.pg.receiptUrl) + '" target="_blank" rel="noopener">영수증</a>' : '')
+      + '</div>';
+  }
   h += '<div class="osum"><span>상품 ' + money(o.sub) + '원</span>'
     + (o.disc > 0 ? '<span class="disc">포장 할인 -' + money(o.disc) + '원</span>' : '')
     + '<span>' + esc(o.pay || "결제") + (o.pay ? '' : '') + '</span>'
@@ -1234,7 +1243,8 @@ function orderCardHtml(o){
     h += '<button class="primary" data-act="done">' + (pick ? "픽업 완료" : "배달 완료") + '</button>'
       +  '<button class="ghost" data-act="accepted">되돌리기</button>';
   } else if (st === "canceled"){
-    if (!isStaff()) h += '<button class="ghost" data-act="' + back + '">↺ 주문 되돌리기</button>';
+    /* 카드 주문은 결제 취소(환불)까지 끝났으므로 되살리지 않는다 — 다시 받으려면 새 주문 */
+    if (!isStaff() && !(o.pg && o.pg.paymentKey)) h += '<button class="ghost" data-act="' + back + '">↺ 주문 되돌리기</button>';
   } else {
     h += '<button class="done" disabled>✓ ' + (pick ? "픽업 완료" : "배달 완료") + '</button>'
       +  '<button class="ghost" data-act="' + step3 + '">되돌리기</button>';
@@ -1662,13 +1672,36 @@ function setStatus(no, next){
    진행 중인 주문 카드의 ‘주문 취소’ → 사유를 고르면 canceled 로 바뀌고
    취소 사유·취소 시각·되돌릴 상태(prevStatus)를 주문에 함께 저장한다.
    손님 화면은 5초 폴링으로 status=’canceled’ 를 받아 바로 취소 화면으로 바뀐다. */
-function cancelOrder(no, reason){
+async function cancelOrder(no, reason){
   if (isStaff()){ closeCancel(); toast("직원 계정은 주문을 취소할 수 없어요"); return; }
   var list = readOrders(), found = null;
   for (var i=0;i<list.length;i++) if (list[i].no === no){ found = list[i]; break; }
   if (!found) return;
   var prev = oStatus(found);
   if (!isLiveStatus(prev)) return;            /* 완료·이미 취소된 주문은 취소 불가 */
+  /* 카드(토스페이먼츠)로 결제된 주문은 상태만 바꾸면 손님 돈이 그대로 남는다 —
+     토스 결제 취소(환불)를 먼저 성공시킨 뒤에 주문을 취소로 바꾼다 */
+  if (found.pg && found.pg.paymentKey){
+    toast("카드 결제를 취소·환불하는 중이에요…");
+    var j = null;
+    try {
+      var r = await fetch(SB_URL + "/functions/v1/toss-cancel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "apikey": SB_KEY, "Authorization": "Bearer " + (sbToken || SB_KEY) },
+        body: JSON.stringify({ orderId: no, reason: reason || "기타" })
+      });
+      j = await r.json();
+    } catch(e){ j = null; }
+    if (!j || !j.ok){
+      closeCancel();
+      alert("카드 환불이 끝나지 않아 취소를 멈췄어요.\n주문 상태는 그대로 두었습니다.\n"
+        + ((j && j.code) || "통신 오류") + " " + ((j && j.message) || "")
+        + "\n토스페이먼츠 상점관리자에서 직접 취소해 주세요.");
+      return;
+    }
+    found.refund = j.refund || { at: new Date().toISOString(), status: "CANCELED" };
+    toast("결제 취소·환불까지 끝났어요");
+  }
   found.prevStatus = prev;
   found.status = "canceled";
   found.cancelReason = reason || "기타";

@@ -166,7 +166,8 @@ function syncStart(){
 /* 결제 수단 — ① 무통장입금(기본값, 기존 그대로) ② 카드·간편결제(토스페이먼츠 결제창)
    2026-11-30 토스페이먼츠 PG 심사 보완: 결제창을 토스페이먼츠 결제창으로 연동했다. */
 var PAY_ONLY = "bank";          /* 기본 결제수단 = 무통장입금 */
-var CARD_PAYMENT_ENABLED = false; // PG 정식 승인 전 고객 결제 차단
+/* 2026-12-16: 토스페이먼츠 카드·간편결제 오픈. 끄려면 false (그러면 무통장입금만 뜬다) */
+var CARD_PAYMENT_ENABLED = true;
 var PAYS = [
   {key:"bank", label:"무통장입금", icon:"🏦"},
   {key:"card", label:"카드·간편결제", icon:"💳", toss:true}
@@ -174,12 +175,13 @@ var PAYS = [
 
 /* ── 토스페이먼츠 결제창 ──────────────────────────────
    결제창형(팝업/오버레이) SDK — index.html 이 https://js.tosspayments.com/v2/standard 를 불러온다.
-   지금은 전자결제 계약 전이라 토스페이먼츠 문서에 공개된 테스트 클라이언트 키를 쓴다.
-   테스트 환경에서는 카드가 실제로 청구되지 않는다.
-   계약이 끝나면 TOSS_CLIENT_KEY 를 개발자센터의 라이브 키(live_gck_…)로 바꾸고,
-   successUrl 로 돌아온 paymentKey 로 결제 승인을 붙이면 실제 카드 결제가 완성된다.
-   그전까지 카드·간편결제는 결제창 연동 확인용으로만 열리고 주문은 접수하지 않는다(무통장입금은 그대로). */
-var TOSS_CLIENT_KEY = "test_gck_docs_Ovk5rk1EwkEbP0W43n07xlzm";
+   2026-12-16 라이브 키로 전환했다 — 실제 카드 청구가 일어난다.
+   테스트로 되돌리려면 TOSS_CLIENT_KEY 를 test_gck_c19ASrZ1nRL7LxpNi0XMOsoisAysZ38MZh 로,
+   서버(toss-confirm)의 TOSS_SECRET_KEY 도 테스트 시크릿 키로 함께 바꿔야 한다(키가 서로 맞아야 승인된다). */
+var TOSS_CLIENT_KEY = "live_gck_c19ASrZj1LrtiOA9uvZ3gQ16yn06nn5sEj";   /* 2026-12-16 라이브 키 (실결제) */
+var TOSS_CONFIRM_URL = "https://hiulxicbowkffoxjtvye.supabase.co/functions/v1/toss-confirm";
+var TOSS_PENDING_KEY = "hoonie_toss_pending_v1";   /* 결제창에 넘긴 주문서를 돌아올 때까지 들고 있는 자리 */
+var TOSS_TAX_FREE = true;                          /* 결제 전액을 면세(taxFreeAmount)로 보낸다 (2026-12-16 사장님 지시: 면세 전환) */
 var TOSS_ANONYMOUS = "ANONYMOUS";
 var tossWidgets = null, tossWindow = null;
 
@@ -660,6 +662,21 @@ function curSlot(){
   for (var i=0;i<list.length;i++) if (list[i].key === want) return list[i];
   return list[0];
 }
+function deliveryFreshnessDue(mode, wholesale, slot, minute){
+  if (mode !== "delivery" || wholesale || !slot) return false;
+  var offset = slot.key === "monday_am" ? (8 - kstWeekday()) % 7
+    : slot.key === "business_next_pm" ? 1 : SLOT_DAY_OFFSET[slot.key];
+  return offset >= 2 || (offset === 1 && minute >= 12*60 && minute < 21*60);
+}
+var DELIVERY_FRESHNESS_NOTE = "과일·채소는 보관 시간이 길어지면 일부 상품이 무르거나 신선도가 떨어질 수 있어요.";
+function selectedDeliveryFreshness(){
+  var slot = curSlot();
+  return deliveryFreshnessDue(state.mode, businessCheckout(), slot, kstMin()) ? slot : null;
+}
+function deliveryFreshnessHtml(slot){
+  return slot ? '<div class="warn" id="deliveryFreshnessNotice" style="margin-top:12px"><b>' + esc(slot.label)
+    + ' · 신선도 안내</b><br>' + DELIVERY_FRESHNESS_NOTE + '</div>' : "";
+}
 function slotBoxHtml(inBanner){
   var list = slotList(), cur = curSlot(), h = "";
   h += '<div class="slotbox' + (inBanner ? ' inbanner' : '') + '">'
@@ -679,6 +696,7 @@ function myOrderNos(){
   catch(e){ return []; }
 }
 function rememberMyOrder(no){
+  try { if (window.hoonieTrackAccepted) window.hoonieTrackAccepted(no); } catch(e){}
   var list = myOrderNos();
   if (list.indexOf(no) < 0) list.unshift(no);
   try { localStorage.setItem(MINE_KEY, JSON.stringify(list.slice(0, 50))); } catch(e){}
@@ -742,8 +760,8 @@ function bindBankCopy(){
 function tossBoxHtml(){
   return '<div class="warn green" style="margin-top:2px">💳 <b>카드·간편결제 (토스페이먼츠)</b><br>'
     + '주문하기를 누르면 <b>토스페이먼츠 결제창</b>이 열립니다. 결제창에서 카드 또는 간편결제를 골라 결제해 주세요.'
-    + '<span style="display:block;margin-top:6px;color:#5E8C89">지금은 카드 결제 정식 오픈 전(토스페이먼츠 심사 중)이라 '
-    + '<b>테스트 결제창</b>이 열리고 실제 카드 청구·주문 접수는 되지 않아요. 그전에는 무통장입금을 이용해 주세요.</span></div>';
+    + '<span style="display:block;margin-top:6px;color:#5E8C89">결제가 끝나면 주문이 바로 접수됩니다. '
+    + '무통장입금으로 받으시려면 위에서 <b>무통장입금</b>을 골라 주세요.</span></div>';
 }
 
 /* ── 토스페이먼츠 결제창 여는 함수 ──
@@ -757,10 +775,22 @@ function tossOrderName(){
   var rest = state.cart.length - 1;
   return ((first ? first.name : STORE.name) + (rest > 0 ? " 외 " + rest + "건" : "")).slice(0, 100);
 }
-function tossOrderId(){
-  var n = new Date();
-  return "HN" + n.getFullYear() + String(n.getMonth()+1).padStart(2,"0") + String(n.getDate()).padStart(2,"0")
-    + "-T" + String(Math.floor(Math.random()*900000)+100000);
+/* 결제창에 넘긴 주문서를 이 기기에 잠깐 저장한다 — 결제창에서 돌아오면 같은 주문서로 승인·접수한다.
+   (결제 도중 새로고침해도 주문 내용을 잃지 않는다. 승인·저장이 끝나면 바로 지운다) */
+function tossPendingSave(ord){
+  try { localStorage.setItem(TOSS_PENDING_KEY, JSON.stringify({ ord: ord, at: Date.now() })); } catch(e){}
+}
+function tossPendingTake(orderId){
+  try {
+    var d = JSON.parse(localStorage.getItem(TOSS_PENDING_KEY) || "null");
+    if (!d || !d.ord) return null;
+    if (orderId && d.ord.no !== orderId) return null;
+    localStorage.removeItem(TOSS_PENDING_KEY);
+    return d.ord;
+  } catch(e){ return null; }
+}
+function tossPendingDrop(){
+  try { localStorage.removeItem(TOSS_PENDING_KEY); } catch(e){}
 }
 function tossInitWidgets(){
   var SDK = tossSdk();
@@ -768,20 +798,23 @@ function tossInitWidgets(){
   if (!tossWidgets) tossWidgets = SDK(TOSS_CLIENT_KEY).widgets({ customerKey: (SDK.ANONYMOUS || TOSS_ANONYMOUS) });
   return tossWidgets;
 }
-function tossPay(amount, orderName){
+function tossPay(amount, orderName, ord){
   return new Promise(function(resolve, reject){
     var w;
     try { w = tossInitWidgets(); } catch(e){ reject(e); return; }
     if (!w){ reject({ code: "toss_sdk", message: "토스페이먼츠 SDK를 불러오지 못했어요" }); return; }
+    if (!ord || !ord.no){ reject({ code: "no_order", message: "주문서를 만들지 못했어요" }); return; }
     var base = location.origin + location.pathname;
     var req = {
-      orderId: tossOrderId(),
+      orderId: ord.no,                     /* 우리 주문번호 = 토스 주문번호 (승인·저장·중복방지에 같이 쓴다) */
       orderName: orderName,
       successUrl: base + "?payment=success",
       failUrl: base + "?payment=fail",
       customerName: String(state.form.name || "").slice(0, 100),
       customerMobilePhone: String(state.form.phone || "").replace(/[^0-9]/g, "").slice(0, 15)
     };
+    if (TOSS_TAX_FREE) req.taxFreeAmount = amount;   /* 면세 상점이면 전액을 면세금액으로 */
+    tossPendingSave(ord);
     /* 앞서 열린 결제창이 남아 있으면 닫고 새로 연다(한 번에 하나만 그릴 수 있다) */
     if (tossWindow){ try { tossWindow.destroy(); } catch(e){} tossWindow = null; }
     w.setAmount({ currency: "KRW", value: amount }).then(function(){
@@ -808,42 +841,15 @@ function tossFailMsg(err){
   toast("결제창을 열지 못했어요" + (code ? " (" + code + ")" : "") + " · 무통장입금으로 주문해 주세요");
 }
 
-/* ── 토스페이먼츠 결제창에서 돌아온 화면 (?payment=success|fail) ──
-   계약 전에는 테스트 결제라 실제 승인·주문 접수를 하지 않고, 결제창 연동이 된 것만 확인해 준다.
-   계약 뒤에는 여기서 paymentKey·amount·orderId 로 결제 승인을 부르고 주문을 접수하면 된다. */
-function tossReturn(){
-  var q, res;
-  try { q = new URLSearchParams(location.search); res = q.get("payment"); } catch(e){ return false; }
-  if (res !== "success" && res !== "fail") return false;
-  var amount = q.get("amount"), orderId = q.get("orderId") || "";
-  var code = q.get("code") || "", msg = q.get("message") || "";
-  /* 새로고침·뒤로가기 때 안내가 다시 뜨지 않게 주소를 정리한다 */
-  try { history.replaceState(null, "", location.pathname + (location.hash || "")); } catch(e){}
-  var h;
-  if (res === "success"){
-    h = '<div class="dchk">💳</div>'
-      + '<h1>토스페이먼츠 결제창 연결 확인</h1>'
-      + '<p class="sub">토스페이먼츠 결제창이 정상적으로 열렸고, 결제 정보'
-      + (amount ? ' <b>' + money(Number(amount)) + '원</b>' : '') + '까지 돌아왔어요.</p>'
-      + '<div class="dcard">'
-      + (orderId ? '<div class="drow no"><span>주문번호</span><b>' + esc(orderId) + '</b></div>' : '')
-      + (amount ? '<div class="drow big"><span>결제 금액</span><b>' + money(Number(amount)) + '원</b></div>' : '')
-      + '<div class="dmsg">지금은 PG 계약 전 <b>테스트 결제</b>라 실제 카드 청구와 주문 접수는 되지 않았어요.</div></div>'
-      + '<div class="dguide">무통장입금으로 주문하시면 바로 접수돼요. 담아 둔 장바구니는 그대로 남아 있습니다.</div>'
-      + '<button class="cta" data-tossgo="cart">장바구니로 돌아가기</button>'
-      + '<button class="ghost" data-tossgo="shop">쇼핑 계속하기</button>'
-      + '<p class="dfoot">훈이네과일야채 단구점 · ' + STORE.addr + '<br>문의 ' + STORE.tel + '</p>';
-  } else {
-    h = '<div class="dchk cx">✕</div>'
-      + '<h1>결제를 마치지 않았어요</h1>'
-      + '<p class="sub">토스페이먼츠 결제창에서 결제가 취소되었거나 끝나지 않았어요.<br>주문은 접수되지 않았습니다.</p>'
-      + (code ? '<div class="dcard"><div class="dmsg">' + esc(code) + (msg ? '<br>' + esc(msg) : '') + '</div></div>' : '')
-      + '<div class="dguide">장바구니는 그대로예요. 다시 결제하시거나 무통장입금으로 주문해 주세요.</div>'
-      + '<button class="cta" data-tossgo="cart">장바구니로 돌아가기</button>'
-      + '<button class="ghost" data-tossgo="shop">쇼핑 계속하기</button>'
-      + '<p class="dfoot">훈이네과일야채 단구점 · ' + STORE.addr + '<br>문의 ' + STORE.tel + '</p>';
-  }
-  $("#doneBody").innerHTML = h;
+/* ── 토스페이먼츠 결제창에서 돌아온 화면 (?payment=success|fail)
+   성공: 결제창이 준 paymentKey·orderId·amount 와 대기 주문서를 서버(toss-confirm)로 보내
+        토스 승인 → 재고·차단 검사(place_order) → 주문 저장까지 끝낸 뒤에만 완료 화면을 보여 준다.
+   실패: 안내만. 주문은 접수되지 않는다. */
+function tossDoneHead(icon, title, sub, bodyHtml){
+  $("#doneBody").innerHTML = '<div class="dchk">' + icon + '</div>'
+    + '<h1>' + title + '</h1>'
+    + '<p class="sub">' + sub + '</p>' + (bodyHtml || '')
+    + '<p class="dfoot">훈이네과일야채 단구점 · ' + STORE.addr + '<br>문의 ' + STORE.tel + '</p>';
   showView("done");
   window.scrollTo(0, 0);
   $$("[data-tossgo]").forEach(function(b){
@@ -853,6 +859,86 @@ function tossReturn(){
       showView("shop"); renderAll(); window.scrollTo(0,0);
     });
   });
+}
+var TOSS_GO_BTNS = '<button class="cta" data-tossgo="cart">장바구니로 돌아가기</button>'
+  + '<button class="ghost" data-tossgo="shop">쇼핑 계속하기</button>';
+async function tossReturn(){
+  var q, res;
+  try { q = new URLSearchParams(location.search); res = q.get("payment"); } catch(e){ return false; }
+  if (res !== "success" && res !== "fail") return false;
+  var amount = Number(q.get("amount") || 0);
+  var orderId = q.get("orderId") || "";
+  var paymentKey = q.get("paymentKey") || "";
+  var code = q.get("code") || "", msg = q.get("message") || "";
+  /* 새로고침·뒤로가기 때 안내가 다시 뜨지 않게 주소를 정리한다 */
+  try { history.replaceState(null, "", location.pathname + (location.hash || "")); } catch(e){}
+
+  if (res !== "success"){
+    tossPendingDrop();
+    tossDoneHead("✕", "결제를 마치지 않았어요",
+      "토스페이먼츠 결제창에서 결제가 취소되었거나 끝나지 않았어요.<br>주문은 접수되지 않았습니다.",
+      (code ? '<div class="dcard"><div class="dmsg">' + esc(code) + (msg ? '<br>' + esc(msg) : '') + '</div></div>' : '')
+      + '<div class="dguide">장바구니는 그대로예요. 다시 결제하시거나 무통장입금으로 주문해 주세요.</div>' + TOSS_GO_BTNS);
+    return true;
+  }
+
+  tossDoneHead("⏳", "결제를 확인하고 있어요", "잠시만 기다려 주세요 · 창을 닫지 마세요");
+
+  var ord = tossPendingTake(orderId);
+  if (!ord){
+    tossDoneHead("!", "주문 정보를 찾지 못했어요",
+      "결제는 됐을 수 있지만 이 화면에서 주문서를 찾지 못했어요.<br>아래 번호로 전화 주시면 바로 확인해 드립니다.",
+      '<div class="dcard"><div class="drow no"><span>주문번호</span><b>' + esc(orderId) + '</b></div>'
+      + (amount ? '<div class="drow big"><span>결제 금액</span><b>' + money(amount) + '원</b></div>' : '')
+      + '</div>' + TOSS_GO_BTNS);
+    return true;
+  }
+  if (Number(ord.total) !== amount){
+    tossDoneHead("!", "결제 금액이 주문 금액과 달라요",
+      "결제를 마치지 못했어요. 가게로 전화 주시면 확인해 드립니다.",
+      '<div class="dcard"><div class="drow big"><span>결제한 금액</span><b>' + money(amount) + '원</b></div>'
+      + '<div class="drow"><span>주문 금액</span><b>' + money(ord.total) + '원</b></div></div>' + TOSS_GO_BTNS);
+    return true;
+  }
+
+  var r = null;
+  try {
+    var resp = await fetch(TOSS_CONFIRM_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ paymentKey: paymentKey, orderId: orderId, amount: amount, order: ord })
+    });
+    r = await resp.json();
+  } catch(e){ r = null; }
+
+  if (r && r.ok){
+    ord.pg = r.pay || { paymentKey: paymentKey };
+    ord.pay = (ord.pg && ord.pg.payLabel) || "카드(토스페이먼츠)";
+    ord.status = "received"; ord.statusAt = Date.now();
+    state.order = ord;
+    state.orders.unshift(ord);
+    rememberMyOrder(ord.no);
+    saveOrders();
+    /* 새 주문 알림은 서버(place_order)가 보냈으므로 여기서 또 보내지 않는다 */
+    saveRecent();
+    decStock(false);        /* 서버가 이미 재고를 줄였다 — 이 기기 화면만 맞춘다 */
+    showDone(ord);
+    return true;
+  }
+
+  var refunded = !!(r && r.refunded);
+  tossDoneHead(refunded ? "✕" : ((r && r.approved) ? "!" : "✕"),
+    refunded ? "결제를 취소했어요"
+      : ((r && r.approved) ? "결제는 됐는데 주문 접수가 늦어지고 있어요" : "결제를 마치지 못했어요"),
+    refunded ? "결제까지 끝났지만 주문을 접수할 수 없어 <b>결제를 자동으로 취소(환불)</b>했어요.<br>카드 청구는 없습니다."
+      : ((r && r.approved)
+          ? "카드는 결제됐지만 주문이 가게로 넘어가지 않았어요.<br>아래 번호로 전화 주시면 바로 확인해 드립니다."
+          : "결제 승인이 되지 않았어요. 카드 청구는 없습니다.<br>다시 시도하시거나 무통장입금으로 주문해 주세요."),
+    '<div class="dcard">'
+    + '<div class="drow no"><span>주문번호</span><b>' + esc(orderId) + '</b></div>'
+    + '<div class="drow big"><span>결제 금액</span><b>' + money(amount) + '원</b></div>'
+    + (r && r.message ? '<div class="dmsg">' + esc(r.message) + '</div>' : '')
+    + '</div>' + TOSS_GO_BTNS);
   return true;
 }
 
@@ -1753,7 +1839,7 @@ var POLICIES = {
     body: '<p class="polmeta">시행일 2026년 12월 9일 (2026년 12월 2일 공지 · 바뀐 곳: 1·2·3·5항 특가 알림·주문 보안 기록) · 이전 시행일 2026년 11월 22일 · 훈이네과일야채 단구점</p>'
       + '<p>훈이네과일야채 단구점(이하 “가게”)은 주문·배달과 사진 접수 응대에 꼭 필요한 정보만 받고 아래와 같이 처리합니다.</p>'
       + '<h4>1. 받는 정보</h4><ul><li><b>주문 시(필수)</b> 이름, 휴대폰번호, 배달 주문인 경우 배달 주소, 주문 상품·수량·금액, 받는 방법·시간, 요청사항</li><li><b>온라인 사진 접수 시</b> 상품 사진(최대 3장), 품목, 사유, 이름·연락처, 주문번호(선택). 확인된 계좌이체 주문의 환불에 필요한 경우에만 별도 입력 화면에서 은행·계좌번호·예금주를 받습니다.</li><li><b>특가 알림 신청 시(선택)</b> 이 기기의 알림 구독 정보(브라우저가 만든 알림 주소·암호 키), 기기 종류(아이폰·안드로이드 등), 접속 IP·브라우저 정보, 광고 수신 동의·해지 일시 — 이름·전화번호는 받지 않습니다</li><li><b>주문 보안 기록(자동)</b> 주문을 시도할 때의 접속 IP, 기기·브라우저 정보, 시각, 접수·차단 결과 — 허위·반복 주문을 막기 위해 씁니다</li><li>광고·추적을 위한 쿠키나 위치정보는 받지 않습니다. 로그인 없이 주문할 수 있습니다.</li></ul>'
-      + '<h4>2. 쓰는 목적</h4><ul><li>주문 접수·준비·배달·픽업 안내</li><li>주문 상태 안내와 문의 응대</li><li>사진 접수 확인과 교환·환불 처리. 환불 계좌는 입금 환불에만 사용합니다.</li><li>거래 기록 보관과 정산 확인(법령이 요구하는 범위)</li><li>허위·반복 주문 차단 등 주문 보안</li><li>특가 알림을 신청한 분께 특가·행사 소식(광고) 보내기 — 아침 8시~밤 9시 사이에만</li></ul><p>주문할 때 받은 정보(이름·전화번호·주소 등)는 광고 발송에 쓰지 않습니다. 특가 알림은 직접 신청한 기기에만 보내고, 언제든 소매몰 위쪽 🔔 버튼에서 끌 수 있습니다.</p>'
+      + '<p>홍보 링크로 방문하면 채널별 방문·주문 집계를 위해 유입 채널, 접속 시각, 임의의 방문 번호와 주문번호의 해시값을 기록합니다. 방문 번호는 같은 탭에서 한국시간 당일에만 사용합니다. 홍보 통계에는 이름·전화번호·주소를 넣지 않습니다.</p><h4>2. 쓰는 목적</h4><ul><li>주문 접수·준비·배달·픽업 안내</li><li>주문 상태 안내와 문의 응대</li><li>사진 접수 확인과 교환·환불 처리. 환불 계좌는 입금 환불에만 사용합니다.</li><li>거래 기록 보관과 정산 확인(법령이 요구하는 범위)</li><li>허위·반복 주문 차단 등 주문 보안</li><li>특가 알림을 신청한 분께 특가·행사 소식(광고) 보내기 — 아침 8시~밤 9시 사이에만</li></ul><p>주문할 때 받은 정보(이름·전화번호·주소 등)는 광고 발송에 쓰지 않습니다. 특가 알림은 직접 신청한 기기에만 보내고, 언제든 소매몰 위쪽 🔔 버튼에서 끌 수 있습니다.</p>'
       + '<h4>3. 보관과 파기</h4><ul><li>목적을 다한 정보는 지체 없이 파기합니다.</li><li>다만 전자상거래법에 따라 계약·청약철회 기록 5년, 대금결제·공급 기록 5년, 소비자 불만·분쟁 처리 기록 3년은 보관합니다.</li><li>사진 접수 자료는 보상 처리가 끝난 뒤 3개월 안에 삭제합니다.</li><li>별도 입력한 환불 계좌는 처리 완료·반려 시 삭제하고, 미처리 계좌는 입력 후 7일간만 열 수 있습니다.</li><li>주문 보안 기록은 30일 뒤 자동으로 삭제합니다.</li><li>특가 알림 구독 정보는 해지하거나 알림을 받을 수 없게 된 뒤 30일 안에 삭제합니다. 광고 수신 동의·해지 기록(알림 주소는 알아볼 수 없게 바꿔 저장)은 분쟁에 대비해 3년 보관합니다.</li><li>전자 파일은 복구할 수 없게 삭제하고, 종이 문서는 분쇄합니다.</li></ul>'
       + '<h4>4. 다른 사람에게 주는 경우</h4><ul><li>원칙적으로 본인 동의 없이 제3자에게 제공하지 않습니다.</li><li>배달 주문은 배달 담당 기사에게 이름·연락처·주소를 배달에 필요한 만큼만 알려 드립니다.</li><li>법령에 따라 수사기관 등이 적법하게 요청하는 경우에는 제공할 수 있습니다.</li></ul>'
       + '<h4>5. 처리를 맡기는 곳(위탁)</h4><p>주문·재고 기록, 주문 보안 기록, 특가 알림 구독 정보 보관과 알림 발송을 클라우드 서버(Supabase Inc., 미국)에 위탁합니다. 정보는 인터넷을 통해 전송되어 저장되며, 보관 기간은 위 3항과 같습니다. 특가 알림은 손님 기기의 브라우저가 정한 푸시 서비스(Google·Apple 등)를 거쳐 암호화된 채로 전달됩니다.</p>'
@@ -2121,6 +2207,7 @@ function renderCheckout(){
   h += appleDealNoticeHtml();
   if (state.mode === "pickup") h += minOrderHtml();
   h += slotBoxHtml();
+  h += deliveryFreshnessHtml(selectedDeliveryFreshness());
   h += gbadgeHtml()
     + '</section>';
 
@@ -2379,25 +2466,20 @@ async function pay(){
     return;
   }
 
-  /* 카드·간편결제 → 토스페이먼츠 결제창. 주문은 결제창에서 돌아온 뒤(정식 오픈 시 결제 승인 후) 접수한다. */
-  if (f.pay === "card" && (!CARD_PAYMENT_ENABLED || businessCheckout() || PurchaseWait.linked())){ f.pay = PAY_ONLY; renderCheckout(); toast("현재 이 주문은 무통장입금으로 가능해요. 주문 내용을 다시 확인해 주세요."); return; }
-  if (f.pay === "card"){
-    var cb = $("#payBtn");
-    cb.disabled = true;
-    cb.textContent = "결제창 여는 중…";
-    tossPay(payable(), tossOrderName()).catch(function(err){
-      tossFailMsg(err);
-      if (state.view === "checkout") updatePayBtn();
-    });
-    return;
-  }
-  /* 제출 방어 — 어떤 경로로 값이 들어와도 카드가 아니면 무통장입금으로만 접수한다 */
-  f.pay = PAY_ONLY;
+  /* 카드·간편결제 → 토스페이먼츠 결제창.
+     주문서(ord)를 먼저 만들고 그 주문번호로 결제창을 연다. 결제창에서 돌아오면(tossReturn)
+     서버가 승인·주문 접수(재고·차단 검사 포함)를 한 번에 처리하고, 승인된 결제만 주문으로 남는다. */
+  var freshnessSlot = selectedDeliveryFreshness();
+  if (freshnessSlot && !window.confirm(freshnessSlot.label + "\n\n" + DELIVERY_FRESHNESS_NOTE + "\n\n그래도 이 날짜로 주문할까요?")) return;
+
+  var isCard = (f.pay === "card" && CARD_PAYMENT_ENABLED);
+  if (f.pay === "card" && !isCard){ f.pay = PAY_ONLY; renderCheckout(); toast("현재 이 주문은 무통장입금으로 가능해요. 주문 내용을 다시 확인해 주세요."); return; }
+  if (isCard && (businessCheckout() || PurchaseWait.linked())){ f.pay = PAY_ONLY; isCard = false; renderCheckout(); toast("현재 이 주문은 무통장입금으로 가능해요. 주문 내용을 다시 확인해 주세요."); return; }
   var btn = $("#payBtn");
-  var payName = "무통장입금";
-  for (var i=0;i<PAYS.length;i++) if (PAYS[i].key === f.pay) payName = PAYS[i].label;
+  var payName = isCard ? "카드(토스페이먼츠)" : "무통장입금";
+  if (!isCard) f.pay = PAY_ONLY;      /* 제출 방어 — 카드가 아니면 무통장입금으로만 접수한다 */
   btn.disabled = true;
-  btn.textContent = "주문 접수 중…";
+  btn.textContent = isCard ? "결제창 여는 중…" : "주문 접수 중…";
 
   var slot = curSlot();
   var now = new Date();
@@ -2422,15 +2504,23 @@ async function pay(){
     slot: slot.key, slotLabel: slot.label, eta: slot.eta, deliveryDate: slot.date,
     sub: subtotal(), pay: payName, total: payable(),
     name: f.name, phone: f.phone,
-    depositor: String(f.depositor || "").trim(),
-    receiptType: (f.receiptType || "none"),
-    receiptNo: (f.receiptType && f.receiptType !== "none") ? String(f.receiptNo || "").trim() : "",
-    receiptLabel: receiptLabel(f.receiptType),
+    depositor: isCard ? "" : String(f.depositor || "").trim(),
+    receiptType: isCard ? "none" : (f.receiptType || "none"),
+    receiptNo: (!isCard && f.receiptType && f.receiptType !== "none") ? String(f.receiptNo || "").trim() : "",
+    receiptLabel: isCard ? "" : receiptLabel(f.receiptType),
     addr: state.mode === "delivery" ? f.addr : STORE.addr,
     gate: state.mode === "delivery" ? String(f.gate || "").trim() : "",
     memo: "", items: items,
     status: "received", statusAt: now.getTime()
   };
+  /* 카드 주문: 만든 주문서 그대로 토스 결제창에 넘긴다 (승인·접수는 결제창 복귀 후 tossReturn 이 한다) */
+  if (isCard){
+    tossPay(payable(), tossOrderName(), ord).catch(function(err){
+      tossFailMsg(err);
+      if (state.view === "checkout") updatePayBtn();
+    });
+    return;
+  }
   /* 공용 DB에 먼저 올리고, 들어간 것을 확인한 뒤에만 '접수됐어요' 화면을 보여 준다.
      끝내 못 올리면 주문을 접수된 것처럼 보이지 않게 하고 다시 누르거나 전화하도록 알린다. */
   /* 서버가 재고를 줄일 때 쓰는 참고값 — DB에 남은 수량이 없는 상품(코드에만 수량이 적힌 상품)만 서버가 이 값을 쓴다 */
