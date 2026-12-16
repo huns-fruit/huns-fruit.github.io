@@ -6,7 +6,7 @@ const id=d=>-30000000000-Number(d.replaceAll('-',''))
 const table='hoonie_chat_events'
 const pct=n=>n.toFixed(2)+'%'
 const moneyKey=r=>JSON.stringify([r.productId||norm(r.name),r.unit||''])
-export function isMargin(s){return /마진|이익률|이윤|매입총액|총매입|매입액|매입금액|매입얼마|얼마.*남[아는겨]|얼마.*팔아|남기려면|남길려면/.test(norm(s))}
+export function isMargin(s){return /(?:판매가(?:격)?|가격|판가)추천|추천(?:판매가|가격|가)|적정판매가|얼마에팔까|마진|이익률|이윤|매입총액|총매입|매입액|매입금액|매입얼마|얼마.*남[아는겨]|얼마.*팔아|남기려면|남길려면/.test(norm(s))}
 export async function storePrices(payload,db){
  const {day,ts,prices}=payload||{}
  if(!Number.isSafeInteger(ts)||ts>Date.now()+60000||date(ts)!==day||!Array.isArray(prices)||prices.length>350||!prices.every(x=>typeof x.name==='string'&&x.name.length<100&&Number.isSafeInteger(x.price)&&x.price>0&&x.price<100000000))return 400
@@ -44,6 +44,15 @@ export function aggregate(book,day,prices=[]){
  return {groups,pending,undated,total:groups.reduce((s,r)=>s+r.total,0)}
 }
 const priceFor=(x,p)=>Math.ceil((x.total*10000)/(x.qty*(10000-Math.round(p*100))))
+function suggested(x,targets,brief){
+ const rows=targets.map(p=>{
+ const recommended=Math.ceil(priceFor(x,p)/100)*100
+ const diff=recommended-x.price
+ const change=brief||!x.price?'':diff<=0?' (수집가로 충족)':' (+'+won(diff)+')'
+ return p+'% '+won(recommended)+change
+ })
+ return (brief||!x.price?'추천가 (100원 올림)':'추천가 (100원 올림 · 당일 수집가 대비)')+(brief?' ':'\n')+rows.join(brief?' · ':'\n')
+}
 function metrics(x,price){
  const revenue=price*x.qty,profit=revenue-x.total
  return {profit,rate:100*profit/revenue}
@@ -93,7 +102,7 @@ export function render(book,day,prices,options={}){
  if(alerts.length>cap)lines.push('외 '+(alerts.length-cap)+'건 · 품명으로 조회하세요.')
  }
  }
- const limit=brief?3:8
+ const limit=brief?3:options.recommend?5:8
  for(const x of list.slice(0,limit)){
  const price=override||x.price
  lines.push(label(x)+' · '+x.qty+x.unit+' · 평균 원가 '+won(x.avg))
@@ -104,6 +113,7 @@ export function render(book,day,prices,options={}){
  lines.push((override?'가정 판매가 ':'당일 수집가 ')+won(price)+' · 예상 마진 '+pct(rate))
  lines.push('단위당 '+won(profit/x.qty)+' · 전량 판매 시 '+won(profit))
  }else if(target==null)lines.push('당일 판매가 미확인 · 마진 보류')
+ if((brief||options.recommend)&&!override&&threshold==null)lines.push(suggested(x,target==null?[20,25,30]:[target],brief))
  }
  if(list.length>limit)lines.push('외 '+(list.length-limit)+'개 · 품명으로 조회하세요.')
  lines.push('매입원가만 차감한 예상치입니다. 실제 판매이익은 아닙니다.')
@@ -118,8 +128,9 @@ export function intent(s,now=Date.now()){
  const value=str.match(/(\d+)원/)
  const threshold=rate&&/이하/.test(str)?+rate[1]:null
  const target=rate&&threshold==null?+rate[1]:null
- const query=str.replace(/20\d\d-\d\d-\d\d|\d+월\d+일|오늘|어제|그제|[?!.~]|얼마나|얼마|가격|어느정도|총매입금액|원가대비|내려면|원하려면|맞추려면|남기려면|마진율|마진|이익률|이윤|매출총이익|예상이익|총매입액|총매입|매입총액|매입금액|매입액|매입|총액|총|전체|알려줘|보여줘|계산해줘|조회|상품|품목|이하|남기려면|남길려면|남아요|남아|팔아야|팔면|판매가|몇퍼센트|몇프로|몇퍼|몇|어떻게|되나요|되지|일까|이야|인가요|해줘|야|예상|좀|\d+(?:\.\d+)?(?:%|퍼센트|프로|퍼)|\d+원/g,'').replace(/(?:으로|에서|은|는|이|가|을|를|에|로|도|해|줘|지|요|야)+$/g,'')
- return {day,query,target,threshold,override:value?Number(value[1]):null,totalOnly:!query&&/총매입|매입총액|매입액|매입금액|매입얼마/.test(str)}
+ const recommend=/추천|적정판매가|얼마에팔까/.test(str)
+ const query=str.replace(/판매가격|적정판매가|판가|추천가|추천|팔까|목표|20\d\d-\d\d-\d\d|\d+월\d+일|오늘|어제|그제|[?!.~]|얼마나|얼마|가격|어느정도|총매입금액|원가대비|내려면|원하려면|맞추려면|남기려면|마진율|마진|이익률|이윤|매출총이익|예상이익|총매입액|총매입|매입총액|매입금액|매입액|매입|총액|총|전체|알려줘|보여줘|계산해줘|조회|상품|품목|이하|남기려면|남길려면|남아요|남아|팔아야|팔면|판매가|몇퍼센트|몇프로|몇퍼|몇|어떻게|되나요|되지|일까|이야|인가요|해줘|야|예상|좀|\d+(?:\.\d+)?(?:%|퍼센트|프로|퍼)|\d+원/g,'').replace(/(?:으로|에서|은|는|이|가|을|를|에|로|도|해|줘|지|요|야)+$/g,'')
+ return {day,query,recommend,target,threshold,override:value?Number(value[1]):null,totalOnly:!query&&/총매입|매입총액|매입액|매입금액|매입얼마/.test(str)}
 }
 export async function margin(db,s,reportDay=null,now=Date.now()){
  const opt=reportDay?{day:reportDay,brief:true}:intent(s,now)
