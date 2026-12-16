@@ -1,3 +1,4 @@
+import {topic,insights} from './insights.mjs'
 import {operations,isOps,recommend,nextDay} from './operations.mjs'
 import {mapped} from './product-link.mjs'
 const norm=s=>String(s||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase()
@@ -45,7 +46,7 @@ async function inventory(db,valid,confirmed,compact,cmd){
 }
 const posCommand=/^(?:재고입력|재고조회|어제재고|판매확인|판매취소|판매연결|(?:오늘|어제)?(?:포스|pos)?(?:매출총이익|판매이익|실판매마진|판매마진))/i
 const digestSale=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),n=>n.toString(16).padStart(2,'0')).join('')
-export async function sales(db,book,day,cmd='',brief=false,history=null){
+export async function sales(db,book,day,cmd='',brief=false,history=null,ranked=null){
  const compact=day.replaceAll('-','')
  const change=cmd.match(/^판매(확인|취소)(\d{8})([a-f0-9]{8})$/i)
  const [row]=await db('hoonie_pos_daily?branch=eq.dangu&terminal=eq.POS10&day=eq.'+day+'&select=day,sales,products')
@@ -97,10 +98,11 @@ export async function sales(db,book,day,cmd='',brief=false,history=null){
  const info=p.name+' '+p.qty+'개 '+won(p.amount)+' ↔ '+label(g)+' '+p.qty+g.unit
  if(confirmed.get(id)!==signature){pending.push(info+'\n판매확인 '+key);continue}
  const c=g.total*p.qty/g.qty
+ if(ranked)ranked.push({name:g.name,qty:p.qty,unit:g.unit,amount:p.amount,cost:c})
  total+=p.amount;cost+=c;count++
  const v=inv.data?.get(signature)
  const summary=v&&stockSummary(v.open,v.waste,g,p)
- if(history&&summary&&g.comparable)history.push({day,group:g.group,name:g.name,unit:g.unit,sold:p.qty,waste:v.waste,left:v.open+g.qty-p.qty-v.waste,incoming:v.incoming,confirmed:true})
+ if(history&&summary&&g.comparable)history.push({day,posName:p.name,avg:g.avg,moneyKey:g.k,group:g.group,name:g.name,unit:g.unit,sold:p.qty,waste:v.waste,left:v.open+g.qty-p.qty-v.waste,incoming:v.incoming,confirmed:true})
  const guide='재고입력 '+key+' 기초 [수량] 폐기 [수량] 입고 [다음날 예정량]'
  stocks.push(p.name+' · '+(summary||'기초·폐기 미입력'))
  details.push(info+'\n원가 '+won(c)+' · 이익 '+won(p.amount-c)+' ('+pct(100*(1-c/p.amount))+')\n판매취소 '+key+'\n'+(summary?summary+' · 입고 예정 '+(v.incoming??'미확인'):'잔여 재고 미확정')+'\n'+guide)
@@ -119,7 +121,7 @@ export async function sales(db,book,day,cmd='',brief=false,history=null){
  lines.push('확인 품목만 당일 평균 매입원가 적용 · 온라인 중복 합산 없음')
  return lines.filter(Boolean).join('\n').slice(0,3900)
 }
-export function isMargin(s){return isOps(s)||posCommand.test(norm(s))||/(?:판매가(?:격)?|가격|판가)추천|추천(?:판매가|가격|가)|적정판매가|얼마에팔까|마진|이익률|이윤|매입총액|총매입|매입액|매입금액|매입얼마|얼마.*남[아는겨]|얼마.*팔아|남기려면|남길려면/.test(norm(s))}
+export function isMargin(s){return !!topic(s)||isOps(s)||posCommand.test(norm(s))||/(?:판매가(?:격)?|가격|판가)추천|추천(?:판매가|가격|가)|적정판매가|얼마에팔까|마진|이익률|이윤|매입총액|총매입|매입액|매입금액|매입얼마|얼마.*남[아는겨]|얼마.*팔아|남기려면|남길려면/.test(norm(s))}
 export async function storePrices(payload,db){
  const {day,ts,prices}=payload||{}
  if(!Number.isSafeInteger(ts)||ts>Date.now()+60000||date(ts)!==day||!Array.isArray(prices)||prices.length>350||!prices.every(x=>typeof x.name==='string'&&x.name.length<100&&Number.isSafeInteger(x.price)&&x.price>0&&x.price<100000000))return 400
@@ -245,12 +247,7 @@ export function intent(s,now=Date.now()){
  const query=str.replace(/판매가격|적정판매가|판가|추천가|추천|팔까|목표|20\d\d-\d\d-\d\d|\d+월\d+일|오늘|어제|그제|[?!.~]|얼마나|얼마|가격|어느정도|총매입금액|원가대비|내려면|원하려면|맞추려면|남기려면|마진율|마진|이익률|이윤|매출총이익|예상이익|총매입액|총매입|매입총액|매입금액|매입액|매입|총액|총|전체|알려줘|보여줘|계산해줘|조회|상품|품목|이하|남기려면|남길려면|남아요|남아|팔아야|팔면|판매가|몇퍼센트|몇프로|몇퍼|몇|어떻게|되나요|되지|일까|이야|인가요|해줘|야|예상|좀|\d+(?:\.\d+)?(?:%|퍼센트|프로|퍼)|\d+원/g,'').replace(/(?:으로|에서|은|는|이|가|을|를|에|로|도|해|줘|지|요|야)+$/g,'')
  return {day,query,recommend,target,threshold,override:value?Number(value[1]):null,totalOnly:!query&&/총매입|매입총액|매입액|매입금액|매입얼마/.test(str)}
 }
-export async function margin(db,s,reportDay=null,now=Date.now()){
- const last=reportDay||date(now-86400000)
- const plan=/^(내일)?매입추천/.test(norm(s))
- if(!reportDay&&isOps(s)&&!plan&&!/^(종합보고|경영보고)/.test(norm(s)))return operations(db,s,last)
- const opt=reportDay?{day:reportDay,brief:true}:intent(s,now)
- if(opt.target>=100||opt.override===0||opt.override>99999999)return '판매가는 양수, 목표 마진율은 100% 미만으로 입력해 주세요.'
+async function readBook(db){
  const book=[]
  for(let offset=0;offset<5000;offset+=500){
  const batch=await db(table+'?state=like.cost_book_*&select=ticket&order=started.desc,update_id.desc&limit=500&offset='+offset)
@@ -258,10 +255,22 @@ export async function margin(db,s,reportDay=null,now=Date.now()){
  if(batch.length<500)break
  if(offset===4500)throw Error('incomplete')
  }
+ return book
+}
+export async function margin(db,s,reportDay=null,now=Date.now()){
+ const last=reportDay||date(now-86400000)
+ const plan=/^(내일)?매입추천/.test(norm(s))
+ if(!reportDay&&isOps(s)&&!plan&&!/^(종합보고|경영보고)/.test(norm(s)))return operations(db,s,last)
+ const opt=reportDay?{day:reportDay,brief:true}:intent(s,now)
+ if(opt.target>=100||opt.override===0||opt.override>99999999)return '판매가는 양수, 목표 마진율은 100% 미만으로 입력해 주세요.'
+ const book=await readBook(db)
+ if(!reportDay&&topic(s))return (await insights(db,book,last,sales,topic(s))).slice(0,3800)
  const cmd=norm(s)
  if(!reportDay&&isOps(s)){
  const forecast=await purchasePlan(db,book,last)
- return plan?forecast:(await operations(db,s,last))+'\n'+forecast
+ if(plan)return forecast
+ const summary=await insights(db,book,last,sales).catch(()=>'상세 분석 조회 지연')
+ return ((await operations(db,s,last))+'\n'+forecast+'\n\n'+summary).slice(0,3850)
  }
  if(!reportDay&&posCommand.test(cmd)){
  const digits=cmd.match(/\d{8}/)?.[0]
@@ -303,9 +312,9 @@ export async function purchasePlan(db,book,day){
 }
 export async function appendMargin(text,db,day){
  try{
- const [extra,ops]=await Promise.all([margin(db,'',day),operations(db,'종합보고',day,true).catch(()=>'경영 보고 조회 지연')])
+ const [extra,ops,analysis]=await Promise.all([margin(db,'',day),operations(db,'종합보고',day,true).catch(()=>'경영 보고 조회 지연'),readBook(db).then(book=>insights(db,book,day,sales,'',true)).catch(()=>'상세 분석 조회 지연')])
  let output=text
- for(const part of [extra,ops])if(output.length+part.length<3998)output+='\n\n'+part
+ for(const part of [extra,ops,...analysis.split('\n\n')])if(output.length+part.length<3998)output+='\n\n'+part
  return output
  }catch{return text.length<3950?text+'\n\n🧾 매입 통계 조회 지연 · 기존 보고 유지':text}
 }
