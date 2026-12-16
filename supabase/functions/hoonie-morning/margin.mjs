@@ -119,7 +119,7 @@ export async function sales(db,book,day,cmd='',brief=false,history=null,ranked=n
  if(brief&&pending.length)lines.push('판매 확인 후 기초재고와 폐기를 입력하면 잔여 재고를 계산합니다.')
  if(brief&&pending.length>2)lines.push('더 보기 · 판매연결 '+compact)
  lines.push('확인 품목만 당일 평균 매입원가 적용 · 온라인 중복 합산 없음')
- return lines.filter(Boolean).join('\n').slice(0,3900)
+ return fitReply(lines.filter(Boolean).join('\n'))
 }
 export function isMargin(s){return !!topic(s)||isOps(s)||posCommand.test(norm(s))||/(?:판매가(?:격)?|가격|판가)추천|추천(?:판매가|가격|가)|적정판매가|얼마에팔까|마진|이익률|이윤|매입총액|총매입|매입액|매입금액|매입얼마|얼마.*남[아는겨]|얼마.*팔아|남기려면|남길려면/.test(norm(s))}
 export async function storePrices(payload,db){
@@ -264,13 +264,13 @@ export async function margin(db,s,reportDay=null,now=Date.now()){
  const opt=reportDay?{day:reportDay,brief:true}:intent(s,now)
  if(opt.target>=100||opt.override===0||opt.override>99999999)return '판매가는 양수, 목표 마진율은 100% 미만으로 입력해 주세요.'
  const book=await readBook(db)
- if(!reportDay&&topic(s))return (await insights(db,book,last,sales,topic(s))).slice(0,3800)
+ if(!reportDay&&topic(s))return fitReply(await insights(db,book,last,sales,topic(s)),3800)
  const cmd=norm(s)
  if(!reportDay&&isOps(s)){
  const forecast=await purchasePlan(db,book,last)
  if(plan)return forecast
  const summary=await insights(db,book,last,sales).catch(()=>'상세 분석 조회 지연')
- return ((await operations(db,s,last))+'\n'+forecast+'\n\n'+summary).slice(0,3850)
+ return fitReply((await operations(db,s,last))+'\n'+forecast+'\n\n'+summary,3850)
  }
  if(!reportDay&&posCommand.test(cmd)){
  const digits=cmd.match(/\d{8}/)?.[0]
@@ -310,11 +310,40 @@ export async function purchasePlan(db,book,day){
  return r.day+' '+r.name+' · 판매 예상 '+r.demand+x.unit+' / 재고 '+r.left+' / 입고 '+r.incoming+' → 추가 매입 '+r.qty+x.unit+(excess>0?' ⚠ 예상 판매량보다 '+excess+x.unit+' 많음':'')
  }).join('\n')
 }
-export async function appendMargin(text,db,day){
+export function fitReply(value,max=3900){
+ const text=String(value)
+ if(text.length<=max)return text
+ const note='\n일부 생략 · 날짜나 품목을 지정해 조회하세요.'
+ const prefix=text.slice(0,max-note.length)
+ const i=prefix.lastIndexOf('\n')
+ return (i>prefix.length/2?prefix.slice(0,i):prefix.replace(/[\uD800-\uDBFF]$/,'') )+note
+}
+export async function appendMargin(text,db,day,budget=3200){
+ const memo=new Map()
+ function read(path){
+ if(!memo.has(path))memo.set(path,Promise.resolve().then(()=>db(path)))
+ return memo.get(path)
+ }
+ let timer
+ const cutoff=new Promise(resolve=>{timer=setTimeout(()=>resolve(null),budget)})
+ const limited=async(task,label)=>{
+ const result=await Promise.race([task.catch(()=>null),cutoff])
+ return result||label+' 조회 지연'
+ }
  try{
- const [extra,ops,analysis]=await Promise.all([margin(db,'',day),operations(db,'종합보고',day,true).catch(()=>'경영 보고 조회 지연'),readBook(db).then(book=>insights(db,book,day,sales,'',true)).catch(()=>'상세 분석 조회 지연')])
- let output=text
- for(const part of [extra,ops,...analysis.split('\n\n')])if(output.length+part.length<3998)output+='\n\n'+part
- return output
- }catch{return text.length<3950?text+'\n\n🧾 매입 통계 조회 지연 · 기존 보고 유지':text}
+ const [extra,ops,analysis]=await Promise.all([
+ limited(margin(read,'',day),'매입 통계'),
+ limited(operations(read,'종합보고',day,true),'경영 보고'),
+ limited(readBook(read).then(book=>insights(read,book,day,sales,'',true)),'상세 분석')
+ ])
+ const parts=[extra,ops,...analysis.split('\n\n')]
+ const full=[text,...parts].join('\n\n')
+ if(full.length<=4000)return full
+ const note='\n\n일부 항목 생략 · 점장에게 “종합보고” 또는 “판매연결 '+day.replaceAll('-','')+'”로 조회하세요.'
+ if(text.length+note.length>4000&&text.length<=4096-note.length)return text+note
+ let out=fitReply(text,4000-note.length)
+ for(const part of parts)if(out.length+part.length+2+note.length<=4000)out+='\n\n'+part
+ return out+note
+ }catch{return fitReply(text+'\n매입 통계 조회 지연 · 기존 보고 유지',4000)}
+ finally{clearTimeout(timer)}
 }
