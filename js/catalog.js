@@ -1190,3 +1190,10 @@ IMG.greenKiwiNight = 'assets/img/green-kiwi-box-1215.jpg';
  var anchor=["strawberry-chiaksan-1214","strawberry-chiaksan-1214","strawberry-schi-1kg","tangerine-high-brix-m-1207","goldkiwi-local-12","greenkiwi"];
  for(var i=additions.length-1;i>=0;i--){var n=PRODUCTS.findIndex(function(p){return p.id===anchor[i];});if(n<0) throw new Error("Missing catalog anchor: "+anchor[i]);PRODUCTS.splice(n+1,0,P(additions[i]));}
 })();
+
+/* 2026-12-16: regular lettuce remains unchanged. */
+(function(){
+  var i=PRODUCTS.findIndex(function(p){return p.id==='lettuce';});
+  if(i<0 || PRODUCTS.some(function(p){return p.id==='lettuce-event-1216';})) throw Error('Lettuce catalog mismatch');
+  PRODUCTS.splice(i+1,0,P({id:'lettuce-event-1216',name:'양상추 [행사용]',unit:'1통',price:1500,cats:['veg','deal'],img:'lettuce',badges:[['행사','hot']],tags:['양상추','행사용']}));
+})();
