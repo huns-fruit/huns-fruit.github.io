@@ -6,7 +6,70 @@ const id=d=>-30000000000-Number(d.replaceAll('-',''))
 const table='hoonie_chat_events'
 const pct=n=>n.toFixed(2)+'%'
 const moneyKey=r=>JSON.stringify([r.productId||norm(r.name),r.unit||''])
-export function isMargin(s){return /(?:판매가(?:격)?|가격|판가)추천|추천(?:판매가|가격|가)|적정판매가|얼마에팔까|마진|이익률|이윤|매입총액|총매입|매입액|매입금액|매입얼마|얼마.*남[아는겨]|얼마.*팔아|남기려면|남길려면/.test(norm(s))}
+const posCommand=/^(?:판매확인|판매취소|판매연결|(?:오늘|어제)?(?:포스|pos)?(?:매출총이익|판매이익|실판매마진|판매마진))/i
+const digestSale=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),n=>n.toString(16).padStart(2,'0')).join('')
+export async function sales(db,book,day,cmd='',brief=false){
+ const compact=day.replaceAll('-','')
+ const change=cmd.match(/^판매(확인|취소)(\d{8})([a-f0-9]{8})$/i)
+ const [row]=await db('hoonie_pos_daily?branch=eq.dangu&terminal=eq.POS10&day=eq.'+day+'&select=day,sales,products')
+ const items=row?.products
+ const title='📊 '+day+' POS 추정 매출총이익'
+ if(row?.day!==day||!Array.isArray(items)||!items.length)return title+' · 상품별 판매자료 미수집'
+ if(items.some(p=>!p.name||!Number.isSafeInteger(p.qty)||!Number.isSafeInteger(p.amount))||new Set(items.map(p=>norm(p.name))).size!==items.length||items.reduce((s,p)=>s+p.amount,0)!==row.sales)return title+' · 품목 합계 또는 중복 확인 필요'
+ const {groups}=aggregate(book,day)
+ if(!groups.length)return title+' · 같은 날 확인된 매입 없음'
+ const pairs=[]
+ for(const p of items){
+ if(p.qty<=0||p.amount<=0)continue
+ const name=norm(p.name)
+ const candidates=groups.filter(g=>g.aliases.some(a=>a===name||(name.length>=2&&a.includes(name))||(name==='귤'&&a.includes('귤'))))
+ if(candidates.length!==1)continue
+ const g=candidates[0]
+ if(g.unit==='단위'||g.qty<p.qty)continue
+ const signature=await digestSale(JSON.stringify([day,name,p.qty,p.amount,g.group,g.name,g.qty,g.total]))
+ const id=-1000000000000-parseInt((await digestSale(day+'|'+name)).slice(0,12),16)
+ pairs.push({p,g,signature,id,code:signature.slice(0,8)})
+ }
+ const valid=pairs.filter(x=>pairs.filter(y=>y.g===x.g||y.code===x.code).length===1)
+ if(!valid.length)return title+' · 단일 규격과 수량을 대조할 수 없어 계산 보류'
+ const state='pos_link_'+compact
+ const confirmed=new Map((await db(table+'?state=eq.'+state+'&select=update_id,ticket')).map(r=>[r.update_id,r.ticket]))
+ let note=''
+ if(change){
+ const x=valid.find(v=>v.code===change[3].toLowerCase())
+ if(change[2]!==compact||!x)return '확인 코드가 만료됐거나 자료가 바뀌었습니다. 판매연결 '+compact+' 조회 후 다시 확인해 주세요.'
+ const old=confirmed.get(x.id)
+ if(change[1]==='취소'&&old!==x.signature)return '현재 확인된 연결이 없습니다.'
+ const next=change[1]==='확인'?x.signature:'off'
+ if(old!==next){
+ const saved=old===undefined?await db(table,'POST',{update_id:x.id,state,ticket:next}):await db(table+'?update_id=eq.'+x.id+'&state=eq.'+state+'&ticket=eq.'+old,'PATCH',{ticket:next})
+ if(!saved.length)return '저장 상태가 변경됐습니다. 판매연결 '+compact+' 조회 후 다시 확인해 주세요.'
+ confirmed.set(x.id,next)
+ }
+ note=day+' '+x.p.name+' 판매 연결 '+change[1]+' 완료 · 이날만 적용'
+ valid.sort((a,b)=>Number(b===x)-Number(a===x))
+ }
+ let total=0,cost=0,count=0
+ const details=[],pending=[]
+ for(const {p,g,id,signature,code} of valid){
+ const key=compact+' '+code
+ const info=p.name+' '+p.qty+'개 '+won(p.amount)+' ↔ '+label(g)+' '+p.qty+g.unit
+ if(confirmed.get(id)!==signature){pending.push(info+'\n판매확인 '+key);continue}
+ const c=g.total*p.qty/g.qty
+ total+=p.amount;cost+=c;count++
+ details.push(info+'\n원가 '+won(c)+' · 이익 '+won(p.amount-c)+' ('+pct(100*(1-c/p.amount))+')\n판매취소 '+key)
+ }
+ const lines=[note,title,count?'확인 '+count+'/'+items.length+'품목 · 매출 '+won(total)+' · 이익 '+won(total-cost)+' ('+pct(100*(1-cost/total))+')':'연결 확인 전 · 이익 계산 보류']
+ const search=cmd.match(/^판매연결\d{8}(.+)$/)?.[1]
+ const show=arr=>search?arr.filter(v=>norm(v).includes(search)):arr
+ if(!brief)lines.push(...show(details).slice(0,5))
+ if(show(pending).length)lines.push('전량 같은 규격이고 판매 1개가 매입 1단위일 때만 아래 명령을 보내세요. 혼합 판매는 제외합니다.',...show(pending).slice(0,brief?2:8))
+ if(!brief&&(pending.length>8||details.length>5))lines.push('품명 검색 · 판매연결 '+compact+' 품명')
+ if(brief&&pending.length>2)lines.push('더 보기 · 판매연결 '+compact)
+ lines.push('확인 품목만 당일 평균 매입원가 적용 · 온라인 중복 합산 없음')
+ return lines.filter(Boolean).join('\n').slice(0,3900)
+}
+export function isMargin(s){return posCommand.test(norm(s))||/(?:판매가(?:격)?|가격|판가)추천|추천(?:판매가|가격|가)|적정판매가|얼마에팔까|마진|이익률|이윤|매입총액|총매입|매입액|매입금액|매입얼마|얼마.*남[아는겨]|얼마.*팔아|남기려면|남길려면/.test(norm(s))}
 export async function storePrices(payload,db){
  const {day,ts,prices}=payload||{}
  if(!Number.isSafeInteger(ts)||ts>Date.now()+60000||date(ts)!==day||!Array.isArray(prices)||prices.length>350||!prices.every(x=>typeof x.name==='string'&&x.name.length<100&&Number.isSafeInteger(x.price)&&x.price>0&&x.price<100000000))return 400
@@ -142,12 +205,23 @@ export async function margin(db,s,reportDay=null,now=Date.now()){
  if(batch.length<500)break
  if(offset===4500)throw Error('incomplete')
  }
+ const cmd=norm(s)
+ if(!reportDay&&posCommand.test(cmd)){
+ const digits=cmd.match(/\d{8}/)?.[0]
+ if(/^판매(확인|취소)/.test(cmd)&&!/^판매(확인|취소)\d{8}[a-f0-9]{8}$/.test(cmd))return '보고에 표시된 날짜와 확인 코드를 함께 보내 주세요.'
+ const d=digits?digits.slice(0,4)+'-'+digits.slice(4,6)+'-'+digits.slice(6):opt.day||date(now-86400000)
+ if(!Number.isFinite(Date.parse(d))||date(Date.parse(d))!==d||d>=date(now))return '마감된 날짜만 조회할 수 있습니다. 예시 “판매연결 20261215”'
+ return sales(db,book,d,cmd)
+ }
  const relevant=book.filter(t=>t.date<=date(now)&&t.rows.some(r=>!opt.query||[r.name,r.originalName].some(n=>norm(n).includes(opt.query))))
  const day=opt.day||relevant.map(t=>t.date).sort().at(-1)
  if(!day)return '해당 품목의 매입 기록을 찾지 못했습니다. 예시 “귤 마진”, “오늘 매입 총액”.'
  const [price]=await db(table+'?update_id=eq.'+id(day)+'&state=eq.margin_prices&select=ticket')
  const snap=price?JSON.parse(price.ticket):null
  const result=render(book,day,snap?.day===day?snap.prices:[],opt)
+ if(reportDay&&book.some(t=>t.date===day)){
+ try{return result+'\n\n'+await sales(db,book,day,'',true)}catch{return result+'\nPOS 판매 연결 조회 지연'}
+ }
  return (!opt.day?'최근 매입 기준\n':'')+result
 }
 export async function appendMargin(text,db,day){
