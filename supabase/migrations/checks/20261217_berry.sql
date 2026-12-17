@@ -1,0 +1,1 @@
+select jobname,active,position($v$strawberry-nonsan-35-1217',0,6900,7900$v$ in command)>0 as nonsan,position($v$strawberry-chungju-35-1217',0,7500,8500$v$ in command)>0 as chungju,position($v$strawberry-schi-1kg',15000,17800,19800$v$ in command)>0 as dessert from cron.job where jobname in ('dangu-1217-start','dangu-1217-end');
