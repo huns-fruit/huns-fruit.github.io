@@ -1,0 +1,1 @@
+select id,a.value->'items'->id as item,c.products->id as base,c.price_revision from public.app_state a cross join retail_private.price_catalog c cross join unnest(array['sangchu','cheongyang','broccoli-local','bokchoy-case-1204','bokchoy-bag-1217','cucumber-2-1217']) id where a.key='retail_catalog' and c.singleton;

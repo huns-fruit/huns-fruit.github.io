@@ -1206,3 +1206,6 @@ IMG.greenKiwiNight = 'assets/img/green-kiwi-box-1215.jpg';
 })();
 
 PRODUCTS.push(P({id:"chungju-honey-5kg-1216",name:"충주 꿀고구마",unit:"5kg",price:20000,origin:"국내산",cats:["veg"],tags:["충주","꿀고구마","고구마"]}));
+
+PRODUCTS.push(P({id:"bokchoy-bag-1217",name:"청경채",unit:"1봉지",price:2500,origin:"국내산",cats:["veg"],tags:["청경채"]}));
+PRODUCTS.push(P({id:"cucumber-2-1217",name:"백오이",unit:"2개",price:4000,origin:"국내산",cats:["veg"],tags:["백오이","오이"]}));
