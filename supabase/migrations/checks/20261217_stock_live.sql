@@ -1,0 +1,1 @@
+select proname,prosrc like '%stock%' as stock_guard,prosrc like '%availTo%' as expiry,prosrc like '%soldout%' as soldout,prosrc like '%priceExplicit%' as explicit_price from pg_proc where pronamespace in ('public'::regnamespace,'retail_private'::regnamespace) and (prosrc like '%stock_short%' or prosrc like '%availTo%' or proname='line_price') order by proname;

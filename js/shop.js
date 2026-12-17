@@ -1243,10 +1243,16 @@ function renderMode(){
 /* ────────────────────────────────────────────────
    7. 카테고리 · 메뉴 목록
    ──────────────────────────────────────────────── */
+// 대상 가격을 서버에서 받은 뒤에만 시간 한정 표시
+function nightDeal1217(p){
+  var o = ov(p.id);
+  return o.night1217 === true && koreanStamp() >= "2026-12-17 21:00" && koreanStamp() < "2026-12-18 00:00" && o.price === NIGHT_PRICES_1217[p.id];
+}
+var NIGHT_PRICES_1217 = {"strawberry-schi-1kg":18800,"cherry-chile-1pack-1215":11800,"lemon-115":45000,"banana-sumifru-1212":2500,"pineapple":6000,"cafe-grapefruit-case-1211":38000,"cafe-white-dragonfruit-case-1211":20000,"strawberry-nonsan-35-1217":7500,"strawberry-chungju-35-1217":7900,"gyullo-b-m-1217":9900,"strawberry-schi-34-1kg-1208":9000,"mango-gold-14-1217":58000,"strawberry-shushu-1-1217":11800,"strawberry-shushu-34-1217":11800,"avocado-chile-18-1217":22000,"pear-15kg-1217":40000};
 function matches(p){
   if (isSold(p)) return false;
   if (state.filter !== "all" && p.cats.indexOf(state.filter) < 0
-      && !(state.filter === "deal" && clearanceOf(p.id) && clearanceOf(p.id).deal)) return false;
+      && !(state.filter === "deal" && (nightDeal1217(p) || (clearanceOf(p.id) && clearanceOf(p.id).deal)))) return false;
   var q = state.q.trim().toLowerCase();
   if (!q) return true;
   var hay = p.name + " " + p.unit + " " + (p.origin||"") + " " + (p.desc||"") + " " + (p.tags||[]).join(" ");
@@ -1285,6 +1291,7 @@ function rowHtml(p){
   var tip = isStrawberryProduct(p) ? STRAWBERRY_TIP : p.tip;
   var egg = isEggProduct(p);
   var badges = gradeChipHtml(p);
+  if (!sold && nightDeal1217(p)) badges += '<span class="bdg hot">밤 12시까지</span>';
   var clb = clearanceOf(p.id);
   var bs = ((clb && clb.badges) || p.badges || []).slice(0, 2);
   if (sundayPickupSaleOn() && SUNDAY_SALE_IDS.indexOf(p.id) !== -1 && !bs.some(function(b){return b[0] === "특가";})) bs.unshift(["특가","hot"]);
@@ -1347,7 +1354,7 @@ function dealProducts(){
   var sunday = sundayPickupSaleOn();
   var list = PRODUCTS.filter(function(p){
     var cl = clearanceOf(p.id);
-    return !isSold(p) && (p.cats.indexOf("deal") > -1 || (cl && cl.deal)
+    return !isSold(p) && (nightDeal1217(p) || p.cats.indexOf("deal") > -1 || (cl && cl.deal)
       || (sunday && SUNDAY_SALE_IDS.indexOf(p.id) !== -1));
   });
   if (sunday) return list.sort(function(a,b){
@@ -1355,7 +1362,7 @@ function dealProducts(){
     return Number(ai < 0) - Number(bi < 0) || (ai < 0 ? 0 : ai - bi);
   });
   /* 시간 정해 둔 픽업 특가를 맨 앞으로 */
-  var ts = list.filter(function(p){ var c = clearanceOf(p.id); return c && c.deal; });
+  var ts = list.filter(function(p){ var c = clearanceOf(p.id); return nightDeal1217(p) || (c && c.deal); });
   return ts.concat(list.filter(function(p){ return ts.indexOf(p) < 0; }));
 }
 function dealCardHtml(p){
@@ -1365,6 +1372,7 @@ function dealCardHtml(p){
     : money(priceOf(p, 0)) + '원';
   var dcl = clearanceOf(p.id);
   var flag = (dcl && dcl.flag) ? dcl.flag : ((p.badges && p.badges[0]) ? p.badges[0][0] : "행사");
+  if (nightDeal1217(p)) flag = "밤 12시까지";
   if (dcl && dcl.was && !p.opts) price = '<s class="was">' + money(dcl.was) + '원</s>' + price;
   if (sundayPickupSaleOn() && SUNDAY_SALE_IDS.indexOf(p.id) !== -1) flag = "특가";
   var lastDay = p.endsOnDate && p.endsOnDate === todayStr();
@@ -3070,7 +3078,7 @@ function init(){
     var pz = orderPaused();
     if (pz !== wasPaused){
       wasPaused = pz;
-      if (!pz && earlyOpenToday()) PurchaseWait.refresh();
+      if (!pz && (earlyOpenToday() || todayStr() === "2026-12-17")) pullCatalog().then(PurchaseWait.refresh);
       if (!pz && maintenanceNotice.open) maintenanceNotice.close();
       renderAll();
       toast(pz ? orderPauseMsg() : pauseUntilSubject() + " 됐어요 · 지금부터 다시 주문할 수 있어요");

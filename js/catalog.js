@@ -1209,3 +1209,33 @@ PRODUCTS.push(P({id:"chungju-honey-5kg-1216",name:"충주 꿀고구마",unit:"5k
 
 PRODUCTS.push(P({id:"bokchoy-bag-1217",name:"청경채",unit:"1봉지",price:2500,origin:"국내산",cats:["veg"],tags:["청경채"]}));
 PRODUCTS.push(P({id:"cucumber-2-1217",name:"백오이",unit:"2개",price:4000,origin:"국내산",cats:["veg"],tags:["백오이","오이"]}));
+
+// 12/17 새 산지와 규격은 기존 주문과 구분한다.
+(function(){
+  function before(id, list){
+    var i=PRODUCTS.findIndex(function(p){return p.id===id;});
+    if(i<0) throw Error("Missing catalog anchor "+id);
+    PRODUCTS.splice.apply(PRODUCTS,[i,0].concat(list));
+  }
+  before("strawberry-3x5",[
+    P({id:"strawberry-nonsan-35-1217",name:"논산 딸기 3×5",unit:"500g · 1팩",origin:"국내산",price:7900,img:"strawberry",cats:["fruit"],tags:["딸기","논산","3x5"]}),
+    P({id:"strawberry-chungju-35-1217",name:"충주 딸기 3×5",unit:"500g · 1팩",origin:"국내산",price:8500,img:"strawberry",cats:["fruit"],tags:["딸기","충주","3x5"]})
+  ]);
+  before("tangerine-gyullo-s-1203",[
+    P({id:"gyullo-b-m-1217",name:"귤로장생 감귤 B급",unit:"5kg · M",origin:"제주산",price:12800,img:"tangerine",cats:["fruit"],tags:["귤","감귤","귤로장생","B급"]})
+  ]);
+  before("strawberry-3x5",[
+    P({id:"strawberry-shushu-1-1217",name:"슈슈딸기 금실 1단",unit:"500g · 1팩",origin:"국내산",price:13800,img:"strawberry",cats:["fruit"],tags:["딸기","금실","슈슈"]}),
+    P({id:"strawberry-shushu-34-1217",name:"슈슈딸기 금실 3×4",unit:"500g · 1팩",origin:"국내산",price:13800,img:"strawberry",cats:["fruit"],tags:["딸기","금실","슈슈","3x4"]})
+  ]);
+  before("tangerine-gyullo-s-1203",[
+    P({id:"jeju-12brix-5kg-1217",name:"제주 귤 12브릭스 이상",unit:"5kg",origin:"제주산",price:35000,img:"tangerine",cats:["fruit"],tags:["귤","감귤","12브릭스"]})
+  ]);
+  before("avocado-chile-1-1209",[
+    P({id:"mango-gold-14-1217",name:"골드망고",unit:"14수 · 1박스",origin:"태국산",price:65000,img:"mango",cats:["fruit"],tags:["망고","골드망고"]}),
+    P({id:"avocado-chile-18-1217",name:"아보카도",unit:"18과 · 1박스",origin:"칠레산",price:25000,cats:["fruit"],tags:["아보카도"]})
+  ]);
+  before("pear-singo-7-1214",[
+    P({id:"pear-15kg-1217",name:"신고배",unit:"15kg · 1박스",origin:"국내산",price:40000,stock:5,stockUnit:"박스",availTo:"2026-12-18 00:00",cats:["fruit"],tags:["배","신고배"],badges:[["5박스 한정","hot"]]})
+  ]);
+})();
