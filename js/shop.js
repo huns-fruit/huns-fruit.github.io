@@ -257,12 +257,14 @@ function clearanceOf(id){
   var p = byId(id);
   if (id === SUNDAY_HADONG_BUNDLE && sundayPickupSaleOn()) return {price:singlePrice(p, ov(id)), pickupOnly:true, flag:"특가"};
   if (p && (ov(id).pickupOnly === true || (id === "chestnut-1kg-1201" && p.pickupOnly === true))) return {price:singlePrice(p, ov(p.id)), pickupOnly:true};
+  var promo = dangu1218Deal(id);
+  if (promo) return promo;
   var c = CLEARANCE[id];
   if (!c) return null;
   var now = kstStamp();
   return (now >= c.from && now < c.to) ? c : null;
 }
-function clearanceKey(){ return Object.keys(CLEARANCE).filter(clearanceOf).join(","); }
+function clearanceKey(){ return Object.keys(CLEARANCE).filter(clearanceOf).join(",") + (dangu1218On() ? "|dangu1218" : ""); }
 
 /* 채팅으로 바꾼 가격(PRICE_SUPERSEDE)은 catalog.js 의 singlePrice() 가 사장님 화면과 똑같이 계산한다 */
 /* 배달 가격 — 포장가 행사와 관계없는 원래 가격 */
@@ -1351,8 +1353,17 @@ function renderReorder(){
   btn.hidden = false;
   btn.innerHTML = '🔁 지난번 시킨 거 그대로 담기 <span style="font-weight:800;color:#159C97">(' + o.items.length + '종)</span>';
 }
+function dangu1218Sort(list){
+  if (!dangu1218On()) return list;
+  var ids = Object.keys(DANGU1218_DEALS);
+  function rank(p){
+    var i = ids.indexOf(p.id);
+    return i >= 0 ? i : isStrawberryProduct(p) ? ids.length : ids.length + 1;
+  }
+  return list.sort(function(a,b){ return rank(a)-rank(b); });
+}
 function renderMenu(){
-  var list = PRODUCTS.filter(matches);
+  var list = dangu1218Sort(PRODUCTS.filter(matches));
   var h = "";
   for (var i=0;i<list.length;i++) h += rowHtml(list[i]);
   $("#menuList").innerHTML = h;
@@ -1373,6 +1384,7 @@ function dealProducts(){
     return !isSold(p) && (nightDeal1217(p) || p.cats.indexOf("deal") > -1 || (cl && cl.deal)
       || (sunday && SUNDAY_SALE_IDS.indexOf(p.id) !== -1));
   });
+  if (dangu1218On()) return dangu1218Sort(list);
   if (sunday) return list.sort(function(a,b){
     var ai = SUNDAY_SALE_IDS.indexOf(a.id), bi = SUNDAY_SALE_IDS.indexOf(b.id);
     return Number(ai < 0) - Number(bi < 0) || (ai < 0 ? 0 : ai - bi);

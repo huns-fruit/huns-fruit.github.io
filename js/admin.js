@@ -2039,7 +2039,7 @@ function orderAdminProducts(products){
   return ordered;
 }
 function renderProducts(){
-  var visible = PRODUCTS.filter(function(p){ return !p.endsOnSale || productAvailable(p); });
+  var visible = PRODUCTS.filter(function(p){ return (!p.endsOnSale || productAvailable(p)) && (!p.hideInAdminAfterExpiry || koreanStamp() < p.availTo); });
   var list = orderAdminProducts(visible.filter(prodMatches));
   $("#prodList").innerHTML = list.map(prodRowHtml).join("");
   var soldN = 0, lowN = 0;

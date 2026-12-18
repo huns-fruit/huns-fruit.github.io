@@ -83,6 +83,8 @@ var PRICE_SUPERSEDE = {
 /* 11/29 저녁 확정 가격표: 기존 DB 가격만 초기화하고 이후 관리자 수정은 그대로 적용한다. */
 var PRICE_REVISION = "20261129-retail2";
 function singlePrice(p, o){
+  var night = dangu1218Deal(p.id);
+  if (night) return night.price;
   /* 공용 DB 에 예전 가격(was)이 그대로 남아 있으면 코드에 적어 둔 새 가격을 보여 준다 (was 는 값 하나 또는 여럿) */
   if (o.priceExplicit === true && typeof o.price === "number" && o.price > 0) return o.price;
   var s = PRICE_SUPERSEDE[p.id];
@@ -1241,3 +1243,35 @@ PRODUCTS.push(P({id:"cucumber-2-1217",name:"백오이",unit:"2개",price:4000,or
     P({id:"pear-15kg-1217",name:"신고배",unit:"15kg · 1박스",origin:"국내산",price:40000,stock:5,stockUnit:"박스",availTo:"2026-12-18 00:00",cats:["fruit"],tags:["배","신고배"],badges:[["5박스 한정","hot"]]})
   ]);
 })();
+
+
+// 단구점 딸기 행사: 12/18 21:00부터 12/19 00:00 직전까지 (한국 시간).
+var DANGU1218_FROM = "2026-12-18 21:00", DANGU1218_TO = "2026-12-19 00:00";
+var DANGU1218_DEALS = {
+  "strawberry-schi-stock-1218": [18800, "재고"],
+  "strawberry-schi-1kg": [21800, "새물건"],
+  "strawberry-event-35-stock-1218": [6900, "재고"],
+  "strawberry-3x5": [7500, "새물건"],
+  "strawberry-kingsberry-stock-1218": [15000, "재고"],
+  "strawberry-kingsberry-1kg-1218": [17800, "새물건"]
+};
+function dangu1218On(stamp){
+  var t = stamp || koreanStamp();
+  return t >= DANGU1218_FROM && t < DANGU1218_TO;
+}
+function dangu1218Deal(id){
+  var row = DANGU1218_DEALS && DANGU1218_DEALS[id];
+  return row && dangu1218On() ? {price:row[0],deal:true,flag:row[1]+" · 밤 12시까지",badges:[[row[1],"hot"],["밤 12시까지","hot"]]} : null;
+}
+[
+  ["strawberry-schi-stock-1218","디저트용 스치딸기 [재고]","1kg"],
+  ["strawberry-event-35-stock-1218","행사용 딸기 3×5 [재고]","500g · 1팩"],
+  ["strawberry-kingsberry-stock-1218","킹스베리 스치딸기 [재고]","1kg"]
+].forEach(function(x){
+  PRODUCTS.push(P({id:x[0],name:x[1],unit:x[2],img:"strawberry",origin:"국내산",tags:["딸기","재고"],
+    cats:["fruit","deal"],price:DANGU1218_DEALS[x[0]][0],stock:x[0]==="strawberry-event-35-stock-1218" ? undefined : 0,
+    retailAvailableFrom:DANGU1218_FROM,availTo:DANGU1218_TO,endsOnDate:"2026-12-19",hideInAdminAfterExpiry:true}));
+});
+PRODUCTS.find(function(p){return p.id==="strawberry-kingsberry-1kg-1218";}).name = "킹스베리 스치딸기";
+
+PRODUCTS.find(function(p){return p.id==="shine-normal-2kg-3-1206";}).price = 12800;
