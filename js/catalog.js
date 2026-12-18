@@ -1173,7 +1173,7 @@ insertEveningProduct1214("strawberry-yanggu-1dan-1214",{
   price:9900, origin:"치악산 (국내산)", cats:["fruit"], tags:["치악산","딸기"]
 });
 insertEveningProduct1214("apple-15",{
-  id:"apple-andong-10-1214", name:"안동 부사사과", unit:"10개",
+  id:"apple-andong-10-1214", name:"부사사과", unit:"10개",
   price:5900, origin:"안동", cats:["fruit"], img:"apple", grade:"normal", tags:["안동","사과","부사"]
 });
 insertEveningProduct1214("apple-10kg",{
