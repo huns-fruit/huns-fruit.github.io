@@ -1218,6 +1218,7 @@ PRODUCTS.push(P({id:"cucumber-2-1217",name:"백오이",unit:"2개",price:4000,or
     PRODUCTS.splice.apply(PRODUCTS,[i,0].concat(list));
   }
   before("strawberry-3x5",[
+    P({id:"strawberry-kingsberry-1kg-1218",name:"킹스베리 딸기",unit:"1kg",origin:"국내산",price:16800,img:"strawberry",cats:["fruit"],tags:["딸기","킹스베리"]}),
     P({id:"strawberry-nonsan-35-1217",name:"논산 딸기 3×5",unit:"500g · 1팩",origin:"국내산",price:7900,img:"strawberry",cats:["fruit"],tags:["딸기","논산","3x5"]}),
     P({id:"strawberry-chungju-35-1217",name:"충주 딸기 3×5",unit:"500g · 1팩",origin:"국내산",price:8500,img:"strawberry",cats:["fruit"],tags:["딸기","충주","3x5"]})
   ]);
