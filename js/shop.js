@@ -581,7 +581,22 @@ function weekendDeliveryOff(){
   if (ctxKey() === "pickup") return false;
   return slotListRaw().filter(function(s){ return slotAllowed(s.key); }).length === 0;
 }
+function cartHasSameDayItem(){
+  return state.cart.some(function(line){ var p = byId(line.pid); return !!(p && p.sameDayOnly); });
+}
+var SAME_DAY_ITEM_NOTE = "당일 묶음은 오늘 픽업·오늘 배달만 가능해요";
+function sameDaySlot(s){
+  if (!s || (s.date && s.date !== todayStr())) return false;
+  if (state.mode === "pickup") return ["today_am","today_pm","soon30","today_close"].indexOf(s.key) >= 0;
+  return s.key === "today_pm" || s.key === "business_today_pm";
+}
 function slotList(){
+  var slots = baseSlotList();
+  if (!cartHasSameDayItem()) return slots;
+  var todaySlots = slots.filter(sameDaySlot);
+  return todaySlots.length ? todaySlots : [{key:"none",label:"오늘 수령 마감",sub:"묶음을 빼거나 다른 수령 방법을 확인해 주세요",eta:"오늘 수령 마감"}];
+}
+function baseSlotList(){
   if (businessDelivery()) return [businessSlot()];
   var list = slotListRaw();
   if (ctxKey() === "pickup") return list;
@@ -1100,6 +1115,7 @@ function meetMin(){
 }
 /* 주문 버튼이 잠긴 이유 (장바구니·주문서 공용) — 없으면 빈 문자열 */
 function blockReason(){
+  if (cartHasSameDayItem() && !sameDaySlot(curSlot())) return SAME_DAY_ITEM_NOTE;
   if (PurchaseWait.waiting()) return "가격·재고 확정 후 주문할 수 있어요";
   if (orderPaused()) return pauseUntilText() + "부터 주문할 수 있어요";
   if (state.mode === "delivery" && deliveryPaused()) return "배달 주문은 " + pauseUntilText() + "부터 가능해요";
@@ -2215,6 +2231,7 @@ function renderCheckout(){
   }
   h += appleDealNoticeHtml();
   if (state.mode === "pickup") h += minOrderHtml();
+  if (cartHasSameDayItem()) h += '<div class="warn" id="sameDayItemNotice" style="margin-top:12px"><b>' + SAME_DAY_ITEM_NOTE + '</b><br>내일 이후 날짜로 주문하려면 묶음을 장바구니에서 빼 주세요.</div>';
   h += slotBoxHtml();
   h += deliveryFreshnessHtml(selectedDeliveryFreshness());
   h += gbadgeHtml()
@@ -2416,6 +2433,7 @@ async function pay(){
     toast("배달 날짜가 바뀌었어요. 날짜를 확인하고 다시 눌러 주세요.");
     return;
   }
+  if (cartHasSameDayItem() && !sameDaySlot(curSlot())){ toast(SAME_DAY_ITEM_NOTE); updatePayBtn(); return; }
   var issue = cartStockIssue();
   if (issue){ toast(issue); return; }
   var po = state.mode === "delivery" ? pickupOnlyIssue() : "";
@@ -2511,6 +2529,7 @@ async function pay(){
     time: String(now.getHours()).padStart(2,"0") + ":" + String(now.getMinutes()).padStart(2,"0"),
     mode: state.mode, zone: state.mode === "delivery" ? state.zone : "pickup",
     slot: slot.key, slotLabel: slot.label, eta: slot.eta, deliveryDate: slot.date,
+    fulfillmentDate: cartHasSameDayItem() ? (slot.date || todayStr()) : undefined,
     sub: subtotal(), pay: payName, total: payable(),
     name: f.name, phone: f.phone,
     depositor: isCard ? "" : String(f.depositor || "").trim(),

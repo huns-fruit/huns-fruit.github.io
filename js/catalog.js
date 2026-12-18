@@ -1219,6 +1219,7 @@ PRODUCTS.push(P({id:"cucumber-2-1217",name:"백오이",unit:"2개",price:4000,or
   }
   before("strawberry-3x5",[
     P({id:"strawberry-kingsberry-1kg-1218",name:"킹스베리 딸기",unit:"1kg",origin:"국내산",price:16800,img:"strawberry",cats:["fruit"],tags:["딸기","킹스베리"]}),
+    P({id:"strawberry-nonsan-35-bulk-1218",name:"논산 딸기 3×5 대용량",unit:"5박스 · 박스당 4팩 (총 20팩 / 10kg)",price:140000,origin:"충남 논산 (국내산)",img:"strawberry",cats:["fruit","cafe-box","deal"],desc:"20팩 개별 구매가 158,000원 · 묶음 140,000원 (18,000원 절약) · 12/18 오늘 픽업·오늘 배달만",badges:[["당일 묶음","hot"]],tags:["논산","딸기","대용량","3x5"],startsOnDate:"2026-12-18",endsOnDate:"2026-12-18",availTo:"2026-12-18 20:00",sameDayOnly:true}),
     P({id:"strawberry-nonsan-35-1217",name:"논산 딸기 3×5",unit:"500g · 1팩",origin:"국내산",price:7900,img:"strawberry",cats:["fruit"],tags:["딸기","논산","3x5"]}),
     P({id:"strawberry-chungju-35-1217",name:"충주 딸기 3×5",unit:"500g · 1팩",origin:"국내산",price:8500,img:"strawberry",cats:["fruit"],tags:["딸기","충주","3x5"]})
   ]);
