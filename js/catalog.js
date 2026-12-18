@@ -1275,3 +1275,17 @@ function dangu1218Deal(id){
 PRODUCTS.find(function(p){return p.id==="strawberry-kingsberry-1kg-1218";}).name = "킹스베리 스치딸기";
 
 PRODUCTS.find(function(p){return p.id==="shine-normal-2kg-3-1206";}).price = 12800;
+
+// 12월 18일 저녁. 이전 규격은 과거 주문 표시를 위해 남긴다.
+(function(){
+  function at(id){ return PRODUCTS.findIndex(function(p){return p.id===id;}); }
+  PRODUCTS[at("shine-normal-2kg-3-1206")].unit="2kg · 4수";
+  PRODUCTS[at("redhyang-3kg-11-1209")].price=29800;
+  PRODUCTS.splice(at("apple-andong-10-1214"),0,
+    P({id:"apple-15-1218",name:"부사사과",unit:"15개",price:7900,origin:"안동",img:"apple",cats:["fruit"],tags:["안동","부사","사과"]}));
+  PRODUCTS.splice(at("pear-singo-7-1214"),0,
+    P({id:"pear-chuhwang-1218",name:"추황배",unit:"5개",price:9900,origin:"국내산",cats:["fruit"],badges:[["맛보증","hot"]],tags:["추황배","배","맛보증"]}),
+    P({id:"pear-singo-bag-1218",name:"신고배",unit:"1봉지",price:9900,origin:"국내산",cats:["fruit"],tags:["신고배","배"]}));
+  PRODUCTS.splice(at("green-kiwi-box-10kg-1215")+1,0,
+    P({id:"kiwi-green-premium-1218",name:"국내산 참다래(그린) 정품",unit:"10kg",price:28000,origin:"국내산",cats:["fruit","cafe-box"],img:"greenKiwiNight",tags:["참다래","그린키위","정품"]}));
+})();
