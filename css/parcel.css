@@ -23,3 +23,16 @@
 #receiptId,.row-id,.waybill{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .waybill b{display:block;margin-bottom:7px}.waybill a{margin-left:10px;font-size:14px}
 #retryCard{margin-bottom:14px}
+
+#offer .primary{min-height:48px;white-space:nowrap;font-size:16px;border-radius:11px}
+#offer .fuji{overflow:hidden;padding:0 16px 16px;border-radius:20px;box-shadow:0 6px 18px #2137210b}
+.fuji img{display:block;width:calc(100% + 32px);margin:0 -16px;aspect-ratio:1.52;object-fit:cover;object-position:center 54%}
+.fuji-deal{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;background:#a92d25;color:white;margin:0 -16px;padding:10px 16px;font-size:13px}
+.fuji-deal b{font-size:15px}
+#offer .fuji .headerrow{display:flex;align-items:center;flex-wrap:wrap;margin-top:16px}
+.fuji h2{font-size:22px;letter-spacing:-.05em}
+.fuji-stock{background:#e9f3e9;color:#23583a;font-weight:bold;padding:4px 9px;border-radius:20px;font-size:13px}
+.fuji-stock:empty{display:none}
+.fuji-spec,.fuji-cost{font-size:14px;color:#4b6053}
+.fuji-cost{border-top:1px solid #e4ebe2;margin-top:14px;padding-top:12px}
+.fuji .fuji-total{font-size:27px;letter-spacing:-.04em}

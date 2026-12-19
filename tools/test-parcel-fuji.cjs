@@ -22,6 +22,7 @@ const request=async (v,total)=> (await row(`select public.retail_parcel_request_
  create function cron.schedule(text,text,text) returns bigint language sql as $$insert into cron.job(jobname,schedule,command) values($1,$2,$3) returning jobid$$;
  create function cron.unschedule(bigint) returns boolean language sql as $$delete from cron.job where jobid=$1 returning true$$;`);
  for(const f of ['20261219112500_parcel_v3.sql','20261219113000_parcel_card_tracking.sql','20261219115500_parcel_check.sql'])await db.exec(file(f));
+ await db.exec(file('20261219152000_parcel_stock_display.sql'));
  await db.exec(registerAt('19 23:55'));
  await db.exec(registerAt('20 01:00'));
  const job=(await row("select command from cron.job where jobname='dangu-parcel-fuji-20261223'")).command;
@@ -38,7 +39,10 @@ const request=async (v,total)=> (await row(`select public.retail_parcel_request_
  assert.equal((await row('select count(*)::int n from cron.job')).n,1);
  await db.exec('rollback');
  await db.exec('update hoonie_parcel_private.gate_v3 set enabled=true;update hoonie_parcel_private.goods_v3 set stock=3,enabled=true');
+ const remaining=async()=> (await row('select public.retail_parcel_catalog_v4() c')).c.offers[0].remaining;
+ assert.equal(await remaining(),3);
  assert.equal((await request(1,12800)).total,12800);
+ assert.equal(await remaining(),2);
  await db.exec(at(job,'23 00:00'));
  assert.equal((await request(1,12800)).code,'changed');
  assert.equal((await row('select freight from hoonie_parcel_private.orders_v3')).freight,0);

@@ -18,14 +18,31 @@
   }
   function draw(r){
     $("cardChoice").hidden=!r?.card;
-    if(!r?.enabled||!Array.isArray(r.offers)||!r.offers.length){show('지금은 택배 주문을 받지 않아요.');return;}
+    if(!r?.enabled||!Array.isArray(r.offers)||!r.offers.length){$('offer').hidden=true;show('지금은 택배 주문을 받지 않아요.');return;}
     const root=$('offer');root.hidden=false;root.replaceChildren();$('reply').hidden=true;
     for(const o of r.offers){
       const row=make('article','','card parcel-sku'),head=make('div','','headerrow');
+      if(o.sku==='7c1ba280-6048-4a13-a797-f2d9314dc13f'){
+        row.classList.add('fuji');
+        const photo=make('img','');
+        photo.src='/assets/img/gyeongsan-fuji-1219.jpg';
+        photo.alt='상자에 담긴 경산 부사사과';
+        row.append(photo);
+        if(o.freight===0 && Date.now()<Date.parse('2026-12-23T00:00:00+09:00')){
+          const banner=make('div','','fuji-deal');
+          banner.append(make('b','무료배송 행사'),make('span','12월 22일(화) 23:59까지'));
+          row.append(banner);
+        }
+        head.append(make('h2',o.item),make('span',Number.isInteger(o.remaining)?'남은 수량 '+o.remaining+'박스':'','fuji-stock'));
+        row.append(head,make('p',o.spec+' · 1박스','fuji-spec'),
+          make('div','상품 '+won(o.price)+' + 배송비 '+(o.freight?won(o.freight):'0원'),'fuji-cost'),
+          make('strong',won(o.total),'fuji-total'));
+      }else{
       const t=document.createElement('div');t.append(make('strong',o.item+' · '+o.spec+' · 1박스'),make('small','상품 '+won(o.price)+' · '+(o.freight===0?'무료배송':'택배비 '+won(o.freight)),'p-caption'));
       head.append(t,make('div',won(o.total),'p-total'));row.append(head);
+      }
       if(o.available){
-        const b=make('button',o.item+' '+o.spec+' 주문','primary');b.type='button';b.dataset.sku=o.sku;b.onclick=()=>choose(o);row.append(b);
+        const b=make('button','1박스 주문하기','primary');b.setAttribute('aria-label',o.item+' '+o.spec+' 1박스 주문하기');b.type='button';b.dataset.sku=o.sku;b.onclick=()=>choose(o);row.append(b);
       }else row.append(make('p',o.enabled?'현재 주문 가능 수량 없음':'택배 접수 준비 중','parcel-off'));
       root.append(row);
     }
@@ -127,5 +144,31 @@
   }
   const params=new URLSearchParams(location.search);
   if(params.has('parcelPay')){returned(params);return;}
-  list().then(draw).catch(()=>show('택배 가능 상품을 확인할 수 없어요. 잠시 후 다시 확인해 주세요.'));
+  let fetching=false,previous='',stale=false;
+  async function refresh(){
+    if(document.hidden||busy||finished||pending||fetching)return;
+    fetching=true;
+    try{
+      const r=await list();
+      if(busy||finished||pending)return;
+      const snapshot=JSON.stringify(r);
+      if(snapshot===previous&&!stale)return;
+      stale=false;
+      const changed=active&&(!r?.enabled||!r.offers?.some(o=>o.available&&o.sku===active.sku&&o.version===active.version&&o.total===active.total));
+      if(changed){active=null;$('order').hidden=true;check();}
+      const notice=$('reply').hidden?'':$('reply').textContent;
+      draw(r);
+      if(!$('offer').hidden){
+        if(changed)show('가격이나 재고가 바뀌었어요. 상품을 다시 확인해 주세요.');
+        else if(notice&&previous)show(notice);
+      }
+      previous=snapshot;
+    }catch{
+      if(!previous)show('택배 가능 상품을 확인할 수 없어요. 잠시 후 다시 확인해 주세요.');
+      else if(!busy&&!pending&&!finished){stale=true;document.querySelectorAll('.fuji-stock').forEach(el=>el.textContent='수량 확인 중');}
+    }finally{fetching=false;}
+  }
+  refresh();
+  setInterval(()=>{if(!$('offer').hidden)refresh();},30000);
+  document.addEventListener('visibilitychange',refresh);
 })();
