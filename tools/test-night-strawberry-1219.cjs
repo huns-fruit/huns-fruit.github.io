@@ -24,6 +24,8 @@ run(`
   function berryList(){return PRODUCTS.filter(p=>/딸기|킹스베리|strawberry/.test(p.name+p.id)&&matches(p)).map(p=>p.id);}
 `);
 const before=json('berryList()');
+run('var apple=byId("gyeongsan-fuji-3kg-1219")');
+assert.equal(run('priceOf(apple,0)'),12800);
 assert.ok(!before.includes(ids[0]) && before.length>3);
 const plain=json('PRODUCTS.filter(p=>!p.id.includes("strawberry")&&matches(p)).map(p=>p.id)');
 for(const t of ['21:00:00','23:59:59']){
@@ -46,10 +48,30 @@ for(const t of ['21:00:00','23:59:59']){
   }
   run('state.mode="pickup"');
 }
+at('2026-12-19T21:59:59');
+const earlyKey=run('clearanceKey()');
+assert.equal(run('priceOf(apple,0)'),12800);
+for(const t of ['22:00:00','23:59:59']){
+  at('2026-12-19T'+t);
+  assert.notEqual(run('clearanceKey()'),earlyKey);
+  assert.ok(run('isPickupOnly(apple,0)&&rowHtml(apple).includes("밤 12시까지")'));
+  assert.match(run('dealCardHtml(apple)'),/12,800원.*9,900원/);
+  assert.equal(run('singlePrice(apple,{})'),9900);
+  assert.deepEqual(json('dealProducts().slice(0,4).map(p=>priceOf(p,0))'),[6900,7500,18800,9900]);
+  run('state.cart=[{pid:apple.id,oi:0,qty:2}]');
+  assert.equal(run('subtotal()'),19800);
+  assert.equal(run('pickupGap()'),200);
+  run('state.cart=[{pid:apple.id,oi:0,qty:1},{pid:ids[0],oi:0,qty:2}]');
+  assert.equal(run('subtotal()'),23700);
+  assert.ok(run('meetMin()&&!cartStockIssue()'));
+  run('state.cart=[]');
+}
 const nightKey=run('clearanceKey()');
 run('state.catalog[ids[2]].stock=18');
 at('2026-12-20T00:00:00');
 assert.notEqual(run('clearanceKey()'),nightKey);
+assert.equal(run('linePrice({pid:apple.id,oi:0})'),12800);
+assert.equal(run('clearanceOf(apple.id)'),null);
 assert.deepEqual(json('berryList()'),before);
 assert.deepEqual(json('ids.slice(1).map(id=>priceOf(byId(id),0))'),[7900,22800]);
 assert.ok(run('!orderableOption(byId(ids[0]),0)&&stockOf(byId(ids[2]))===18'));
@@ -62,4 +84,4 @@ for (const t of ['00:00:00','10:00:00','19:59:59','20:59:59']){
     assert.ok(run('weekendDeliveryOff()'),t+' '+zone);
   }
 }
-console.log('PASS: 12/19 KST 3 pickup offers, original non-berries, cart, midnight restore, sold stock preserved, Sunday delivery off.');
+console.log('PASS: 12/19 KST three strawberries, 22:00 apple offer, pickup totals, midnight restoration, remaining stock and Sunday delivery block.');

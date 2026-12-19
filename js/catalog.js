@@ -1263,23 +1263,28 @@ function dangu1218On(stamp){
   var t = stamp || koreanStamp();
   return t >= DANGU1218_FROM && t < DANGU1218_TO;
 }
-// 12/19은 기존 가격, 품절 및 실제 남은 수량을 바꾸지 않고 세 상품만 연다.
+// 12/19은 기존 가격, 품절 및 실제 남은 수량을 바꾸지 않고 딸기 세 종류만 연다.
 var DANGU1219_FROM = "2026-12-19 21:00", DANGU1219_TO = "2026-12-20 00:00";
 var DANGU1219_DEALS = {
   "strawberry-event-35-stock-1219": [6900, "재고"],
   "strawberry-3x5": [7500, "새물건"],
   "strawberry-schi-1kg": [18800, "디저트용"]
 };
+// 사과는 밤 10시부터 함께 노출. 자정에는 원래의 카탈로그 가격으로 돌아간다.
+var DANGU1219_LATE = Object.assign({}, DANGU1219_DEALS, {
+  "gyeongsan-fuji-3kg-1219": [9900, "특가", 12800]
+});
 function dangu1219On(t){
   return t >= DANGU1219_FROM && t < DANGU1219_TO;
 }
 function danguNightDeals(){
   var t = koreanStamp();
-  return dangu1219On(t) ? DANGU1219_DEALS : dangu1218On(t) ? DANGU1218_DEALS : null;
+  if (dangu1219On(t)) return t >= "2026-12-19 22:00" ? DANGU1219_LATE : DANGU1219_DEALS;
+  return dangu1218On(t) ? DANGU1218_DEALS : null;
 }
 function danguNightDeal(id){
   var deals = danguNightDeals(), row = deals && deals[id];
-  return row ? {price:row[0],deal:true,pickupOnly:deals===DANGU1219_DEALS,flag:row[1]+" · 밤 12시까지",badges:[[row[1],"hot"],["밤 12시까지","hot"]]} : null;
+  return row ? {price:row[0],was:row[2],deal:true,pickupOnly:deals!==DANGU1218_DEALS,flag:row[1]+" · 밤 12시까지",badges:[[row[1],"hot"],["밤 12시까지","hot"]]} : null;
 }
 PRODUCTS.push(P({id:"strawberry-event-35-stock-1219",name:"행사 딸기 3×5 [재고]",unit:"500g · 1팩",
   img:"strawberry",origin:"국내산",tags:["딸기","재고","3x5"],cats:["fruit","deal"],price:6900,
