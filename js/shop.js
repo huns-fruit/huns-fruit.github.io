@@ -257,14 +257,14 @@ function clearanceOf(id){
   var p = byId(id);
   if (id === SUNDAY_HADONG_BUNDLE && sundayPickupSaleOn()) return {price:singlePrice(p, ov(id)), pickupOnly:true, flag:"특가"};
   if (p && (ov(id).pickupOnly === true || (id === "chestnut-1kg-1201" && p.pickupOnly === true))) return {price:singlePrice(p, ov(p.id)), pickupOnly:true};
-  var promo = dangu1218Deal(id);
+  var promo = danguNightDeal(id);
   if (promo) return promo;
   var c = CLEARANCE[id];
   if (!c) return null;
   var now = kstStamp();
   return (now >= c.from && now < c.to) ? c : null;
 }
-function clearanceKey(){ return Object.keys(CLEARANCE).filter(clearanceOf).join(",") + (dangu1218On() ? "|dangu1218" : ""); }
+function clearanceKey(){ return Object.keys(CLEARANCE).filter(clearanceOf).join(",") + "|" + Object.keys(danguNightDeals() || {}).join(","); }
 
 /* 채팅으로 바꾼 가격(PRICE_SUPERSEDE)은 catalog.js 의 singlePrice() 가 사장님 화면과 똑같이 계산한다 */
 /* 배달 가격 — 포장가 행사와 관계없는 원래 가격 */
@@ -1354,8 +1354,9 @@ function renderReorder(){
   btn.innerHTML = '🔁 지난번 시킨 거 그대로 담기 <span style="font-weight:800;color:#159C97">(' + o.items.length + '종)</span>';
 }
 function dangu1218Sort(list){
-  if (!dangu1218On()) return list;
-  var ids = Object.keys(DANGU1218_DEALS);
+  var deals = danguNightDeals();
+  if (!deals) return list;
+  var ids = Object.keys(deals);
   function rank(p){
     var i = ids.indexOf(p.id);
     return i >= 0 ? i : isStrawberryProduct(p) ? ids.length : ids.length + 1;
@@ -1384,7 +1385,7 @@ function dealProducts(){
     return !isSold(p) && (nightDeal1217(p) || p.cats.indexOf("deal") > -1 || (cl && cl.deal)
       || (sunday && SUNDAY_SALE_IDS.indexOf(p.id) !== -1));
   });
-  if (dangu1218On()) return dangu1218Sort(list);
+  if (danguNightDeals()) return dangu1218Sort(list);
   if (sunday) return list.sort(function(a,b){
     var ai = SUNDAY_SALE_IDS.indexOf(a.id), bi = SUNDAY_SALE_IDS.indexOf(b.id);
     return Number(ai < 0) - Number(bi < 0) || (ai < 0 ? 0 : ai - bi);
@@ -3041,6 +3042,9 @@ function init(){
   var maintenanceNotice = $("#maintenanceNotice");
   if (pauseExtendsToday() && orderPaused()) maintenanceNotice.showModal();
   load();
+  // 일요일 픽업 회차에는 첫 방문부터 포장 시간을 보여 준다. 담아둔 주문의 수령 방법은 유지한다.
+  var nowStamp = koreanStamp();
+  if (!state.cart.length && nowStamp >= DANGU1219_FROM && nowStamp < "2026-12-20 21:00" && weekendDeliveryOff()) state.mode = "pickup";
   loadCatalog();
   loadOrders();
   loadRecent();

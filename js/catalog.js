@@ -85,7 +85,7 @@ var PRICE_SUPERSEDE = {
 /* 11/29 저녁 확정 가격표: 기존 DB 가격만 초기화하고 이후 관리자 수정은 그대로 적용한다. */
 var PRICE_REVISION = "20261129-retail2";
 function singlePrice(p, o){
-  var night = dangu1218Deal(p.id);
+  var night = danguNightDeal(p.id);
   if (night) return night.price;
   /* 공용 DB 에 예전 가격(was)이 그대로 남아 있으면 코드에 적어 둔 새 가격을 보여 준다 (was 는 값 하나 또는 여럿) */
   if (o.priceExplicit === true && typeof o.price === "number" && o.price > 0) return o.price;
@@ -129,6 +129,7 @@ function productAvailable(p){
   var started = saleStarted();
   var today = koreanDateKey();
   var stamp = koreanStamp();
+  if (dangu1219On(stamp) && p.id && p.id.indexOf("strawberry") !== -1 && !DANGU1219_DEALS[p.id]) return false;
   return !(p.retailHiddenFrom && stamp >= p.retailHiddenFrom && stamp < p.retailHiddenUntil)
     && (!p.retailAvailableFrom || stamp >= p.retailAvailableFrom)
     && (!p.startsOnSale || started) && (!p.endsOnSale || !started)
@@ -1262,10 +1263,27 @@ function dangu1218On(stamp){
   var t = stamp || koreanStamp();
   return t >= DANGU1218_FROM && t < DANGU1218_TO;
 }
-function dangu1218Deal(id){
-  var row = DANGU1218_DEALS && DANGU1218_DEALS[id];
-  return row && dangu1218On() ? {price:row[0],deal:true,flag:row[1]+" · 밤 12시까지",badges:[[row[1],"hot"],["밤 12시까지","hot"]]} : null;
+// 12/19은 기존 가격, 품절 및 실제 남은 수량을 바꾸지 않고 세 상품만 연다.
+var DANGU1219_FROM = "2026-12-19 21:00", DANGU1219_TO = "2026-12-20 00:00";
+var DANGU1219_DEALS = {
+  "strawberry-event-35-stock-1219": [6900, "재고"],
+  "strawberry-3x5": [7500, "새물건"],
+  "strawberry-schi-1kg": [18800, "디저트용"]
+};
+function dangu1219On(t){
+  return t >= DANGU1219_FROM && t < DANGU1219_TO;
 }
+function danguNightDeals(){
+  var t = koreanStamp();
+  return dangu1219On(t) ? DANGU1219_DEALS : dangu1218On(t) ? DANGU1218_DEALS : null;
+}
+function danguNightDeal(id){
+  var deals = danguNightDeals(), row = deals && deals[id];
+  return row ? {price:row[0],deal:true,pickupOnly:deals===DANGU1219_DEALS,flag:row[1]+" · 밤 12시까지",badges:[[row[1],"hot"],["밤 12시까지","hot"]]} : null;
+}
+PRODUCTS.push(P({id:"strawberry-event-35-stock-1219",name:"행사 딸기 3×5 [재고]",unit:"500g · 1팩",
+  img:"strawberry",origin:"국내산",tags:["딸기","재고","3x5"],cats:["fruit","deal"],price:6900,
+  retailAvailableFrom:DANGU1219_FROM,availTo:DANGU1219_TO,endsOnDate:"2026-12-19",hideInAdminAfterExpiry:true}));
 [
   ["strawberry-schi-stock-1218","디저트용 스치딸기 [재고]","1kg"],
   ["strawberry-event-35-stock-1218","행사용 딸기 3×5 [재고]","500g · 1팩"],
