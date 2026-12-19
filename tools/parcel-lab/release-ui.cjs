@@ -50,7 +50,7 @@ module.exports=async({db,buyer,owner,staff,rpc})=>{
   for(const [k,v] of Object.entries({name:'모의',phone:'01000000040',postal:'63001',addr:'제주시 시험로 20'}))await c.fill('#'+k,v);
   await c.check('#mainland');await c.check('#agree');await c.check('#byCard');await c.click('#submit');
   await c.waitForSelector('#reply:text("주소가 정확한지")');assert.equal(approvals,0);
-  await c.fill('#postal','12345');await c.fill('#addr','가상시 시험로 20');await c.click('#submit');
+  await c.fill('#postal','26400');await c.fill('#addr','강원특별자치도 원주시 시험로 20');await c.click('#submit');
   await c.waitForSelector('#reply:text("카드 결제 완료")');
   assert.equal(approvals,1);assert.equal(amount,12800);
   await a.goto('https://parcel.test/parcel-admin.html');await a.waitForSelector('#ops6 .line');

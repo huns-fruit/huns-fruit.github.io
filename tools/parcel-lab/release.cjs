@@ -12,17 +12,20 @@ module.exports=async db=>{
  };
  await check();
  assert((await buyer('info')).ship);
- assert.equal((await buyer('zone',{postal:'12345',addr:'가상시 시험로 20'})).zone,'review');
+ assert.equal((await buyer('zone',{postal:'26400',addr:'강원특별자치도 원주시 시험로 20'})).zone,process.argv.includes('--national')?'ok':'review');
+ if(process.argv.includes('--national')){
+  for(const [postal,addr,zone] of [['26400','서울 중구 시험로 1','review'],['23120','인천 옹진군 시험로 1','ok'],['24200','강원 춘천시 백령로 1','ok'],['04524','서울 중구 세종대로 110','ok'],['58826','전남 신안군 시험로 1','blocked'],['40200','경북 울릉군 시험로 1','blocked'],['46768','부산 강서구 시험로 1','blocked'],['26400','제주 제주시 시험로 1','blocked']])assert.equal((await buyer('zone',{postal,addr})).zone,zone,postal);
+ }
  assert.equal((await owner('dashboard')).zones,0);
  const privileges=(await db.query("select has_function_privilege('anon','public.retail_parcel_owner_v6(text,jsonb)','execute') a,has_function_privilege('anon','public.retail_parcel_request_v4(uuid,uuid,int,text,text,text,text,boolean,boolean,int,boolean)','execute') b")).rows[0];
  assert.deepEqual(privileges,{a:false,b:false});
  await db.query("create or replace function public.app_role() returns text language sql as $$select 'staff'::text$$");
  assert.equal((await owner('dashboard')).code,'denied');
  await db.query("create or replace function public.app_role() returns text language sql as $$select 'admin'::text$$");
- assert((await owner('zone_set',{zip:'12345',prefix:'가상시 시험로',confirmed:true})).ok);
+ assert((await owner('zone_set',{zip:'26400',prefix:'강원특별자치도 원주시 시험로',confirmed:true})).ok);
  await db.query('update hoonie_parcel_private.gate_v3 set enabled=true,card_enabled=true;update hoonie_parcel_private.goods_v3 set enabled=true');
  const make=async i=>({sid:(await buyer('visit',{source:['instagram','navercafe','threads'][i%3]})).sid,
- p:{p_sku:sku,p_version:1,p_name:'가상',p_phone:'010'+String(i).padStart(8,'0'),p_address:'가상시 시험로 20',p_postal:'12345',
+ p:{p_sku:sku,p_version:1,p_name:'가상',p_phone:'010'+String(i).padStart(8,'0'),p_address:'강원특별자치도 원주시 시험로 20',p_postal:'26400',
  p_total:12800,p_consented:true,p_mainland:true,p_card:true,p_request:crypto.randomUUID()}});
  const bad=await make(99);
  assert.equal((await buyer('submit',{...bad,p:{...bad.p,p_total:100}})).code,'changed');

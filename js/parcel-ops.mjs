@@ -56,20 +56,8 @@ function report(section,data){
  }
  put(d,'small','오늘 첫 유입 탭 기준 · 배송비 제외 · 취소 '+rows.reduce((s,x)=>s+x.canceled,0)+'건');
 }
-function zones(section,data){
- const d=put(section,'details','');put(d,'summary','배송 확인 지역 '+data.zones+'개 · 미확인 주소 보류');
- put(d,'p','택배사가 확인한 우편번호와 도로명 앞부분만 등록하세요. 건물 동·호수와 이름은 입력하지 마세요. 기존 번호는 덮어씁니다.');
- const zip=put(put(d,'label','우편번호 5자리'),'input','');
- const prefix=put(put(d,'label','주소 시작 부분'),'input','');
- for(const remove of [false,true]){
-  const b=put(d,'button',remove?'지역 제외':'확인 지역 등록');b.className='minor';
-  b.onclick=async()=>{
-   const x={zip:zip.value.trim(),prefix:prefix.value.trim(),remove,confirmed:true};
-   if(!/^\d{5}$/.test(x.zip)||(!remove&&x.prefix.length<2))return window.alert('우편번호와 지역을 확인해 주세요.');
-   if(!confirm(x.zip+' '+(remove?'배송 지역에서 제외할까요?':x.prefix+' 배송 가능 지역으로 확인하셨나요?')))return;
-   try{await api('zone_set',x);$('reload').click();}catch{window.alert('지역 등록 실패. 주소와 제한 지역을 확인해 주세요.');}
-  };
- }
+function zones(section){
+ put(section,'p','전국 배송 · 제주 및 도서산간 제외. 로젠 수동 접수 전 추가 운임 지역을 확인하고, 기사님께 인계한 뒤 송장을 등록하세요.');
 }
 export async function updateDesk(owner){
  const v=++epoch;clearTimeout(timer);$('ops6')?.remove();
@@ -77,7 +65,7 @@ export async function updateDesk(owner){
  const section=document.createElement('section');section.id='ops6';section.className='card';$('orders').before(section);
  try{
  const data=await api('dashboard');if(v!==epoch)return;
- monitor(section,v);report(section,data);zones(section,data);
+ monitor(section,v);report(section,data);zones(section);
  const call=async(op,x)=>{
   if(op==='dashboard')return {orders:data.orders.map(o=>{
    const c=x[o.id],rate=o.pay_state==='paid'?c?.cardBps:0;

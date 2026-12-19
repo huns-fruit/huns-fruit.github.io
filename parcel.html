@@ -1,5 +1,5 @@
 <!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>택배 가능 상품 | 훈이네과일야채</title><link rel="stylesheet" href="/css/parcel.css?v=20261220-fuji">
-<meta name="referrer" content="no-referrer"><main><p class="eyebrow">훈이네과일야채 단구점</p><h1>택배 가능 상품</h1><p class="muted">국내 내륙 배송 · 연락처당 24시간에 1박스</p>
+<meta name="referrer" content="no-referrer"><main><p class="eyebrow">훈이네과일야채 단구점</p><h1>택배 가능 상품</h1><p class="muted">전국 배송 (제주·도서산간 제외) · 연락처당 24시간에 1박스</p>
 <p id="ship6" class="reply" hidden></p><section id="offer" hidden aria-label="택배 가능 상품"></section>
 <section class="card shipping-note"><h2>택배 받으시면 확인해 주세요</h2>
 <p>이동 중 충격으로 상품이 눌리거나 멍이 들 수 있어요. 받으시면 바로 상자를 열어 상태를 확인해 주세요.</p>
@@ -12,8 +12,8 @@
 <label>받는 분<input id="name" maxlength="35" autocomplete="shipping name" required></label>
 <label>연락처<input id="phone" maxlength="20" inputmode="tel" autocomplete="shipping tel" required></label>
 <label>우편번호<input id="postal" maxlength="5" inputmode="numeric" pattern="[0-9]{5}" autocomplete="shipping postal-code" required></label>
-<label>주소<input id="addr" maxlength="150" autocomplete="shipping street-address" required></label>
-<label class="ck"><input id="mainland" type="checkbox" required> 매장에서 배송을 확인한 내륙 지역만 주문 가능해요. 제주·도서 지역은 이 화면에서 주문할 수 없어요.</label>
+<label>주소 (시·도부터 상세주소까지)<input placeholder="예) 강원특별자치도 원주시 단구로 398" id="addr" maxlength="150" autocomplete="shipping street-address" required></label>
+<label class="ck"><input id="mainland" type="checkbox" required> 배송지가 제주·도서산간 지역에 해당하지 않음을 확인했어요.</label>
 <label class="ck"><input id="agree" type="checkbox" required> 입력한 정보를 주문 확인과 택배 발송에 사용하는 데 동의해요.</label>
 <details><summary>개인정보 이용 안내</summary><p>받는 분, 연락처, 우편번호와 주소는 주문 확인과 배송에 사용해요. 배송할 때 택배사에 필요한 정보만 전달해요. 택배 유입 경로와 대기·주문 연결용 임의 번호는 8일 후 일일 정리 시 삭제합니다. 주문 취소나 정보 관련 문의는 매장으로 연락해 주세요.</p></details><p class="muted">계좌이체 안내는 접수 완료 후 보여드려요. 입금 확인 후 포장을 시작해요.</p>
 <label id="cardChoice" class="ck" hidden><input type="checkbox" id="byCard">카드결제 (선택하지 않으면 계좌이체)</label>
@@ -29,4 +29,4 @@
 <button class="primary">조회하기</button></form>
 <div id="tracking" role="status"></div><form id="claim6" hidden><h3>교환·환불 요청</h3><label>요청 종류 <select id="kind6"><option>교환</option><option>환불</option></select></label><label>사유<input maxlength="300" id="why6" required></label><label>상품 사진 한 장 · 3MB 이하 · 이름, 주소, 연락처는 가려주세요<input id="photo6" type="file" accept="image/jpeg,image/png,image/webp" required></label><button class="primary">매장에 검토 요청</button><output role="status"></output></form><small>발송 후 로젠 배송조회에서 확인하세요. 다른 택배사는 송장번호를 복사해 조회하세요.</small></details>
 <a href="/">원주 배달·매장 포장으로 돌아가기</a>
-</main><script src="/js/core.js?v=20261208-business-order-isolation"></script><script src="/js/parcel-tools.js?v=20261219-parcel45"></script><script src="/js/parcel-checkout.js?v=20261220-open6"></script><script src="/js/parcel-customer.js?v=20261220-open6"></script>
+</main><script src="/js/core.js?v=20261208-business-order-isolation"></script><script src="/js/parcel-tools.js?v=20261219-parcel45"></script><script src="/js/parcel-checkout.js?v=20261220-national"></script><script src="/js/parcel-customer.js?v=20261220-national"></script>

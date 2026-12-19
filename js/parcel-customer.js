@@ -7,7 +7,7 @@
   const make=(tag,s,cls)=>{const e=document.createElement(tag);e.textContent=s;if(cls)e.className=cls;return e;};
   function show(m){$('reply').textContent=m;$('reply').hidden=false;}
   function check(){ $('submit').disabled=busy||finished||!active?.available||!$('order').checkValidity(); }
-  const msg={expired:'대기 시간이 지났어요. 다시 접수해 주세요.',waiting:'순서가 되면 주문 버튼을 다시 눌러 주세요.',review:'이미 결제 처리 중인 주문입니다. 재주문하지 말고 배송조회에서 확인해 주세요.',changed:'상품이나 금액이 변경됐어요. 새로고침 후 다시 확인해 주세요.',closed:'지금 이 상품의 택배 주문을 받지 않아요.',stock:'선택하신 상품의 택배 재고가 부족해요.',address:'주소가 정확한지 확인해 주세요. 배송 미확인 지역은 매장 문의 후 접수할 수 있어요.',already:'이 연락처로 최근 24시간 내 접수한 주문이 있어요. 매장에 확인해 주세요.',busy:'접수가 많아 잠시 쉬고 있어요. 조금 뒤에 다시 확인해 주세요.',canceled:'이미 취소된 접수예요. 다시 주문하려면 새로고침해 주세요.',duplicate:'접수 내용이 이전과 달라요. 다시 주문하기 전에 매장에 확인해 주세요.',invalid:'금액 또는 입력 정보를 다시 확인해 주세요.'};
+  const msg={expired:'대기 시간이 지났어요. 다시 접수해 주세요.',waiting:'순서가 되면 주문 버튼을 다시 눌러 주세요.',review:'이미 결제 처리 중인 주문입니다. 재주문하지 말고 배송조회에서 확인해 주세요.',changed:'상품이나 금액이 변경됐어요. 새로고침 후 다시 확인해 주세요.',closed:'지금 이 상품의 택배 주문을 받지 않아요.',stock:'선택하신 상품의 택배 재고가 부족해요.',address:'주소가 정확한지 확인해 주세요. 우편번호와 시·도부터 건물번호까지 입력해 주세요. 제주·도서산간은 배송이 어려워요.',already:'이 연락처로 최근 24시간 내 접수한 주문이 있어요. 매장에 확인해 주세요.',busy:'접수가 많아 잠시 쉬고 있어요. 조금 뒤에 다시 확인해 주세요.',canceled:'이미 취소된 접수예요. 다시 주문하려면 새로고침해 주세요.',duplicate:'접수 내용이 이전과 달라요. 다시 주문하기 전에 매장에 확인해 주세요.',invalid:'금액 또는 입력 정보를 다시 확인해 주세요.'};
   function choose(o){
     if(!o.available||busy||finished||pending)return;
     active=o;

@@ -26,6 +26,12 @@ async function main(){
    }
    if(process.argv.includes('--release')){
     await db.query(file('20261219162000_parcel_checkout_v6'));
+    if(process.argv.includes('--national')){
+     await db.query(file('20261219211000_parcel_national'));
+     const cat=(await db.query('select public.retail_parcel_catalog_v4() c')).rows[0].c;
+     if(!cat.enabled||cat.offers.length!==1||cat.offers[0].remaining!==30||cat.offers[0].total!==12800)throw Error(JSON.stringify(cat));
+     await db.query('update hoonie_parcel_private.gate_v3 set enabled=false,card_enabled=false;update hoonie_parcel_private.goods_v3 set enabled=false');
+    }
     await require('./release.cjs')(db);
    }else await require('./suite.cjs')(db);
  }finally{await db.end();cmd('pg_ctl',['-D',data,'-m','fast','-w','stop']);}
