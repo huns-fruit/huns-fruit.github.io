@@ -2,6 +2,7 @@
    사진은 assets/img/*.webp 파일. HTML 안에 base64 로 넣지 않습니다. */
 /* 상품 사진 — 단일 HTML 안 base64(471KB)였던 35장을 파일로 분리 (lazy loading 실제 동작) */
 var IMG = {
+  gyeongsanFuji: "assets/img/gyeongsan-fuji-1219.jpg",
   namhaecho: "assets/img/namhaecho-1219.jpg",
   cherryTomato1208: "assets/img/cherry-tomato-2kg-1208.webp",
   strawberry: "assets/img/strawberry.webp?v=20261125-sale1",
@@ -1284,6 +1285,7 @@ PRODUCTS.find(function(p){return p.id==="shine-normal-2kg-3-1206";}).price = 128
   PRODUCTS[at("shine-normal-2kg-3-1206")].unit="2kg · 4수";
   PRODUCTS[at("redhyang-3kg-11-1209")].price=29800;
   PRODUCTS.splice(at("apple-andong-10-1214"),0,
+    P({id:"gyeongsan-fuji-3kg-1219",name:"경산 부사사과",unit:"3kg",price:12800,origin:"국내산(경북 경산)",img:"gyeongsanFuji",cats:["fruit"],tags:["경산","부사","사과"]}),
     P({id:"apple-15-1218",name:"부사사과",unit:"15개",price:7900,origin:"안동",img:"apple",cats:["fruit"],tags:["안동","부사","사과"]}));
   PRODUCTS.splice(at("pear-singo-7-1214"),0,
     P({id:"pear-chuhwang-1218",name:"추황배",unit:"5개",price:9900,origin:"국내산",cats:["fruit"],badges:[["맛보증","hot"]],tags:["추황배","배","맛보증"]}),
