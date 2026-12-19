@@ -1,0 +1,1 @@
+select enabled, (select count(*) from hoonie_parcel_private.orders where status in ('received','packing')) as legacy_pending, to_regclass('hoonie_parcel_private.goods_v3') as goods, to_regclass('hoonie_parcel_private.orders_v3') as orders_table from hoonie_parcel_private.settings where id;
