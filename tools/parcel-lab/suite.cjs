@@ -58,5 +58,6 @@ module.exports=async db=>{
   }finally{await db.query(sql);}
  }finally{clients.forEach(c=>c.release());}
  await db.query('truncate '+orders+';update '+goods+' set stock=30');
+ await require('./campaign.cjs')(db);
  await require('./workflow.cjs')(db,buy);
 };
