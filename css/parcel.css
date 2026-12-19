@@ -8,3 +8,10 @@
  body{background:#fff}#desk,.print-tools{display:none!important}#preview{max-width:none;margin:0;padding:0}
 }
 .shipping-note p{margin:9px 0;color:#334f40}.shipping-note a{font-weight:800}.parcel-sku .headerrow{align-items:flex-start}.parcel-sku .p-total{font-weight:850;font-size:19px;text-align:right}.parcel-sku .primary{margin-top:10px}.parcel-sku .p-caption{display:block}.parcel-off{color:#57655d;font-size:13px;font-weight:650}
+.twocol{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-items:center}
+.twocol label{min-width:0}#edit{border-top:1px solid #dce2dc;margin-top:14px}
+#edit .controls{display:flex;gap:8px}#edit .minor{flex:none}
+#sum{color:#23583a;font-weight:800;margin:0 0 12px}
+.parcel-sku{overflow-wrap:anywhere}.parcel-sku .p-total{flex:none}
+#notice{position:sticky;top:4px;z-index:1}
+@media(max-width:400px){.parcel-sku .headerrow{display:block}.parcel-sku .p-total{text-align:left}}
