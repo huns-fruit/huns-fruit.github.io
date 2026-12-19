@@ -102,11 +102,33 @@ function runCatalogSave(){
     setSaveState("fail");
   });
 }
+// Check a scalar revision on visible ticks. Keep the original save/retry path.
+var catalogPending=null, catalogCheckedAt=0, catalogFallbackAt=0;
+function catalogSnapshot(){
+  var now=Date.now();
+  function full(){
+    return corePullCatalogValue(12000).then(function(doc){
+      if(doc) catalogCheckedAt=Date.now();
+      return doc;
+    });
+  }
+  if(!catalogCheckedAt || now-catalogCheckedAt>=600000) return full();
+  if(now-catalogFallbackAt<60000) return;
+  return sbCallBounded("app_state?key=eq."+encodeURIComponent(SB_CATALOG)+"&select=rev:value->>updatedAt",{},8000)
+    .then(function(rows){
+      var rev=Number(rows && rows[0] && rows[0].rev);
+      if(!(rev>0)) throw Error("revision unavailable");
+      return rev>Number(readCatalog().updatedAt||0);
+    }).catch(function(){catalogFallbackAt=Date.now();return true;})
+    .then(function(changed){if(changed)return full();});
+}
 function pullCatalog(){
   if (!sbOn()) return Promise.resolve();
   /* 아직 못 올린 수정이 있으면 받아 오지 않고 먼저 다시 올린다 (화면의 고친 값이 되돌아가지 않게) */
   if (catSave.pending.length){ runCatalogSave(); return Promise.resolve(); }
-  return corePullCatalogValue().then(function(v){
+  if(document.hidden)return Promise.resolve();
+  if(catalogPending)return catalogPending;
+  catalogPending=Promise.resolve().then(catalogSnapshot).then(function(v){
     if (catSave.pending.length) return;
     if (!v) return;
     var local = readCatalog();
@@ -116,9 +138,9 @@ function pullCatalog(){
     state.catalog = v.items || {};
     renderOrders();
     if (state.tab === "products") renderProducts();
-  }).catch(function(){});
+  }).catch(function(){}).finally(function(){catalogPending=null;});
+  return catalogPending;
 }
-
 
 var ORDERS_PULL_LIMIT = 100;
 /* 두 시간이 넘었는데도 공용 DB에 올라간 적 없는 주문 — 목록에서는 빼되 보관해 두고 되돌릴 수 있게 한다 */
@@ -176,6 +198,17 @@ function restoreOrphans(){
      다른 기기에서 바꾼 상태는 1분마다 상태 목록으로, 전체 목록은 10분마다 한 번 다시 받는다. */
 var ordersSig = null, ordersHead = null, ordersSigAt = 0, ordersFullAt = 0, ordersPulling = 0;
 var ORDERS_SIG_EVERY = 60 * 1000, ORDERS_FULL_EVERY = 10 * 60 * 1000;
+// Null means full reconciliation. Never pass a partial window to deletion detection.
+function changedOrderIds(before,after){
+  if(!before||!after)return null;
+  var old=JSON.parse(before), rows=JSON.parse(after);
+  if(!Array.isArray(old)||!Array.isArray(rows))return null;
+  var prev=new Map(old.map(function(r){return [r.id,JSON.stringify(r)];}));
+  var ids=rows.filter(function(r){return prev.get(r.id)!==JSON.stringify(r);}).map(function(r){return r.id;});
+  if(!ids.length||ids.length>15||ids.some(function(id){return !/^[a-zA-Z0-9_-]{1,80}$/.test(id);}))return null;
+  if(rows.length<ORDERS_PULL_LIMIT && old.some(function(o){return !rows.some(function(r){return r.id===o.id;});}))return null;
+  return ids;
+}
 function pullOrders(){
   /* 앞 조회가 아직 안 끝났으면 겹쳐 보내지 않는다 — 단, 20초 넘게 응답이 없으면 막힌 것으로 보고 새로 보낸다 */
   if (!sbOn() || (ordersPulling && Date.now() - ordersPulling < 20000)) return Promise.resolve();
@@ -195,16 +228,19 @@ function pullOrders(){
             ordersSigAt = Date.now(); if (head !== null) ordersHead = head;
             return;
           }
-          return pullOrdersFull().then(function(ok){
-            if (ok){ ordersSig = sig; ordersHead = head; ordersSigAt = ordersFullAt = Date.now(); }
+          var ids=force?null:changedOrderIds(ordersSig,sig);
+          return pullOrdersFull(ids).then(function(ok){
+            if (ok){ ordersSig = sig; ordersHead = head; ordersSigAt = Date.now(); if(!ids) ordersFullAt=ordersSigAt; }
           });
         });
     })
     .then(function(){ if (ordersPulling === mine) ordersPulling = 0; }, function(){ if (ordersPulling === mine) ordersPulling = 0; });
 }
-function pullOrdersFull(){
-  return sbCall("retail_orders?select=id,status,data&order=created_at.desc&limit=" + ORDERS_PULL_LIMIT).then(function(rows){
-    rows = rows || [];
+function pullOrdersFull(ids){
+  var filter=ids?"&id=in.("+ids.join(",")+")":"";
+  return sbCallBounded("retail_orders?select=id,status,data&order=created_at.desc&limit=" + ORDERS_PULL_LIMIT+filter,{},12000).then(function(rows){
+    if(!Array.isArray(rows))return false;
+    if(ids && (rows.length!==ids.length || ids.some(function(id){return !rows.some(function(r){return r.id===id;});})))return false;
     var local = readOrders();
     var byNo = {};
     local.forEach(function(o){ byNo[o.no] = o; });
@@ -246,7 +282,7 @@ function pullOrdersFull(){
        DB에 올린 적이 없는 오래된 주문도 목록에서는 빼되, 지워 버리지 않고 보관해 두고
        카드 아래 안내에서 '되돌리기'를 누를 수 있게 한다(손님 주문이 통신 오류로 안 올라간 경우).
        100건을 다 받아 왔을 땐 오래된 주문을 지운 것으로 오해할 수 있어 건드리지 않는다. */
-    var complete = rows.length < ORDERS_PULL_LIMIT;
+    var complete = !ids && rows.length < ORDERS_PULL_LIMIT;
     var split = splitDeletedOrders(Object.keys(byNo).map(function(k){ return byNo[k]; }), dbIds,
                                    complete ? null : [], {reconcile: complete, minAge: ORPHAN_MIN_AGE});
     var gone = split.dead.concat(split.orphans.map(function(o){ return o.no; }));
@@ -381,20 +417,12 @@ function warnSaveFail(msg){
 /* ── 사진 접수 ── */
 var claimAdminLoading=false, claimAdminBusy=false, claimAdminError=false, claimAdminReady=false;
 var claimAdminPollAt=0, claimAdminSensitiveTimer=null;
-/* 사진 접수 목록은 사진까지 한 번에 받아서 약 2MB다. 30초마다 받으면 기기 1대가 하루 약 6GB를 써서
-   Supabase 무료 전송량(월 5GB)을 넘겼다 (12/9 하루 20GB).
-   → 접수 탭을 보고 있을 때만 2분마다, 다른 탭이면 10분마다(탭 배지 숫자용), 화면이 가려져 있으면 받지 않는다.
-     탭을 열 때·새로고침 버튼·처리 직후(force)는 바로 받는다. */
-var CLAIM_POLL_OPEN_MS=2*60*1000, CLAIM_POLL_OTHER_MS=10*60*1000;
-/* 12/13: 서버에 retail_claim_admin_list_v3(사진 뺀 목록, 약 3KB)이 있으면 그것을 쓰고,
-   사진은 사장님이 '사진 보기'를 누른 접수만 retail_claim_admin_photos_v1 로 받아 이 화면에 기억해 둔다.
-   v3 가 아직 없으면(404) 예전 v2(사진 포함)로 돌아가고 위의 느린 간격을 그대로 쓴다. */
-var CLAIM_LITE_OPEN_MS=30*1000, CLAIM_LITE_OTHER_MS=2*60*1000;
-var claimLiteOff=false, claimPhotoCache={}, claimPhotoLoading={};
+// Only fetch photos by explicit per-claim request. No automatic v2 bulk fallback.
+var claimPhotoCache=Object.create(null), claimPhotoLoading=Object.create(null);
 function claimPollDue(){
   if(document.hidden) return false;
   var open=state.tab==="claims";
-  var gap=claimLiteOff ? (open ? CLAIM_POLL_OPEN_MS : CLAIM_POLL_OTHER_MS) : (open ? CLAIM_LITE_OPEN_MS : CLAIM_LITE_OTHER_MS);
+  var gap=open ? 30000 : 300000;
   return Date.now()-claimAdminPollAt >= gap;
 }
 function claimListFetch(fn){
@@ -405,9 +433,8 @@ async function pullClaims(force){
   if(!sbOn() || ROLE!=="admin" || claimAdminLoading || (!force && (claimAdminBusy || !claimPollDue()))) return;
   claimAdminLoading=true; claimAdminPollAt=Date.now();
   try {
-    var res=claimLiteOff ? null : await claimListFetch("retail_claim_admin_list_v3");
-    if(res && res.status===404){claimLiteOff=true; res=null;}
-    if(!res) res=await claimListFetch("retail_claim_admin_list_v2");
+    var res=await claimListFetch("retail_claim_admin_list_v3");
+    if(res.status===404){claimAdminError="missingLite";renderClaimNums();if(state.tab==="claims")renderClaims();return;}
     if(res.status===403){claimAdminReady=false; claimAdminError="owner"; state.claims=[]; renderClaimNums(); if(state.tab==="claims") renderClaims(); return;}
     if(res.status===401 && sbAuthFail) sbAuthFail(401);
     if(!res.ok) throw new Error("claim list refused");
@@ -432,7 +459,7 @@ async function pullClaims(force){
 }
 /* 사진 보기 버튼: 그 접수 1건의 사진만 받는다 (한 번 받으면 이 화면을 닫을 때까지 다시 받지 않는다) */
 async function loadClaimPhotos(no){
-  if(!no || claimPhotoLoading[no] || claimPhotoCache[no]) return;
+  if(ROLE!=="admin" || !no || claimPhotoLoading[no] || claimPhotoCache[no]) return;
   claimPhotoLoading[no]=true;
   if(state.tab==="claims") renderClaims();
   try {
@@ -441,7 +468,9 @@ async function loadClaimPhotos(no){
     if(res.status===401 && sbAuthFail) sbAuthFail(401);
     if(!res.ok) throw new Error("claim photos refused");
     var list=await res.json();
-    claimPhotoCache[no]=(Array.isArray(list)?list:[]).filter(ClaimFlow.photoSrc);
+    var valid=Array.isArray(list)?list.filter(ClaimFlow.photoSrc):[];
+    if(!valid.length)throw Error("empty photos");
+    claimPhotoCache[no]=valid;
     state.claims.forEach(function(c){ if(c.no===no) c.photos=claimPhotoCache[no]; });
   } catch(e){
     toast("사진을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요");
@@ -1837,6 +1866,7 @@ function renderClaims(){
   var box = $("#claimList");
   if (!box) return;
   var list = filteredClaims();
+  if(claimAdminError==="missingLite"){box.textContent="사진 접수 목록을 가져올 수 없어요. 관리자에게 목록 기능 점검을 요청해 주세요.";return;}
   if(claimAdminError==="owner"){box.textContent="사진 접수 검토는 지정된 사장님 계정에서만 할 수 있어요.";return;}
   if(claimAdminError){
     box.innerHTML='<p role="alert">서버 접수를 확인하지 못했어요. <button type="button" data-claim-refresh>다시 불러오기</button></p>';
