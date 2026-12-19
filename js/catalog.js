@@ -1284,8 +1284,8 @@ PRODUCTS.find(function(p){return p.id==="shine-normal-2kg-3-1206";}).price = 128
   function at(id){ return PRODUCTS.findIndex(function(p){return p.id===id;}); }
   PRODUCTS[at("shine-normal-2kg-3-1206")].unit="2kg · 4수";
   PRODUCTS[at("redhyang-3kg-11-1209")].price=29800;
+  PRODUCTS.unshift(P({id:"gyeongsan-fuji-3kg-1219",name:"경산 부사사과",unit:"3kg",price:12800,origin:"국내산(경북 경산)",img:"gyeongsanFuji",cats:["fruit","deal"],tags:["경산","부사","사과"]}));
   PRODUCTS.splice(at("apple-andong-10-1214"),0,
-    P({id:"gyeongsan-fuji-3kg-1219",name:"경산 부사사과",unit:"3kg",price:12800,origin:"국내산(경북 경산)",img:"gyeongsanFuji",cats:["fruit"],tags:["경산","부사","사과"]}),
     P({id:"apple-15-1218",name:"부사사과",unit:"15개",price:7900,origin:"안동",img:"apple",cats:["fruit"],tags:["안동","부사","사과"]}));
   PRODUCTS.splice(at("pear-singo-7-1214"),0,
     P({id:"pear-chuhwang-1218",name:"추황배",unit:"5개",price:9900,origin:"국내산",cats:["fruit"],badges:[["맛보증","hot"]],tags:["추황배","배","맛보증"]}),
