@@ -3129,10 +3129,12 @@ function init(){
 (function(){
   var ids = ["persimmon-fuyu-3rows-1207","tomato-event-5kg-34-1207","shine-normal-2kg-3-1206","shine-normal-4kg-6-1206"];
   var featured = ids.map(byId).filter(Boolean);
-  var other = PRODUCTS.filter(function(p){ return ids.indexOf(p.id) < 0; });
+  var first = byId("gyeongsan-fuji-3kg-1219");
+  var other = PRODUCTS.filter(function(p){ return p !== first && ids.indexOf(p.id) < 0; });
   var idx = other.findIndex(function(p){ return retailFruitGroup(p) !== 0; });
   if (idx < 0) idx = other.length;
   PRODUCTS = other.slice(0, idx).concat(featured, other.slice(idx));
+  if (first) PRODUCTS.unshift(first);
 })();
 
 init();
