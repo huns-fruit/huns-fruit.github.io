@@ -64,6 +64,9 @@ module.exports=async(db,buy)=>{
   await ctx.route('**/*',route=>{
    const req=route.request(),url=new URL(req.url()),f=url.pathname.slice(1);
    if(url.origin!=='https://lab.test'||req.method()!=='GET')return route.abort();
+   // This historical fixture exercises v4. The production bridge has its own release-ui test.
+   if(f==='js/parcel-ops.mjs')return route.fulfill({contentType:'application/javascript',body:'export function updateDesk(){}'});
+   if(f==='js/parcel-checkout.js')return route.fulfill({contentType:'application/javascript',body:"window.ParcelCheckout={list:()=>sbRpc('retail_parcel_catalog_v4',{}),submit:p=>sbRpc('retail_parcel_request_v4',p)}"});
    if(f==='js/core.js')return route.fulfill({contentType:'application/javascript',body:"var sbRpc=window.localRPC,authReadSession=()=>({}),authExpired=()=>false,sbSetToken=()=>{},BANK={bank:'모의은행',no:'시험용',holder:'가상'};"});
    if(!/^(parcel(-admin)?\.html|css\/parcel\.css|js\/parcel-[a-z]+\.m?js|assets\/img\/gyeongsan-fuji-1219\.jpg)$/.test(f))return route.abort();
    return route.fulfill({path:path.join(root,f),contentType:f.endsWith('jpg')?'image/jpeg':f.endsWith('js')?'application/javascript':f.endsWith('css')?'text/css':'text/html; charset=utf-8'});

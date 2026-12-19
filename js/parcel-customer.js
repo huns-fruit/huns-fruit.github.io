@@ -1,13 +1,13 @@
 (function(){
   const $=x=>document.getElementById(x);
-  const list=()=>sbRpc('retail_parcel_catalog_v4',{},5500);
+  const list=()=>window.ParcelCheckout.list();
   if(!$('order'))return;
   let active=null,busy=false,finished=false,pending=null;
   const won=n=>Number(n).toLocaleString('ko-KR')+'원';
   const make=(tag,s,cls)=>{const e=document.createElement(tag);e.textContent=s;if(cls)e.className=cls;return e;};
   function show(m){$('reply').textContent=m;$('reply').hidden=false;}
   function check(){ $('submit').disabled=busy||finished||!active?.available||!$('order').checkValidity(); }
-  const msg={review:'이미 결제 처리 중인 주문입니다. 재주문하지 말고 배송조회에서 확인해 주세요.',changed:'상품이나 금액이 변경됐어요. 새로고침 후 다시 확인해 주세요.',closed:'지금 이 상품의 택배 주문을 받지 않아요.',stock:'선택하신 상품의 택배 재고가 부족해요.',address:'받는 분 정보와 내륙 주소를 다시 확인해 주세요.',already:'이 연락처로 최근 24시간 내 접수한 주문이 있어요. 매장에 확인해 주세요.',busy:'접수가 많아 잠시 쉬고 있어요. 조금 뒤에 다시 확인해 주세요.',canceled:'이미 취소된 접수예요. 다시 주문하려면 새로고침해 주세요.',duplicate:'접수 내용이 이전과 달라요. 다시 주문하기 전에 매장에 확인해 주세요.',invalid:'금액 또는 입력 정보를 다시 확인해 주세요.'};
+  const msg={expired:'대기 시간이 지났어요. 다시 접수해 주세요.',waiting:'순서가 되면 주문 버튼을 다시 눌러 주세요.',review:'이미 결제 처리 중인 주문입니다. 재주문하지 말고 배송조회에서 확인해 주세요.',changed:'상품이나 금액이 변경됐어요. 새로고침 후 다시 확인해 주세요.',closed:'지금 이 상품의 택배 주문을 받지 않아요.',stock:'선택하신 상품의 택배 재고가 부족해요.',address:'주소가 정확한지 확인해 주세요. 배송 미확인 지역은 매장 문의 후 접수할 수 있어요.',already:'이 연락처로 최근 24시간 내 접수한 주문이 있어요. 매장에 확인해 주세요.',busy:'접수가 많아 잠시 쉬고 있어요. 조금 뒤에 다시 확인해 주세요.',canceled:'이미 취소된 접수예요. 다시 주문하려면 새로고침해 주세요.',duplicate:'접수 내용이 이전과 달라요. 다시 주문하기 전에 매장에 확인해 주세요.',invalid:'금액 또는 입력 정보를 다시 확인해 주세요.'};
   function choose(o){
     if(!o.available||busy||finished||pending)return;
     active=o;
@@ -41,6 +41,9 @@
       const t=document.createElement('div');t.append(make('strong',o.item+' · '+o.spec+' · 1박스'),make('small','상품 '+won(o.price)+' · '+(o.freight===0?'무료배송':'택배비 '+won(o.freight)),'p-caption'));
       head.append(t,make('div',won(o.total),'p-total'));row.append(head);
       }
+      if(row.classList.contains('fuji')){
+        const d=make('details','');d.append(make('summary','한 상자 구성과 보관법'),make('p','경북 경산 부사사과 3kg 한 상자예요. 크기와 개수는 사진과 다를 수 있어요.'),make('p','한 알씩 감싸 냉장 보관해 주세요. 파손 시 상자와 상품을 보관하고 배송조회에서 사진과 함께 검토를 요청해 주세요.'));row.append(d);
+      }
       if(o.available){
         const b=make('button','1박스 주문하기','primary');b.setAttribute('aria-label',o.item+' '+o.spec+' 1박스 주문하기');b.type='button';b.dataset.sku=o.sku;b.onclick=()=>choose(o);row.append(b);
       }else row.append(make('p',o.enabled?'현재 주문 가능 수량 없음':'택배 접수 준비 중','parcel-off'));
@@ -57,7 +60,7 @@
     busy=true;check();$('offer').hidden=true;show('서버에서 접수를 확인하고 있어요.');
     for (const i of $('order').querySelectorAll('input'))i.disabled=true;
     try{
-      const res=await sbRpc('retail_parcel_request_v4',{...data,p_request:pending.id},9000);
+      const res=await window.ParcelCheckout.submit({...data,p_request:pending.id});
       if(res?.ok&&/^[a-f0-9-]{36}$/i.test(res.id)&&Number(res.total)===active.total){
         const request=pending.id;
         finished=true;pending=null;$('offer').hidden=true;$('offer').replaceChildren();$('order').reset();$('order').hidden=true;
@@ -70,6 +73,7 @@
       }
       if(res?.code){pending=null;}
       if(['closed','stock','changed','review'].includes(res?.code)){active.available=false;$('order').hidden=true;for(const b of $('offer').querySelectorAll('button'))if(b.dataset.sku===active.sku)b.disabled=true;}
+      if(res?.code==='waiting')$('queue6').scrollIntoView({block:'center'});
       show(msg[res?.code]||'접수 여부를 확인하지 못했어요. 같은 화면에서 다시 눌러 주세요.');
     }catch{show('접수 여부를 확인하지 못했어요. 같은 화면에서 다시 눌러 주세요.');}
     finally{busy=false;$('offer').hidden=finished||!!pending;for(const i of $('order').querySelectorAll('input'))i.disabled=!!pending;$('submit').textContent=pending?'같은 주문 접수 여부 재확인':'택배 주문 접수';check();}

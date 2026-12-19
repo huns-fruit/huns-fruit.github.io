@@ -1,4 +1,5 @@
 import {css,packSlip} from './parcel-pack.mjs?v=20261211-parcel-v1';
+import {updateDesk} from './parcel-ops.mjs?v=20261220-open6';
 const $=id=>document.getElementById(id);
 
 const labels={ready:'입금 확인 · 포장 준비',cancel:'접수 취소 · 재고 복원',refund:'카드 전액 취소 및 재고 복원',delivered:'실제 배송 완료'};
@@ -70,8 +71,8 @@ function shippingControls(o,row,controls,add){
 async function showList(){
   try{
     const x=await api('list');
-    if(!x?.ok){owner=false;$('orders').hidden=$('settings').hidden=true;say('기존 사장님 페이지에서 로그인해 주세요.');return;}
-    owner=x.owner===true;
+    if(!x?.ok){owner=false;updateDesk(false);$('orders').hidden=$('settings').hidden=true;say('기존 사장님 페이지에서 로그인해 주세요.');return;}
+    owner=x.owner===true;updateDesk(owner);
     $('orders').hidden=false;$('settings').hidden=!owner;
     $('switch-label').textContent=x.enabled?'택배 접수 중':'전체 접수 잠금 · 상품을 저장해도 주문은 열리지 않습니다.';
     if(owner)drawGoods(x.goods);

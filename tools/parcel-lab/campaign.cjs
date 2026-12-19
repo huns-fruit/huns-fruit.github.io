@@ -90,6 +90,9 @@ async function screens(db,api,rpc,waiting,owner,stage){
   await ctx.route('**/*',route=>{
    const url=new URL(route.request().url()),f=url.pathname.slice(1);
    if(url.origin!=='https://campaign.test'||route.request().method()!=='GET')return route.abort();
+   // This historical fixture exercises v4. The production bridge has its own release-ui test.
+   if(f==='js/parcel-ops.mjs')return route.fulfill({contentType:'application/javascript',body:'export function updateDesk(){}'});
+   if(f==='js/parcel-checkout.js')return route.fulfill({contentType:'application/javascript',body:"window.ParcelCheckout={list:()=>sbRpc('retail_parcel_catalog_v4',{}),submit:p=>sbRpc('retail_parcel_request_v4',p)}"});
    if(f==='js/core.js')return route.fulfill({contentType:'application/javascript',body:"var sbRpc=window.localRPC,authReadSession=()=>({}),authExpired=()=>false,sbSetToken=()=>{},BANK={bank:'모의',no:'시험',holder:'시험'};"});
    if(f==='landing.js')return route.fulfill({path:__dirname+'/landing.js',contentType:'application/javascript'});
    if(['parcel','parcel-admin'].includes(f)){

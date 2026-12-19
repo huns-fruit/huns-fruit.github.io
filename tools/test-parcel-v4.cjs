@@ -132,6 +132,9 @@ async function ui(){
      for(const op of ['claim','paid'])assert((await one('parcel_payment_server_v4($1,$2,$3,$4,$5)',op,d.id,d.key,d.total,d.request)).ok);
      return route.fulfill({json:{ok:true,state:'paid'}});
    }
+   // This historical fixture exercises v4. The production bridge has its own release-ui test.
+   if(path==='js/parcel-ops.mjs')return route.fulfill({contentType:'application/javascript',body:'export function updateDesk(){}'});
+   if(path==='js/parcel-checkout.js')return route.fulfill({contentType:'application/javascript',body:"window.ParcelCheckout={list:()=>sbRpc('retail_parcel_catalog_v4',{}),submit:p=>sbRpc('retail_parcel_request_v4',p)}"});
    if(path==='js/core.js')return route.fulfill({contentType:'application/javascript',body:"var SB_URL=location.origin,sbHead=()=>({'Content-Type':'application/json'}),sbRpc=window.localRPC,authReadSession=()=>({}),authExpired=()=>false,sbSetToken=()=>{},BANK={bank:'시험',no:'가상',holder:'테스트'};"});
    if(!/^(parcel(-admin)?\.html|css\/parcel\.css|js\/parcel-[a-z]+\.m?js)$/.test(path))return route.abort();
    return route.fulfill({path,contentType:path.endsWith('js')?'application/javascript':path.endsWith('css')?'text/css':'text/html; charset=utf-8'});

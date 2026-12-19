@@ -24,7 +24,10 @@ async function main(){
      if(f.endsWith('parcel_fuji'))sql=sql.replaceAll('now()',"(timestamptz '2026-12-21 10:00+09')");
      await db.query(sql);
    }
-   await require('./suite.cjs')(db);
+   if(process.argv.includes('--release')){
+    await db.query(file('20261219162000_parcel_checkout_v6'));
+    await require('./release.cjs')(db);
+   }else await require('./suite.cjs')(db);
  }finally{await db.end();cmd('pg_ctl',['-D',data,'-m','fast','-w','stop']);}
 }
 main().catch(e=>{console.error(e.message,e.stack?.slice(0,700));process.exitCode=1});
