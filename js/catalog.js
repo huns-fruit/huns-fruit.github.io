@@ -677,7 +677,7 @@ PRODUCTS.forEach(function(p){
   if (p.id === "spinach") p.price = 3000;
 });
 PRODUCTS.splice(PRODUCTS.findIndex(function(p){return p.id === "strawberry-schi-1kg";}),0,
-  P({id:"strawberry-schi-34-1kg-1208",name:"일반 스치 딸기 3~4번",unit:"1kg",price:9900,cats:["fruit"],img:"strawberry",origin:"국내산",tags:["딸기","스치"]}),
+  P({id:"strawberry-schi-34-1kg-1208",name:"일반 스치 딸기 3~4번",unit:"1kg",price:12800,cats:["fruit"],img:"strawberry",origin:"국내산",tags:["딸기","스치"]}),
   P({id:"strawberry-schi-2-1kg-1208",name:"일반 스치 딸기 2번",unit:"1kg",price:13800,cats:["fruit"],img:"strawberry",origin:"국내산",tags:["딸기","스치"]})
 );
 PRODUCTS.splice(PRODUCTS.findIndex(function(p){return p.id === "sangchu-2kg-1202";})+1,0,
