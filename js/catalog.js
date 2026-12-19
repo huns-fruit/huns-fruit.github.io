@@ -2,6 +2,7 @@
    사진은 assets/img/*.webp 파일. HTML 안에 base64 로 넣지 않습니다. */
 /* 상품 사진 — 단일 HTML 안 base64(471KB)였던 35장을 파일로 분리 (lazy loading 실제 동작) */
 var IMG = {
+  namhaecho: "assets/img/namhaecho-1219.jpg",
   cherryTomato1208: "assets/img/cherry-tomato-2kg-1208.webp",
   strawberry: "assets/img/strawberry.webp?v=20261125-sale1",
   tangerine: "assets/img/tangerine.webp?v=20261125-sale1",
@@ -259,6 +260,7 @@ var PRODUCTS = [
      badges:[["특가","hot"]], origin:"국내산", desc:"새콤한 그린키위 20알", price:8000, tags:["키위"]}),
   P({id:"danhobak", name:"단호박", unit:"1통", cats:["deal","veg"],
      badges:[["특가","hot"]], origin:"국내산", price:2000, tags:["호박 단호박"]}),
+  P({id:"namhaecho-1219", name:"남해초", unit:"1단", cats:["veg"], img:"namhaecho", price:1500, tags:["남해초","시금치"]}),
   P({id:"aehobak", name:"애호박", unit:"1개", cats:["veg"], img:"aehobak", badges:[], origin:"국내산", desc:"1개", price:1500, tags:["호박"]}),
   P({id:"egg-king", name:"판없는 왕란", unit:"1판 (30구)", cats:["egg","deal"], img:"egg", grade:"home",
      badges:[["특가","hot"]], origin:"국내산", desc:"판 없이 알만 담은 왕란 30구", price:6000, tags:["계란 달걀 왕란"],

@@ -1,0 +1,27 @@
+-- 단구점 남해초 1단. 품절된 일반 시금치와 별도 상품으로 관리한다.
+DO $namhaecho$
+DECLARE
+  doc jsonb;
+  rates jsonb;
+  item_id constant text := 'namhaecho-1219';
+  new_rate constant jsonb := '{"price":1500}'::jsonb;
+BEGIN
+  SELECT value INTO STRICT doc FROM public.app_state WHERE key='retail_catalog' FOR UPDATE;
+  SELECT products INTO STRICT rates FROM retail_private.price_catalog
+    WHERE singleton AND price_revision='20261129-retail2' FOR UPDATE;
+  IF jsonb_typeof(rates) IS DISTINCT FROM 'object'
+    OR jsonb_typeof(doc->'items') IS DISTINCT FROM 'object'
+    OR (doc->'items') ? item_id THEN
+    RAISE EXCEPTION 'Check retail catalog before adding namhaecho';
+  END IF;
+  IF rates ? item_id THEN
+    IF rates->item_id IS DISTINCT FROM new_rate THEN
+      RAISE EXCEPTION 'Conflicting namhaecho rate';
+    END IF;
+  ELSE
+    UPDATE retail_private.price_catalog
+    SET products=jsonb_set(rates,ARRAY[item_id],new_rate,true)
+    WHERE singleton AND price_revision='20261129-retail2';
+  END IF;
+END;
+$namhaecho$;
