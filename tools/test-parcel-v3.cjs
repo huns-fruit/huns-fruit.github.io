@@ -49,46 +49,7 @@ console.log('PASS DB: locks, access, duplicate, prices, free shipping, stock, st
 }
 test().then(async()=>{if(process.argv.includes('--ui'))await ui()}).catch(e=>{console.error(e.message,e.where||'',e.stack.split('\n').slice(1,4));process.exitCode=1}).finally(()=>db.close());
 
+// The shared parcel pages now use v4. Run the current offline UI suite.
 async function ui(){
- const {chromium}=require('playwright');
- const b=await chromium.launch({channel:'chrome',headless:true});
- try{
- const ctx=await b.newContext({viewport:{width:375,height:810},serviceWorkers:'block'});
- let timeout=true;
- await ctx.exposeFunction('localRPC',async(f,p)=>{
-   if(f==='retail_parcel_staff_v3')return api(p.p_action,p.p_id,p.p_data);
-   if(f==='retail_parcel_catalog_v3')return catalog();
-   if(f!=='retail_parcel_request_v3')throw Error('Unexpected RPC');
-   const r=await one('retail_parcel_request_v3($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',p.p_sku,p.p_request,p.p_version,p.p_name,p.p_phone,p.p_postal,p.p_address,p.p_mainland,p.p_consented,p.p_total);
-   if(timeout){timeout=false;throw Error('mock timeout')}
-   return r;
- });
- await ctx.route('**/*',route=>{
-   let url=new URL(route.request().url()),path=url.pathname.slice(1);
-   if(url.origin!=='https://parcel.test')return route.abort();
-   if(path==='js/core.js')return route.fulfill({contentType:'application/javascript',body:"var sbRpc=window.localRPC,authReadSession=()=>({}),authExpired=()=>false,sbSetToken=()=>{},BANK={bank:'시험',no:'가상',holder:'테스트'};"});
-   if(!/^(parcel(-admin)?\.html|css\/parcel\.css|js\/parcel-[a-z]+\.m?js)$/.test(path))return route.abort();
-   return route.fulfill({path,contentType:path.endsWith('js')?'application/javascript':path.endsWith('css')?'text/css':'text/html; charset=utf-8'});
- });
- const a=await ctx.newPage(),c=await ctx.newPage();let errors=[];
- for(let p of [a,c]){p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(3500);p.on('dialog',d=>d.accept())}
- await db.exec('update hoonie_parcel_private.gate_v3 set enabled=false');
- await a.goto('https://parcel.test/parcel-admin.html');await a.click('#add');
- for(const [id,v] of Object.entries({item:'테스트 배',spec:'3kg · 국내산',price:'12900',stock:'3',freight:'4000'}))await a.fill('#'+id,v);
- await a.check('#enabled');await a.click('#edit button.primary');await a.waitForSelector('#goods .row');
- assert((await a.innerText('#goods')).includes('16,900원'));
- await c.goto('https://parcel.test/parcel.html');await c.waitForSelector('text=지금은 택배 주문을 받지 않아요.');assert(await c.isHidden('#order'));
- await a.click('#goods button:text("수정")');await a.check('#free');await a.click('#edit button.primary');await a.waitForSelector('#goods :text("무료배송")');
- await db.exec('update hoonie_parcel_private.gate_v3 set enabled=true');
- await c.reload();await c.click('#offer button');assert.equal(await c.innerText('#total'),'12,900원');
- for(const [k,v] of Object.entries({name:'시험',phone:'01000000003',postal:'12345',addr:'가상시 시험로 123'}))await c.fill('#'+k,v);
- await c.check('#mainland');await c.check('#agree');await c.click('#submit');await c.waitForSelector('text=같은 주문 접수 여부 재확인');await c.click('#submit');await c.waitForSelector('#bankInfo:visible');
- assert.equal(await c.locator('#offer button').count(),0);assert.equal((await goods())[0].stock,2);
- await a.click('#reload');await a.click('#rows button:text("입금 확인")');await a.click('#rows button:text("포장표 보기")');await a.waitForSelector('.pack-slip');
- assert((await a.innerText('.pack-slip')).includes('테스트 배'));await a.click('#preview button:text("주문 목록")');
- await a.click('#rows button:text("환불 확인 후 취소")');await a.waitForSelector('#goods :text("재고 3박스")');
- await a.click('#goods button:text("삭제")');await a.waitForSelector('#goods :text("등록된 택배 상품이 없습니다.")');
- for(let p of [a,c])assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
- assert.deepEqual(errors,[]);console.log('PASS mobile UI: locked, edit, free, retry, slip, cancel, restore, delete');
- }finally{await b.close()}
+  require("node:child_process").execFileSync(process.execPath,["tools/test-parcel-v4.cjs","--ui"],{stdio:"inherit"});
 }

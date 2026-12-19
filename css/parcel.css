@@ -15,3 +15,11 @@
 .parcel-sku{overflow-wrap:anywhere}.parcel-sku .p-total{flex:none}
 #notice{position:sticky;top:4px;z-index:1}
 @media(max-width:400px){.parcel-sku .headerrow{display:block}.parcel-sku .p-total{text-align:left}}
+#lookup summary{cursor:pointer;font-size:17px;font-weight:800}
+#track,.shipment,.waybill,#tracking{margin-top:12px}
+.shipment{display:grid;gap:7px;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+.shipment select{border:1px solid #bbcbbf;border-radius:7px;background:white;font:inherit;min-width:0}
+.shipment input{margin:0;min-width:0}.shipment button{grid-column:1/-1}
+#receiptId,.row-id,.waybill{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.waybill b{display:block;margin-bottom:7px}.waybill a{margin-left:10px;font-size:14px}
+#retryCard{margin-bottom:14px}

@@ -1,10 +1,10 @@
 import {css,packSlip} from './parcel-pack.mjs?v=20261211-parcel-v1';
 const $=id=>document.getElementById(id);
-const statusText={received:'입금 확인 대기',packing:'포장 준비',sent:'발송 완료',canceled:'접수 취소'};
-const labels={ready:'입금 확인 · 포장 준비',cancel:'접수 취소 · 재고 복원',sent:'택배사 접수 완료'};
+
+const labels={ready:'입금 확인 · 포장 준비',cancel:'접수 취소 · 재고 복원',refund:'카드 전액 취소 및 재고 복원',delivered:'실제 배송 완료'};
 let owner=false,working=false;
 const say=m=>{$('notice').textContent=m;$('notice').hidden=!m;};
-const api=(p_action,p_id=null,p_data={})=>sbRpc('retail_parcel_staff_v3',{p_action,p_id,p_data},8500);
+const api=(p_action,p_id=null,p_data={})=>sbRpc('retail_parcel_staff_v4',{p_action,p_id,p_data},8500);
 const make=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e;};
 function closeSlip(){$('preview').hidden=true;$('preview').replaceChildren();$('desk').hidden=false;}
 async function action(k,id,details,order){
@@ -13,7 +13,8 @@ async function action(k,id,details,order){
   if(labels[k]&&!window.confirm(order.item+' · '+order.spec+' · '+order.name+'\n'+(refunded?'자동 환불되지 않습니다. 직접 환불을 완료했고 취소 및 재고 복원을 진행할까요?':labels[k]+'로 표시할까요?')))return;
   working=true;
   try{
-    const r=await api(k,id,{refund_checked:refunded});
+    const r=['refund','review'].includes(k)?await window.ParcelTools.payment({action:k,id}):
+      await api(k,id,{refund_checked:refunded,previous:order.waybill,previous_carrier:order.carrier});
     if(!r?.ok)throw Error(r?.code||'error');
     if(k==='contact'){details.textContent='연락처 '+r.phone;return;}
     if(k==='slip'){
@@ -29,6 +30,43 @@ async function action(k,id,details,order){
   }catch(e){say(e.message==='not_ready'?'입금 확인 뒤 포장표를 열 수 있어요.':'처리하지 못했어요. 주문 상태를 새로고침해 주세요.');}
   finally{working=false;}
 }
+function shippingControls(o,row,controls,add){
+  const {carriers,tracking}=window.ParcelTools;
+  if(o.waybill)row.append(tracking(o));
+  if(o.status==='packing'&&['paid','bank'].includes(o.payment))add('slip','포장표 보기');
+  if(!owner)return;
+  if(['received','packing'].includes(o.status))add('contact','연락처 확인');
+  if(o.payment==='bank'&&o.status==='received'){add('ready',labels.ready);add('cancel',labels.cancel);}
+  if(['confirming','refunding'].includes(o.payment))add('review','결제 상태 재조회');
+  if(o.payment==='refunding')add('refund','카드 취소 재시도');
+  if(o.status==='packing'&&o.payment==='paid')add('refund','카드 전액 취소');
+  if(o.status==='packing'&&o.payment==='bank')add('cancel','환불 확인 후 취소');
+  if(o.delivered_at||!['packing','sent'].includes(o.status)||!['paid','bank'].includes(o.payment))return;
+  const form=make('form','','shipment'),carrier=make('select'),num=make('input');
+  carrier.setAttribute('aria-label','택배사');carrier.required=true;
+  carrier.add(new Option('택배사 선택',''));
+  for(const [id,[label]] of Object.entries(carriers))carrier.add(new Option(label,id));
+  carrier.value=o.carrier||'logen';
+  num.value=o.waybill||'';num.placeholder='운송장 번호';num.inputMode='numeric';num.required=true;num.maxLength=20;
+  num.setAttribute('aria-label','운송장 번호');
+  const b=make('button',o.status==='sent'?'송장 수정':'송장 등록 및 발송 완료','minor');
+  form.append(carrier,num,b);row.append(form);
+  form.onsubmit=async e=>{
+    e.preventDefault();if(working)return;
+    const waybill=num.value.replace(/[ -]/g,'');
+    if(!/^[0-9]{9,14}$/.test(waybill)||(carrier.value==='logen'&&waybill.length!==11)||(carrier.value==='post'&&waybill.length!==13)){
+      say('송장번호를 다시 확인하세요. 로젠은 11자리, 우체국은 13자리입니다.');return;
+    }
+    if(!confirm(o.name+' · '+o.item+' · '+o.spec+'\n'+carriers[carrier.value][0]+' '+waybill+'\n실제 택배사에 접수한 송장인가요?'))return;
+    working=true;
+    try{
+      const r=await api(o.status==='sent'?'correct':'sent',o.id,{carrier:carrier.value,waybill,previous:o.waybill,previous_carrier:o.carrier});
+      if(r?.ok)await showList();else say(r?.code==='used'?'이미 등록한 운송장입니다.':'주문 상태와 송장번호를 확인하세요.');
+    }catch{say('새로고침 후 송장 등록 결과를 확인하세요.');}
+    finally{working=false;}
+  };
+  if(o.status==='sent')add('delivered','배송 완료 확인');
+}
 async function showList(){
   try{
     const x=await api('list');
@@ -42,11 +80,10 @@ async function showList(){
     for(const o of x.orders){
       const row=make('article','','row'), item=make('div',o.item+' · '+o.spec+' × 1박스 · '+cost(o));
       const time=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'short',timeStyle:'short'}).format(new Date(o.at));
-      row.append(make('small',o.id.slice(0,8).toUpperCase()+' · '+time,'row-id'),make('b',o.name+' · '+(statusText[o.status]||'확인 필요')),item);
+      row.append(make('small',o.id+' · '+time,'row-id'),make('b',o.name+' · '+window.ParcelTools.status(o)),item);
       const controls=make('div','','controls'), details=make('div','','detail');
       const add=(k,label)=>{const b=make('button',label,'minor');b.type='button';b.onclick=()=>action(k,o.id,details,o);controls.append(b);};
-      if(owner&&o.status==='received'){add('contact','연락처 확인');add('ready',labels.ready);add('cancel',labels.cancel);}
-      if(o.status==='packing'){add('slip','포장표 보기');if(owner){add('contact','연락처 확인');add('cancel','환불 확인 후 취소');add('sent',labels.sent);}}
+      shippingControls(o,row,controls,add);
       row.append(controls,details);$('rows').append(row);
     }
     say('');
