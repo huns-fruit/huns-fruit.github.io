@@ -17,6 +17,16 @@ create table hoonie_parcel_private.settings(id boolean,enabled boolean);insert i
 create table hoonie_parcel_private.orders(status text);
 create function hoonie_parcel_private.maintenance_v1() returns boolean language sql as 'select false';`);
 await db.exec(sql);await db.exec(fs.readFileSync('supabase/migrations/20261219113000_parcel_card_tracking.sql','utf8'));
+await db.exec(`create schema cron; create schema net;
+create function cron.schedule(text,text,text) returns int language sql as 'select 1';
+create table queue(body jsonb);
+create function net.http_post(url text,body jsonb,timeout_milliseconds int) returns bigint language sql as
+$$insert into public.queue values($2) returning 1::bigint$$;`);
+await db.exec(fs.readFileSync('supabase/migrations/20261219115500_parcel_check.sql','utf8'));
+const listeners={},entry={},ctx={window:{addEventListener(){}},document:{getElementById:()=>entry,addEventListener:(k,f)=>listeners[k]=f},
+ sbRpc:name=>{assert.equal(name,'retail_parcel_catalog_v4');return catalog()}};
+require('node:vm').runInNewContext(fs.readFileSync('js/parcel.js','utf8'),ctx);
+await listeners.visibilitychange();assert(entry.hidden);
 const {handler}=await import('../supabase/functions/parcel-payment/handler.mjs');
 const product={item:'시험 사과',spec:'3kg',price:12800,freight:4500,stock:5,enabled:true};
 assert((await api('save',null,product)).ok);const [g]=await goods();
@@ -24,7 +34,7 @@ let orderKey=crypto.randomUUID(),paid=0,refunds=0,lost=false,seen;
 const h=handler(k=>k==='SUPABASE_URL'?'https://mock.test':'test',async(url,opt)=>{
  let body=opt.body?JSON.parse(opt.body):{};
  if(url.startsWith('https://mock.test/')){
-  let r=url.endsWith('staff_v4')?await api(body.p_action,body.p_id,body.p_data):
+  let r=url.endsWith('ticket_v5')?await one('parcel_consume_ticket_v5($1,$2)',body.p_id,body.p_ticket):url.endsWith('staff_v4')?await api(body.p_action,body.p_id,body.p_data):
     await one('parcel_payment_server_v4($1,$2,$3,$4,$5)',body.p_action,body.p_id,body.p_key,body.p_amount,body.p_request);
   return Response.json(r);
  }
@@ -38,6 +48,7 @@ const call=async data=>(await h(new Request('https://edge.test/',{method:'POST',
 assert.equal((await req(g)).code,'closed');assert.equal((await catalog()).card,false);
 await db.exec('update hoonie_parcel_private.gate_v3 set enabled=true');assert.equal((await req(g)).code,'closed');
 await db.exec('update hoonie_parcel_private.gate_v3 set card_enabled=true');
+await listeners.visibilitychange();assert(!entry.hidden);
 let r=await req(g,orderKey);assert(r.card);const id=r.id;
 let confirm={action:'confirm',request:orderKey,id,total:17300,key:'mock_payment'};
 assert(!(await call({...confirm,total:1})).ok);assert(!(await call({...confirm,request:crypto.randomUUID()})).ok);
@@ -62,7 +73,37 @@ assert((await track('01000000000')).delivered_at);
 let abandon=crypto.randomUUID(),third=await req(g,abandon,17300,'01000000003');
 assert((await call({action:'abandon',id:third.id,request:abandon})).ok);assert.equal((await goods())[0].stock,4);
 await req(g,crypto.randomUUID(),17300,'01000000004');await db.exec("update hoonie_parcel_private.orders_v3 set created_at=now()-interval '16 minutes' where pay_state='reserved'");
-assert.equal((await goods())[0].stock,4);
+const tick=()=>one('hoonie_parcel_private.parcel_tick_v5()');
+const age=()=>db.exec("update hoonie_parcel_private.orders_v3 set created_at=now()-interval '16 minutes' where pay_state='reserved'");
+const stock=()=>one('(select stock from hoonie_parcel_private.goods_v3)');
+await tick();assert.equal(await stock(),4);
+const stale=await req(g,crypto.randomUUID(),17300,'01000000006');await age();
+assert.equal((await one("retail_parcel_track_v4($1,'01000000006')",stale.id)).payment,'void');
+assert.equal(await stock(),4);await tick();assert.equal(await stock(),4);
+assert.equal(await one('(select count(*)::int from queue)'),0);
+const dispatch=async()=>{
+ await db.exec("update hoonie_parcel_private.orders_v3 set due_at=now() where pay_state in ('confirming','refunding')");
+ await tick();return (await db.query('delete from queue returning body')).rows[0].body;
+};
+await db.exec("update hoonie_parcel_private.orders_v3 set created_at=created_at-interval '2 minutes'");
+for(const [i,status] of ['DONE','EXPIRED'].entries()){
+ const k=crypto.randomUUID(),o=await req(g,k,17300,'0100000001'+i);
+ assert(o.card,JSON.stringify(o));
+ assert.equal((await call({...confirm,id:o.id,request:k,key:'test'+i})).code,'review');
+ assert.equal((await api('list')).pending.length,1);
+ await db.exec("set test.role='staff'");assert.equal((await api('list')).pending.length,0);
+ await db.exec("set test.role='admin'");
+ const ticket=await dispatch(),p=paid;
+ assert.equal((await call({...ticket,ticket:k})).code,'denied');
+ const success=seen;seen=null;assert.equal((await call(ticket)).code,'review');
+ assert.equal((await call(ticket)).code,'denied');
+ assert.equal(await stock(),3-i);
+ seen={...success,status};assert((await call(await dispatch())).ok);
+ assert.equal(paid,p);assert.equal((await api('list')).pending.length,0);
+ assert.equal(await stock(),3);
+}
+assert.equal(refunds,1);
+console.log('PASS homepage, scheduled/lookup expiry, idle, admin queue, ticket, outage, paid and failed reconciliation');
 console.log('PASS lock, amount, owner, duplicate, refund, lost response, shipment, lookup, correction, delivered, abandon, expiry');
 await db.exec("truncate hoonie_parcel_private.orders_v3,hoonie_parcel_private.goods_v3");
 }

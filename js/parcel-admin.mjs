@@ -76,6 +76,20 @@ async function showList(){
     $('switch-label').textContent=x.enabled?'택배 접수 중':'전체 접수 잠금 · 상품을 저장해도 주문은 열리지 않습니다.';
     if(owner)drawGoods(x.goods);
     $('rows').replaceChildren();
+    if(owner&&x.pending?.length){
+      $('rows').append(make('h3','카드 확인 필요 · '+x.pending.length+'건'),
+        make('p','토스에서 아래 주문번호와 금액을 대조하세요. 결과가 확정될 때까지 발송과 재고 복원을 보류합니다.'));
+      for(const p of x.pending){
+        const row=make('article','','row'), details=make('div','','detail');
+        const button=make('button','결제 상태 재조회','minor');
+        button.type='button';button.onclick=()=>action('review',p.id,details,p);
+        row.append(make('b',p.item+' · '+p.spec+' · '+won(p.total)+' · '+(p.payment==='refunding'?'환불 확인 중':'승인 확인 중')),
+          make('small','parcel_'+p.id,'row-id'),
+          make('p','자동 조회 요청 '+p.attempts+'회'+(p.attempts>=3?' · 토스 내역 직접 확인 필요':'')),button,details);
+        $('rows').append(row);
+      }
+      $('rows').append(make('h3','최근 주문'));
+    }
     if(!x.orders.length)$('rows').append(make('p','현재 표시할 택배 주문이 없어요.'));
     for(const o of x.orders){
       const row=make('article','','row'), item=make('div',o.item+' · '+o.spec+' × 1박스 · '+cost(o));
