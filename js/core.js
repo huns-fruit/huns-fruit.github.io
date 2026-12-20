@@ -192,7 +192,13 @@ function $$(sel, root){ return Array.prototype.slice.call((root || document).que
 function money(n){ return Number(n).toLocaleString("ko-KR"); }
 function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 function byId(id){ for (var i=0;i<PRODUCTS.length;i++){ if (PRODUCTS[i].id===id) return PRODUCTS[i]; } return null; }
-function thumb(p){ if (!IMG[p.img]) return ""; return '<img src="' + IMG[p.img] + '" alt="' + esc(p.name) + '" loading="lazy" decoding="async">'; }
+function thumb(p){
+  if (!IMG[p.img]) return "";
+  var example = p.img.indexOf("ai-") === 0;
+  var alt = esc(p.name) + (example ? " (AI 예시)" : "");
+  var img = '<img src="' + IMG[p.img] + '" alt="' + alt + '" loading="lazy" decoding="async">';
+  return example ? '<span class="example-photo">' + img + '</span>' : img;
+}
 function toast(msg){
   var t = $("#toast");
   t.textContent = msg;

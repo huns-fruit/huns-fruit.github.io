@@ -3129,20 +3129,31 @@ function init(){
   }, 30000);
 }
 
-/* Customer menu: put the owner's featured fruit immediately after strawberries. */
+/* 단구점 고객 진열. 대표 상품 다음에는 같은 종류와 규격을 모아 보여 준다. */
 (function(){
-  var ids = ["persimmon-fuyu-3rows-1207","tomato-event-5kg-34-1207","shine-normal-2kg-3-1206","shine-normal-4kg-6-1206"];
-  var featured = ids.map(byId).filter(Boolean);
-  // 전체·과일·행사에서 같은 순서를 쓰되 각 목록의 판매 조건은 그대로 적용한다.
   var top = [
     "strawberry-schi-45-1220", "strawberry-schi-500-1220", "strawberry-nonsan-35-1220",
     "redhyang-3kg-11-1209", "gyeongsan-fuji-3kg-1219", "yanggu-apple-2kg-1216"
   ];
-  var other = PRODUCTS.filter(function(p){ return top.indexOf(p.id) < 0 && ids.indexOf(p.id) < 0; });
-  var idx = other.findIndex(function(p){ return retailFruitGroup(p) !== 0; });
-  if (idx < 0) idx = other.length;
-  var pinned = top.map(byId).filter(Boolean);
-  PRODUCTS = pinned.concat(other.slice(0, idx), featured, other.slice(idx));
+  function rank(p){
+    var i = top.indexOf(p.id);
+    if (i >= 0) return i;
+    var name = p.name;
+    if (!p.cats.includes("fruit") && !/자몽|용과/.test(name)) return 100;
+    if (/딸기|킹스베리/.test(name)) return 10;
+    if (/귤|한라봉|레드향|천혜향|황금향|홍매향/.test(name)) return 20;
+    if (/사과/.test(name)) return 30;
+    if (/신고배|추황배/.test(name)) return 31;
+    var imports = [/체리/,/바나나/,/아보카도/,/파인애플/,/망고/,/용과/,/레몬/,/오렌지/,/자몽/,/석류/];
+    var kind = imports.findIndex(function(re){return re.test(name);});
+    if (kind >= 0) return 40 + kind;
+    if (/칠레|페루|미국|베트남|필리핀|수입/.test(p.origin || "")) return 50;
+    if (/단감|반시|대봉감|감말랭이/.test(name)) return 60;
+    if (/샤인|포도/.test(name)) return 61;
+    if (/키위|참다래/.test(name)) return 62;
+    return 70;
+  }
+  PRODUCTS.sort(function(a,b){return rank(a)-rank(b);});
 })();
 
 init();

@@ -1354,3 +1354,52 @@ PRODUCTS.find(function(p){return p.id==="shine-normal-2kg-3-1206";}).price = 128
     berry("blueberry-chile-14-1220","블루베리 14mm","1팩",4500,"칠레산")
   ]);
 })();
+
+// 매장 사진이 없는 상품에만 예시를 사용한다. 규격별 가격과 판매 조건은 유지한다.
+(function(){
+  var examples = [
+    ["redhyang", "redhyang-3kg-11-1209"],
+    ["cherry", "cherry-chile-1pack-1215"],
+    ["hallabong", "hallabong-3kg-8-1209"],
+    ["lemon", "lemon-115"],
+    ["avocado", "avocado-chile-18-1217 avocado-chile-1-1209"],
+    ["pear", "pear-chuhwang-1218 pear-singo-bag-1218"],
+    ["grapefruit", "cafe-grapefruit-case-1211"],
+    ["dragonfruit", "cafe-white-dragonfruit-case-1211 dragonfruit-white-single-1214"],
+    ["cabbage", "cabbage-yang-1"],
+    ["squash", "danhobak"],
+    ["napa", "napa-mini"],
+    ["enoki", "enoki-3"],
+    ["king-oyster", "king-oyster"],
+    ["oyster", "oyster-mushroom"],
+    ["paprika", "paprika"],
+    ["seaweed", "seaweed-stem"],
+    ["tofu", "gangneung-tofu-850g gangneung-tofu-domestic-300g gangneung-chodang-tofu-550g haechunsu-tofu-1kg gangneung-simhae-tofu-900g gangneung-simhae-tofu-550g gangneung-tofu-300g haechunsu-tofu-3kg"],
+    ["soft-tofu", "gangneung-soft-tofu-350g gangneung-chodang-soft-tofu-400g"],
+    ["muk", "dotori-muk-400g"],
+    ["sprouts", "kong-sari-sprouts-600g chamsari-sprouts-300g chamsari-domestic-sprouts-300g seasoned-soup-sprouts-340g sprouts-curly-case-1204 sprouts-straight-case-1204"],
+    ["mung", "chamsari-mung-sprouts-400g mung-sprouts-4kg-1204"],
+    ["bell-green", "green-bell-pepper-1kg-1204"],
+    ["bell-red", "paprika-red-1kg-1204 paprika-red-case-1204"],
+    ["bell-yellow", "paprika-yellow-1kg-1204 paprika-yellow-case-1204"],
+    ["garlic", "peeled-garlic-1kg-1204"],
+    ["bokchoy", "bokchoy-case-1204 bokchoy-bag-1217"],
+    ["red-cabbage", "red-cabbage-case-1204"],
+    ["yam", "yam-long-10kg-upper-1210"],
+    ["sweet-potato", "chungju-honey-5kg-1216"],
+    ["cucumber", "cucumber-2-1217"],
+    ["hongmaehyang", "hongmaehyang-pack"],
+    ["iceberg", "lettuce-case-1204"]
+  ];
+  var byProduct = Object.create(null);
+  examples.forEach(function(entry){
+    var key = "ai-" + entry[0];
+    IMG[key] = "assets/img/examples-1221/" + entry[0] + ".webp";
+    entry[1].split(" ").forEach(function(id){byProduct[id] = key;});
+  });
+  PRODUCTS.forEach(function(p){
+    if (IMG[p.img]) return;
+    if (p.id === "tangerine-haetbit-s-5kg-1215") p.img = "tangerine";
+    else if (byProduct[p.id]) p.img = byProduct[p.id];
+  });
+})();
