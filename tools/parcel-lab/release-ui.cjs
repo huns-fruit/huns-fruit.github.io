@@ -46,7 +46,12 @@ module.exports=async({db,buyer,owner,staff,rpc})=>{
    })});
   });
   const link='https://parcel.test/parcel.html?product=gyeongsan-fuji-3kg&utm_source=threads';
-  await c.goto(link);await c.click('#offer button');await c.waitForSelector('#ship6:visible');
+  await c.goto(link);
+  assert.equal(await c.innerText('h1'),'가정용 경산 부사사과 3kg');
+  assert.equal(await c.innerText('#offer .fuji h2'),'가정용 경산 부사사과');
+  assert.match(await c.innerText('#offer'),/크기와 개수는 사진과 다를 수 있어요/);
+  await c.click('#offer button');await c.waitForSelector('#ship6:visible');
+  assert.match(await c.innerText('#selItem'),/^가정용 경산 부사사과 · 3kg/);
   for(const [k,v] of Object.entries({name:'모의',phone:'01000000040',postal:'63001',addr:'제주시 시험로 20'}))await c.fill('#'+k,v);
   await c.check('#mainland');await c.check('#agree');await c.check('#byCard');await c.click('#submit');
   await c.waitForSelector('#reply:text("주소가 정확한지")');assert.equal(approvals,0);

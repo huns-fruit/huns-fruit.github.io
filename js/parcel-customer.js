@@ -2,6 +2,7 @@
   const $=x=>document.getElementById(x);
   const list=()=>window.ParcelCheckout.list();
   if(!$('order'))return;
+  const {displayName}=window.ParcelCheckout;
   let active=null,busy=false,finished=false,pending=null;
   const won=n=>Number(n).toLocaleString('ko-KR')+'원';
   const make=(tag,s,cls)=>{const e=document.createElement(tag);e.textContent=s;if(cls)e.className=cls;return e;};
@@ -11,7 +12,7 @@
   function choose(o){
     if(!o.available||busy||finished||pending)return;
     active=o;
-    $('selItem').textContent=o.item+' · '+o.spec+' · 1박스';
+    $('selItem').textContent=displayName(o)+' · '+o.spec+' · 1박스';
     for(const k of ['price','freight','total'])$(k).textContent=k==='freight'&&o[k]===0?'무료배송':won(o[k]);
     $('order').hidden=false;$('reply').hidden=true;check();
     $('order').scrollIntoView({block:'start',behavior:'smooth'});
@@ -26,14 +27,14 @@
         row.classList.add('fuji');
         const photo=make('img','');
         photo.src='/assets/img/gyeongsan-fuji-1219.jpg';
-        photo.alt='상자에 담긴 경산 부사사과';
+        photo.alt='상자에 담긴 '+displayName(o);
         row.append(photo);
         if(o.freight===0 && Date.now()<Date.parse('2026-12-23T00:00:00+09:00')){
           const banner=make('div','','fuji-deal');
           banner.append(make('b','무료배송 행사'),make('span','12월 22일(화) 23:59까지'));
           row.append(banner);
         }
-        head.append(make('h2',o.item),make('span',Number.isInteger(o.remaining)?'남은 수량 '+o.remaining+'박스':'','fuji-stock'));
+        head.append(make('h2',displayName(o)),make('span',Number.isInteger(o.remaining)?'남은 수량 '+o.remaining+'박스':'','fuji-stock'));
         row.append(head,make('p',o.spec+' · 1박스','fuji-spec'),
           make('div','상품 '+won(o.price)+' + 배송비 '+(o.freight?won(o.freight):'0원'),'fuji-cost'),
           make('strong',won(o.total),'fuji-total'));
@@ -42,10 +43,11 @@
       head.append(t,make('div',won(o.total),'p-total'));row.append(head);
       }
       if(row.classList.contains('fuji')){
-        const d=make('details','');d.append(make('summary','한 상자 구성과 보관법'),make('p','경북 경산 부사사과 3kg 한 상자예요. 크기와 개수는 사진과 다를 수 있어요.'),make('p','한 알씩 감싸 냉장 보관해 주세요. 파손 시 상자와 상품을 보관하고 배송조회에서 사진과 함께 검토를 요청해 주세요.'));row.append(d);
+        row.append(make('p','집에서 드시는 가정용 사과예요. 크기와 개수는 사진과 다를 수 있어요.'));
+        const d=make('details','');d.append(make('summary','보관법과 파손 안내'),make('p','한 알씩 감싸 냉장 보관해 주세요. 파손 시 상자와 상품을 보관하고 배송조회에서 사진과 함께 검토를 요청해 주세요.'));row.append(d);
       }
       if(o.available){
-        const b=make('button','1박스 주문하기','primary');b.setAttribute('aria-label',o.item+' '+o.spec+' 1박스 주문하기');b.type='button';b.dataset.sku=o.sku;b.onclick=()=>choose(o);row.append(b);
+        const b=make('button','1박스 주문하기','primary');b.setAttribute('aria-label',displayName(o)+' '+o.spec+' 1박스 주문하기');b.type='button';b.dataset.sku=o.sku;b.onclick=()=>choose(o);row.append(b);
       }else row.append(make('p',o.enabled?'현재 주문 가능 수량 없음':'택배 접수 준비 중','parcel-off'));
       root.append(row);
     }
@@ -65,7 +67,7 @@
         const request=pending.id;
         finished=true;pending=null;$('offer').hidden=true;$('offer').replaceChildren();$('order').reset();$('order').hidden=true;
         receipt(res.id);
-        if(res.card){show('카드 결제를 15분 안에 진행해 주세요.');await startCard({id:res.id,request,total:res.total,item:res.item});return;}
+        if(res.card){show('카드 결제를 15분 안에 진행해 주세요.');await startCard({id:res.id,request,total:res.total,item:displayName({...active,item:res.item})});return;}
         show('택배 주문 접수 · '+res.id.slice(0,8).toUpperCase()+' · '+won(res.total));
         const bank=$('bankInfo');bank.hidden=false;
         bank.replaceChildren(make('strong','입금 확인 후 포장을 시작해요'),make('p',BANK.bank+' '+BANK.no+' · 예금주 '+BANK.holder),make('p','주문자와 입금자 이름이 다르면 매장으로 알려 주세요.'));

@@ -2,6 +2,11 @@ window.ParcelCheckout=(()=>{
  const $=id=>document.getElementById(id);
  const q=new URLSearchParams(location.search);
  const apple='7c1ba280-6048-4a13-a797-f2d9314dc13f';
+ // 배송비 전환과 송장 처리에 쓰이는 서버 상품명은 그대로 둔다.
+ const appleName='가정용 경산 부사사과';
+ function displayName(o){
+  return o.sku===apple && o.item==='경산 부사사과' && o.spec==='3kg · 국내산(경북 경산)' ? appleName : o.item;
+ }
  const direct=q.get('product')==='gyeongsan-fuji-3kg';
  const call=(op,x={})=>sbRpc('retail_parcel_checkout_v6',{op,x},15000);
  const key='parcel6-'+new Date(Date.now()+32400000).toISOString().slice(0,10);
@@ -49,7 +54,10 @@ window.ParcelCheckout=(()=>{
   if(r.code==='waiting')state(r);
   return r;
  }
- if(!q.has('parcelPay')&&direct)document.querySelector('h1').textContent='경산 부사사과 3kg';
+ if(!q.has('parcelPay')&&direct){
+  document.querySelector('h1').textContent=appleName+' 3kg';
+  document.title=appleName+' 3kg | 훈이네과일야채 단구점';
+ }
  const claims=$('claim6');
  new MutationObserver(()=>{claims.hidden=!$('tracking').querySelector('.waybill b')}).observe($('tracking'),{childList:true,subtree:true});
  claims.onsubmit=async e=>{
@@ -71,5 +79,5 @@ window.ParcelCheckout=(()=>{
   }catch{out.textContent='주문 정보와 사진 파일을 확인해 주세요.';}
   finally{pic?.close();btn.disabled=false;}
  };
- return {list,submit};
+ return {list,submit,displayName};
 })();
