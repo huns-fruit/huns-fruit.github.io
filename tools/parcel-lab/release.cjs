@@ -59,6 +59,8 @@ module.exports=async db=>{
  assert(!(await buyer('claim',payload)).created);
  assert((await owner('photo',{id:ids[0]})).photo);
  console.log('PASS release SQL locked/admin roles/area, payment amount, 50 -> 4+46, retry/turn, sales, print, XLSX rows, rollback and claim');
- await db.query('truncate hoonie_parcel_private.orders_v3,hoonie_parcel_private.visit6,hoonie_parcel_private.claim6,hoonie_parcel_private.print6;update hoonie_parcel_private.goods_v3 set stock=30');
+ const reset=()=>db.query('truncate hoonie_parcel_private.orders_v3,hoonie_parcel_private.visit6,hoonie_parcel_private.claim6,hoonie_parcel_private.print6,hoonie_parcel_private.box_labels7;update hoonie_parcel_private.goods_v3 set stock=30');
+ await reset();
+ if(process.argv.includes('--national'))await require('./multi-box.cjs')({db,buyer,owner,staff,rpc,make,reset});
  if(require('fs').existsSync(__dirname+'/release-ui.cjs'))await require('./release-ui.cjs')({db,buyer,owner,staff,rpc});
 };

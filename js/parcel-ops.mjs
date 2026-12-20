@@ -49,10 +49,10 @@ function report(section,data){
  put(d,'summary','오늘의 택배 유입과 결제');
  const rows=data.report;
  const t=put(d,'table','');t.style.cssText='width:100%;text-align:right;font-size:13px';
- const head=t.insertRow();for(const s of ['유입','방문','주문','결제','전환율','상품매출'])head.append(Object.assign(document.createElement('th'),{textContent:s}));
+ const head=t.insertRow();for(const s of ['유입','방문','주문','결제','박스','전환율','상품매출'])head.append(Object.assign(document.createElement('th'),{textContent:s}));
  for(const [source,label] of Object.entries({threads:'쓰레드',navercafe:'네이버카페',instagram:'인스타',direct:'기타'})){
   const r=rows.find(v=>v.source===source)||{visits:0,orders:0,paid:0,sales:0};
-  const row=t.insertRow();for(const x of [label,r.visits,r.orders,r.paid,(r.visits?Math.round(1000*r.paid/r.visits)/10:0)+'%',Number(r.sales).toLocaleString('ko-KR')+'원'])row.insertCell().textContent=x;
+  const row=t.insertRow();for(const x of [label,r.visits,r.orders,r.paid,r.boxes??r.paid,(r.visits?Math.round(1000*r.paid/r.visits)/10:0)+'%',Number(r.sales).toLocaleString('ko-KR')+'원'])row.insertCell().textContent=x;
  }
  put(d,'small','오늘 첫 유입 탭 기준 · 배송비 제외 · 취소 '+rows.reduce((s,x)=>s+x.canceled,0)+'건');
 }
@@ -70,7 +70,7 @@ export async function updateDesk(owner){
   if(op==='dashboard')return {orders:data.orders.map(o=>{
    const c=x[o.id],rate=o.pay_state==='paid'?c?.cardBps:0;
    if(![c?.unit,c?.carrier,c?.box,rate].every(n=>Number.isSafeInteger(n)&&n>=0)||rate>10000)return o;
-   const gross=o.price+o.freight,contribution=gross-c.unit-c.box-c.carrier-Math.round(gross*rate/10000);
+   const gross=o.price+o.freight,contribution=gross-(c.unit+c.box+c.carrier)*(o.qty??1)-Math.round(gross*rate/10000);
    return {...o,margin:{contribution,percent:Math.round(1000*contribution/gross)/10}};
   })};
   if(op==='sent')return (await api('batch',x)).count;
@@ -78,7 +78,7 @@ export async function updateDesk(owner){
  };
  put(section,'h2','택배 출고 준비');
  put(section,'p','입금·결제 확인 후 배송 가능한 주문만 선택할 수 있어요.');
- const box=put(section,'details','');put(box,'summary','한 박스당 예상 이익 계산');
+ const box=put(section,'details','');put(box,'summary','박스당 비용으로 주문별 예상 이익 계산');
  const costs={};
  for(const [k,t] of Object.entries({unit:'매입 원가 (원)',box:'포장비 (원)',carrier:'계약 운임 (원)',cardBps:'카드 수수료율 (%)'})){
   const v=put(put(box,'label',t),'input','');v.type='number';v.min=0;
@@ -89,10 +89,14 @@ export async function updateDesk(owner){
  const items=[];
  for(const o of data.orders.filter(o=>o.ready)){
   const line=put(section,'div','');line.className='line';line.style.marginTop='12px';
-  const label=put(line,'label',' '+o.item+' '+o.spec+' · '+o.id.slice(-6));
+  const label=put(line,'label',' '+o.item+' '+o.spec+' × '+(o.qty??1)+'박스 · '+o.id.slice(-6));
   const sel=document.createElement('input');sel.type='checkbox';sel.style.cssText='display:inline;width:auto;margin-right:6px';label.prepend(sel);
-  const num=put(line,'input','');num.placeholder='로젠 송장번호 11자리';num.inputMode='numeric';
-  const value=put(line,'small','');items.push({sel,num,value,id:o.id});
+  const fields=Array.from({length:o.qty??1},(_,i)=>{
+   const num=put(line,'input','');
+   num.placeholder=(o.qty>1?(i+1)+'번 박스 · ':'')+'로젠 송장번호 11자리';
+   num.setAttribute('aria-label',num.placeholder);num.inputMode='numeric';return num;
+  });
+  const value=put(line,'small','');items.push({sel,fields,value,id:o.id});
  }
  calc.onclick=async()=>{
   const rates=Object.fromEntries(Object.entries(costs).map(([k,v])=>[k,v.value===''||!v.checkValidity()?null:k==='cardBps'?Math.round(v.valueAsNumber*100):v.valueAsNumber]));
@@ -106,15 +110,20 @@ export async function updateDesk(owner){
   try{
    const orders=items.filter(i=>i.sel.checked).map(({id})=>({id}));
    if(!orders.length||!confirm('받는 분 정보가 포함된 출고 파일입니다. 업무용 기기에 저장할까요?'))return;
-   const {sheet}=await import('./parcel-sheet.mjs?v=20261220-open6');
+   const {sheet}=await import('./parcel-sheet.mjs?v=20261220-boxes');
    const file=sheet((await api('export',orders)).rows);
    const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='택배-포장대기.xlsx';a.click();
    setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   }catch{status.textContent='출고 대상 주문을 확인해 주세요.'}
  };
  sent.onclick=async()=>{
-  const rows=items.filter(i=>i.sel.checked).map(i=>({id:i.id,waybill:i.num.value.trim()}));
-  if(!rows.length||!confirm(rows.length+'박스를 기사님께 실제 인계했나요?'))return;
+  const rows=items.filter(i=>i.sel.checked).map(i=>({id:i.id,waybills:i.fields.map(f=>f.value.replace(/[ -]/g,''))}));
+  const numbers=rows.flatMap(r=>r.waybills);
+  if(!rows.length){status.textContent='주문을 선택하세요.';return;}
+  if(numbers.some(n=>!/^\d{11}$/.test(n))||new Set(numbers).size!==numbers.length){
+   status.textContent='박스마다 서로 다른 로젠 송장번호 11자리를 입력하세요.';return;
+  }
+  if(!confirm(rows.length+'건, 총 '+numbers.length+'박스를 기사님께 실제 인계했나요?'))return;
   try{sent.disabled=true;const n=await call('sent',rows);status.textContent=n+'건 발송 처리 완료';location.reload();}
   catch{status.textContent='송장번호와 주문 상태를 확인하세요. 일괄 처리를 보류했습니다.';sent.disabled=false;}
  };

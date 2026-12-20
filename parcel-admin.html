@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>택배 주문 관리 | 훈이네과일야채</title><link rel="stylesheet" href="/css/parcel.css?v=20261219-parcel45">
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>택배 주문 관리 | 훈이네과일야채</title><link rel="stylesheet" href="/css/parcel.css?v=20261220-boxes">
 <main id="desk"><p class="eyebrow">훈이네과일야채 단구점 · 사장님 페이지</p><h1>택배 주문 관리</h1><p class="muted">배달·포장과 별도예요. 입금 확인 뒤 직원이 포장표를 뽑을 수 있어요. 택배사 접수는 따로 해 주세요.</p>
 <nav><a href="/admin.html">기존 배달·포장 주문</a> · <a href="/parcel.html" target="_blank" rel="noopener">고객 택배 화면</a></nav>
 <p id="notice" class="reply" role="status">접근 권한을 확인 중이에요.</p><section id="settings" hidden>
@@ -11,9 +11,9 @@
 <label>상품명<input id="item" required maxlength="60" placeholder="예) 경산 부사사과"></label>
 <label>규격 · 원산지<input id="spec" required maxlength="60" placeholder="예) 3kg · 국내산"></label>
 <div class="twocol">
-<label>상품가 (원)<input type="number" id="price" required min="1" max="100000000"></label>
+<label>박스당 상품가 (원)<input type="number" id="price" required min="1" max="100000000"></label>
 <label>택배 재고 (박스)<input type="number" id="stock" required min="0" max="9999999"></label>
-<label>택배비 (원)<input type="number" id="freight" required min="0" max="10000000"></label>
+<label>박스당 택배비 (원)<input type="number" id="freight" required min="0" max="10000000"></label>
 <label class="ck"><input type="checkbox" id="free">무료배송</label>
 </div>
 <p id="sum"></p>
@@ -24,4 +24,4 @@
 <section class="card" id="orders" hidden><div class="headerrow"><h2>받은 택배 주문</h2><button id="reload" class="minor">새로고침</button></div><div id="rows"></div></section>
 
 </main><section id="preview" hidden aria-label="택배 포장표 미리보기"></section>
-<script src="/js/core.js?v=20261208-business-order-isolation"></script><script src="/js/parcel-tools.js?v=20261219-parcel45"></script><script type="module" src="/js/parcel-admin.mjs?v=20261220-national"></script>
+<script src="/js/core.js?v=20261208-business-order-isolation"></script><script src="/js/parcel-tools.js?v=20261220-boxes"></script><script type="module" src="/js/parcel-admin.mjs?v=20261220-boxes"></script>

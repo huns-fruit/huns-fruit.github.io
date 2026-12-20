@@ -36,3 +36,20 @@
 .fuji-spec,.fuji-cost{font-size:14px;color:#4b6053}
 .fuji-cost{border-top:1px solid #e4ebe2;margin-top:14px;padding-top:12px}
 .fuji .fuji-total{font-size:27px;letter-spacing:-.04em}
+.box-choice{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:14px 0 6px}
+.box-choice label{font-size:15px;margin:0}
+.box-choice small{font-size:12px;font-weight:500}
+.box-step{display:flex;align-items:center;background:#f4f8f4;border:1px solid #c6d7ca;border-radius:12px;overflow:hidden}
+.box-step button,.box-step input{margin:0;border:0;width:44px;height:44px;color:#214f38;background:transparent;text-align:center;font-weight:700;cursor:pointer}
+.box-step button{font-size:22px}
+.box-step button:disabled{opacity:.35;cursor:default}
+.box-step input{font-size:17px;font-weight:800;width:56px;background:white;appearance:textfield;padding:0;cursor:text;border-radius:0}
+.box-step input::-webkit-inner-spin-button,.box-step input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.box-step :focus-visible{outline:2px solid #23583a;outline-offset:-3px}
+.qty-note{font-size:13px;color:#385e43}
+.qty-note.invalid{color:#9b2925}
+#another[hidden]{display:none}
+#another{margin-bottom:16px}
+.shipment input{grid-column:2}
+.shipment select{align-self:start;min-height:41px}
+.waybill+.waybill{border-top:1px solid #dfe6dc;padding-top:9px}

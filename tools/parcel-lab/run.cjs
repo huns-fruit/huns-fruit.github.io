@@ -32,6 +32,13 @@ async function main(){
      if(!cat.enabled||cat.offers.length!==1||cat.offers[0].remaining!==30||cat.offers[0].total!==12800)throw Error(JSON.stringify(cat));
      await db.query('update hoonie_parcel_private.gate_v3 set enabled=false,card_enabled=false;update hoonie_parcel_private.goods_v3 set enabled=false');
     }
+    const verify=async()=> (await db.query(file('checks/20261220_parcel_multi_box'))).rows[0];
+    const before=await verify();
+    await db.query(file('20261220012628_parcel_multi_box'));
+    const after=await verify();
+    if(before.qty||!after.qty||!after.labels||!after.staff_private||!after.checkout_public||
+       JSON.stringify(before.offers)!==JSON.stringify(after.offers))throw Error('Migration check failed');
+    if(process.argv.includes('--fingerprints'))console.log(JSON.stringify({before:before.bodies,after:after.bodies}));
     await require('./release.cjs')(db);
    }else await require('./suite.cjs')(db);
  }finally{await db.end();cmd('pg_ctl',['-D',data,'-m','fast','-w','stop']);}

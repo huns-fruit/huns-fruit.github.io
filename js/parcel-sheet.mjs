@@ -29,13 +29,13 @@ export function sheet(rows){
  const office='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
  const main='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
  const rel=(type,target)=>'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+office+'/'+type+'" Target="'+target+'"/></Relationships>';
- const content=[['주문번호','받는 분','전화번호','우편번호','주소','상품','규격','박스','상품가','고객 배송비'],...rows];
+ const content=[['주문번호','받는 분','전화번호','우편번호','주소','상품','규격','박스','박스당 상품가','박스당 배송비','박스 순번','주문 총 박스 수'],...rows];
  const xml=content.map((row,i)=>'<row r="'+(i+1)+'">'+row.map((v,j)=>'<c r="'+String.fromCharCode(65+j)+(i+1)+'"'+(typeof v==='number'?'><v>'+v+'</v></c>':' t="inlineStr"><is><t>'+String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</t></is></c>')).join('')+'</row>').join('');
  return zip({
   '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
   '_rels/.rels':rel('officeDocument','xl/workbook.xml'),
   'xl/workbook.xml':'<workbook xmlns="'+main+'" xmlns:r="'+office+'"><sheets><sheet name="택배 출고" sheetId="1" r:id="rId1"/></sheets></workbook>',
   'xl/_rels/workbook.xml.rels':rel('worksheet','worksheets/sheet1.xml'),
-  'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+main+'"><cols><col min="1" max="10" width="24" customWidth="1"/></cols><sheetData>'+xml+'</sheetData></worksheet>'
+  'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+main+'"><cols><col min="1" max="12" width="24" customWidth="1"/></cols><sheetData>'+xml+'</sheetData></worksheet>'
  });
 }

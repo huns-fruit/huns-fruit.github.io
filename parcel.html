@@ -1,5 +1,5 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>택배 가능 상품 | 훈이네과일야채</title><link rel="stylesheet" href="/css/parcel.css?v=20261220-fuji">
-<meta name="referrer" content="no-referrer"><main><p class="eyebrow">훈이네과일야채 단구점</p><h1>택배 가능 상품</h1><p class="muted">전국 배송 (제주·도서산간 제외) · 연락처당 24시간에 1박스</p>
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>택배 가능 상품 | 훈이네과일야채</title><link rel="stylesheet" href="/css/parcel.css?v=20261220-boxes">
+<meta name="referrer" content="no-referrer"><main><p class="eyebrow">훈이네과일야채 단구점</p><h1>택배 가능 상품</h1><p class="muted">전국 배송 (제주·도서산간 제외) · 한 번에 한 주소로 보내드려요</p>
 <p id="ship6" class="reply" hidden></p><section id="offer" hidden aria-label="택배 가능 상품"></section>
 <section class="card shipping-note"><h2>택배 받으시면 확인해 주세요</h2>
 <p>이동 중 충격으로 상품이 눌리거나 멍이 들 수 있어요. 받으시면 바로 상자를 열어 상태를 확인해 주세요.</p>
@@ -8,7 +8,16 @@
 </section>
 <form id="order" class="card" hidden>
 <strong id="selItem"></strong>
-<div class="totals"><p><span>상품</span><b id="price"></b></p><p><span>택배비</span><b id="freight"></b></p><p class="grand"><span>합계</span><b id="total"></b></p></div>
+<div class="box-choice">
+  <label for="boxQty">주문 수량 <small id="stockLimit"></small></label>
+  <div class="box-step">
+    <button id="boxLess" type="button" aria-label="한 박스 빼기">−</button>
+    <input id="boxQty" type="number" inputmode="numeric" min="1" step="1" required value="1" aria-describedby="qtyNote">
+    <button id="boxMore" type="button" aria-label="한 박스 추가">+</button>
+  </div>
+</div>
+<p id="qtyNote" class="qty-note" role="status"></p>
+<div class="totals" aria-live="polite"><p><span>상품</span><b id="price"></b></p><p><span>택배비</span><b id="freight"></b></p><p class="grand"><span>합계</span><b id="total"></b></p></div>
 <label>받는 분<input id="name" maxlength="35" autocomplete="shipping name" required></label>
 <label>연락처<input id="phone" maxlength="20" inputmode="tel" autocomplete="shipping tel" required></label>
 <label>우편번호<input id="postal" maxlength="5" inputmode="numeric" pattern="[0-9]{5}" autocomplete="shipping postal-code" required></label>
@@ -23,10 +32,11 @@
 <button id="retryCard" type="button" class="minor" hidden>승인 상태 다시 확인</button>
 <section id="receipt" hidden class="card"><b>배송조회용 주문번호</b><p id="receiptId"></p><button id="copyId" class="minor">주문번호 복사</button></section>
 <section id="bankInfo" class="card" hidden aria-label="입금 정보"></section>
+<a class="linkbtn" id="another" href="/parcel" hidden>새 택배 주문하기</a>
 <details class="card" id="lookup"><summary>내 택배 주문 · 배송조회</summary>
 <form id="track"><label>주문번호 전체<input id="findId" required maxlength="36" autocomplete="off"></label>
 <label>받는 분 연락처<input id="findPhone" type="tel" required maxlength="20" autocomplete="off"></label>
 <button class="primary">조회하기</button></form>
 <div id="tracking" role="status"></div><form id="claim6" hidden><h3>교환·환불 요청</h3><label>요청 종류 <select id="kind6"><option>교환</option><option>환불</option></select></label><label>사유<input maxlength="300" id="why6" required></label><label>상품 사진 한 장 · 3MB 이하 · 이름, 주소, 연락처는 가려주세요<input id="photo6" type="file" accept="image/jpeg,image/png,image/webp" required></label><button class="primary">매장에 검토 요청</button><output role="status"></output></form><small>발송 후 로젠 배송조회에서 확인하세요. 다른 택배사는 송장번호를 복사해 조회하세요.</small></details>
 <a href="/">원주 배달·매장 포장으로 돌아가기</a>
-</main><script src="/js/core.js?v=20261208-business-order-isolation"></script><script src="/js/parcel-tools.js?v=20261219-parcel45"></script><script src="/js/parcel-checkout.js?v=20261220-fuji-home"></script><script src="/js/parcel-customer.js?v=20261220-fuji-home"></script>
+</main><script src="/js/core.js?v=20261208-business-order-isolation"></script><script src="/js/parcel-tools.js?v=20261220-boxes"></script><script src="/js/parcel-checkout.js?v=20261220-boxes"></script><script src="/js/parcel-customer.js?v=20261220-boxes"></script>
