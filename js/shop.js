@@ -3135,11 +3135,32 @@ function init(){
     "strawberry-schi-45-1220", "strawberry-schi-500-1220", "strawberry-nonsan-35-1220",
     "redhyang-3kg-11-1209", "gyeongsan-fuji-3kg-1219", "yanggu-apple-2kg-1216"
   ];
+  // 채소 탭과 전체 목록에서 소포장부터 대용량까지 같은 품목을 붙여 둔다.
+  var vegetables = [
+    /양배추/, /적채/, /알배기/, /^배추/, /양상추/, /^상추/, /깻잎/, /청경채/,
+    /시금치|남해초/, /쑥갓/, /청갓/, /브로콜리/,
+    /대파|관파/, /쪽파/, /부추/, /양파/, /깐마늘/, /마늘쫑/,
+    /오이/, /애호박/, /단호박/, /가지/,
+    /청양고추/, /꽈리고추/, /피망/, /^파프리카/, /빨간 *파프리카/, /노란 *파프리카/,
+    /팽이/, /새송이/, /느타리/,
+    /감자/, /고구마/, /당근/, /^무$/, /알타리/, /콜라비/, /장마|병마/,
+    /콩나물|곱슬이/, /숙주/,
+    /^강릉두부$/, /강릉두부 국산/, /초당두부/, /심해 두부/, /해천수 두부/, /순두부/,
+    /도토리묵/, /미역줄기/
+  ];
+  function vegetableRank(p){
+    var group = vegetables.findIndex(function(re){return re.test(p.name);});
+    var unit = p.unit || "";
+    var weight = unit.match(/([0-9.]+)\s*(kg|g)/i);
+    var grams = weight ? Number(weight[1]) * (weight[2].toLowerCase() === "kg" ? 1000 : 1) : 0;
+    var size = /박스|상자/.test(unit) ? 99999 : Math.min(grams,99998);
+    return 101 + (group < 0 ? vegetables.length : group) + size / 100000;
+  }
   function rank(p){
     var i = top.indexOf(p.id);
     if (i >= 0) return i;
     var name = p.name;
-    if (!p.cats.includes("fruit") && !/자몽|용과/.test(name)) return 100;
+    if (!p.cats.includes("fruit") && !/자몽|용과/.test(name)) return p.cats.includes("veg") ? vegetableRank(p) : 100;
     if (/딸기|킹스베리/.test(name)) return 10;
     if (/귤|한라봉|레드향|천혜향|황금향|홍매향/.test(name)) return 20;
     if (/사과/.test(name)) return 30;
