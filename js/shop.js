@@ -3133,12 +3133,16 @@ function init(){
 (function(){
   var ids = ["persimmon-fuyu-3rows-1207","tomato-event-5kg-34-1207","shine-normal-2kg-3-1206","shine-normal-4kg-6-1206"];
   var featured = ids.map(byId).filter(Boolean);
-  var first = byId("gyeongsan-fuji-3kg-1219");
-  var other = PRODUCTS.filter(function(p){ return p !== first && ids.indexOf(p.id) < 0; });
+  // 전체·과일·행사에서 같은 순서를 쓰되 각 목록의 판매 조건은 그대로 적용한다.
+  var top = [
+    "strawberry-schi-45-1220", "strawberry-schi-500-1220", "strawberry-nonsan-35-1220",
+    "redhyang-3kg-11-1209", "gyeongsan-fuji-3kg-1219", "yanggu-apple-2kg-1216"
+  ];
+  var other = PRODUCTS.filter(function(p){ return top.indexOf(p.id) < 0 && ids.indexOf(p.id) < 0; });
   var idx = other.findIndex(function(p){ return retailFruitGroup(p) !== 0; });
   if (idx < 0) idx = other.length;
-  PRODUCTS = other.slice(0, idx).concat(featured, other.slice(idx));
-  if (first) PRODUCTS.unshift(first);
+  var pinned = top.map(byId).filter(Boolean);
+  PRODUCTS = pinned.concat(other.slice(0, idx), featured, other.slice(idx));
 })();
 
 init();
