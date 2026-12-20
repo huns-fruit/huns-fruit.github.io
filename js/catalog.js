@@ -460,7 +460,7 @@ var PRODUCTS = [
   P({id:"egg-large-20261125", name:"대란", unit:"1판 (30구)", cats:["egg"], img:"egg",
      origin:"국내산", price:5000, stock:4, startsOnSale:true}),
   P({id:"egg-xl-20261125", name:"특란", unit:"1판 (30구)", cats:["egg"], img:"egg",
-     origin:"국내산", price:6000, stock:0, startsOnSale:true}),
+     origin:"국내산", price:6000, startsOnSale:true}),
   P({id:"egg-xl", endsOnSale:true, name:"특란", unit:"1판 (30구)", cats:["egg"], img:"egg", badges:[], origin:"국내산", desc:"30구 1판", price:6000, stock:8, tags:["계란 달걀"], tip:"냉장고 안쪽 칸에 두세요"})
 ];
 
