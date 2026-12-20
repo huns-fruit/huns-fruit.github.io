@@ -1316,3 +1316,41 @@ PRODUCTS.find(function(p){return p.id==="shine-normal-2kg-3-1206";}).price = 128
   PRODUCTS.splice(at("green-kiwi-box-10kg-1215")+1,0,
     P({id:"kiwi-green-premium-1218",name:"국내산 참다래(그린) 정품",unit:"10kg",price:28000,origin:"국내산",cats:["fruit","cafe-box"],img:"greenKiwiNight",tags:["참다래","그린키위","정품"]}));
 })();
+
+// 12/20 단구점. 재고분과 새 입고분은 주문·수량을 따로 관리한다.
+(function(){
+  function find(id){return PRODUCTS.find(function(p){return p.id===id;});}
+  function before(id,items){
+    PRODUCTS.splice(PRODUCTS.indexOf(find(id)),0,...items);
+  }
+  function berry(id,name,unit,price,origin,tag){
+    var blue=id.startsWith("blueberry");
+    var deal=tag==="행사";
+    return P({id:id,name:name,unit:unit,price:price,origin:origin,
+      img:blue?"blueberry":"strawberry",cats:deal?["fruit","deal"]:["fruit"],
+      tags:blue?["블루베리","칠레산"]:["딸기",name.replace(/×/g,"x")],
+      badges:tag?[[tag,"hot"]]:[],desc:"사진은 상품 예시입니다."});
+  }
+  var nonsan="strawberry-nonsan-35-1217", chungju="strawberry-chungju-35-1217";
+  var dessert="strawberry-schi-1kg";
+  Object.assign(find(nonsan),{price:8900,name:"논산 딸기 3×5 [재고]",badges:[["재고","hot"]]});
+  Object.assign(find(chungju),{price:12000,name:"충주 딸기 3×5 [새입고]",badges:[["새입고","hot"]]});
+  Object.assign(find(dessert),{price:25000,name:"디저트용 스치딸기 [재고]",badges:[["재고","hot"]],desc:"디저트용 스치딸기 · 1kg"});
+  var red=find("redhyang-3kg-11-1209");
+  Object.assign(red,{price:25000,badges:[["특가","hot"]],cats:["fruit","deal"]});
+  find("aehobak").price=2500;
+  before(nonsan,[berry("strawberry-hongcheon-36-1220","홍천 딸기 3×6 1단","500g · 1팩",14800,"국내산(홍천)")]);
+  before(chungju,[
+    berry("strawberry-nonsan-35-1220","논산 딸기 3×5 [새입고]","500g · 1팩",9000,"국내산(논산)","새입고"),
+    berry("strawberry-nonsan-34-1220","논산 딸기 3×4 [새입고]","500g · 1팩",13800,"국내산(논산)","새입고")
+  ]);
+  PRODUCTS.splice(PRODUCTS.indexOf(find(dessert))+1,0,
+    berry("strawberry-schi-dessert-1220","디저트용 스치딸기 [새입고]","1kg",28800,"국내산","새입고"),
+    berry("strawberry-schi-45-1220","스치딸기 [행사] 4~5번","1kg",9900,"국내산","행사"),
+    berry("strawberry-schi-500-1220","스치딸기","500g",12800,"국내산")
+  );
+  before("cherry-chile-1pack-1215",[
+    berry("blueberry-chile-19-1220","블루베리 19mm","1팩",5000,"칠레산"),
+    berry("blueberry-chile-14-1220","블루베리 14mm","1팩",4500,"칠레산")
+  ]);
+})();
