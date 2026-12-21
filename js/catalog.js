@@ -1278,14 +1278,37 @@ var DANGU1219_LATE = Object.assign({}, DANGU1219_DEALS, {
 function dangu1219On(t){
   return t >= DANGU1219_FROM && t < DANGU1219_TO;
 }
+var DANGU1221_DEALS = {
+  "strawberry-nonsan-35-1220":[9000,"특가",11000],
+  "strawberry-nonsan-34-1220":[11500,"특가",13800],
+  "strawberry-chungju-35-1217":[11000,"특가",12000],
+  "strawberry-schi-dessert-1220":[28000,"특가",28800],
+  "tangerine-home-2l":[7900,"특가",9900],
+  "tangerine-high-brix-m-1207":[20000,"특가",22800],
+  "tangerine-haetbit-s-5kg-1215":[22800,"특가",25000],
+  "tangerine-haetbit-2s-1221":[20000,"특가",22800],
+  "tangerine-sanhahong-1221":[29800,"특가",39800],
+  "tangerine-seogwipo-s":[14800,"특가",16800],
+  "tangerine-seogwipo-m":[12800,"특가",15000],
+  "tangerine-event-b-l-1221":[7900,"특가",9900],
+  "pineapple":[6000,"특가",7000],
+  "cafe-grapefruit-case-1211":[40000,"특가",45000],
+  "shine-normal-2kg-3-1206":[8500,"특가",9900],
+  "shine-red-1221":[13800,"특가",16800],
+  "lemon-115":[45000,"특가",50000],
+  "blueberry-chile-19-1220":[5000,"특가",5500],
+  "blueberry-chile-14-1220":[4500,"특가",5000],
+  "daepa":[1500,"특가",2000]
+};
 function danguNightDeals(){
   var t = koreanStamp();
+  if (t >= "2026-12-21 21:00" && t < "2026-12-22 00:00") return DANGU1221_DEALS;
   if (dangu1219On(t)) return t >= "2026-12-19 22:00" ? DANGU1219_LATE : DANGU1219_DEALS;
   return dangu1218On(t) ? DANGU1218_DEALS : null;
 }
 function danguNightDeal(id){
   var deals = danguNightDeals(), row = deals && deals[id];
-  return row ? {price:row[0],was:row[2],deal:true,pickupOnly:deals!==DANGU1218_DEALS,flag:row[1]+" · 밤 12시까지",badges:[[row[1],"hot"],["밤 12시까지","hot"]]} : null;
+  return row ? {price:row[0],was:row[2],deal:true,pickupOnly:deals===DANGU1219_DEALS || deals===DANGU1219_LATE,flag:row[1]+" · 밤 12시까지",badges:[[row[1],"hot"],["밤 12시까지","hot"]]} : null;
 }
 PRODUCTS.push(P({id:"strawberry-event-35-stock-1219",name:"행사 딸기 3×5 [재고]",unit:"500g · 1팩",
   img:"strawberry",origin:"국내산",tags:["딸기","재고","3x5"],cats:["fruit","deal"],price:6900,
@@ -1403,4 +1426,18 @@ PRODUCTS.find(function(p){return p.id==="shine-normal-2kg-3-1206";}).price = 128
     if (p.id === "tangerine-haetbit-s-5kg-1215") p.img = "tangerine";
     else if (byProduct[p.id]) p.img = byProduct[p.id];
   });
+})();
+
+// 12/21 일반 판매분. 행사 종료 뒤에도 동일 상품과 남은 재고를 사용한다.
+(function(){
+  IMG["ai-red-shine"]="assets/img/examples-1221/red-shine.webp";
+  PRODUCTS.push(
+    P({id:"strawberry-papa-1221",name:"파파딸기",unit:"1kg",price:29800,stock:10,origin:"국내산",img:"strawberry",cats:["fruit"],badges:[["맛보증","hot"]],tags:["딸기","파파","맛보증"]}),
+    P({id:"tangerine-haetbit-2s-1221",name:"햇빛 감귤",unit:"5kg · 2S",price:22800,origin:"제주산",img:"tangerine",cats:["fruit"],tags:["햇빛","귤","2S"]}),
+    P({id:"tangerine-sanhahong-1221",name:"산하홍 감귤",unit:"5kg · S · 1박스",price:39800,origin:"제주산",img:"tangerine",cats:["fruit"],tags:["산하홍","귤"]}),
+    P({id:"tangerine-event-b-l-1221",name:"행사용 감귤 B급",unit:"5kg · L",price:9900,origin:"제주산",img:"tangerine",cats:["fruit"],tags:["B급","귤"]}),
+    P({id:"shine-red-1221",img:"ai-red-shine",name:"레드 샤인머스켓",unit:"2kg · 3수",price:16800,origin:"국내산",cats:["fruit"],tags:["레드","샤인","포도"]})
+  );
+  var regular = {"strawberry-nonsan-35-1220":11000,"tangerine-seogwipo-s":16800,"tangerine-seogwipo-m":15000,"shine-normal-2kg-3-1206":9900,"blueberry-chile-19-1220":5500,"blueberry-chile-14-1220":5000,"daepa":2000,"lettuce-event-1216":3500,"lettuce-case-1204":45000,"sangchu-2kg-1202":40000,"buchu":6980};
+  PRODUCTS.forEach(function(p){if(regular[p.id]) p.price=regular[p.id];});
 })();
