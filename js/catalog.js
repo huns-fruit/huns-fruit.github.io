@@ -1279,7 +1279,7 @@ function dangu1219On(t){
   return t >= DANGU1219_FROM && t < DANGU1219_TO;
 }
 var DANGU1221_DEALS = {
-  "strawberry-nonsan-35-1220":[9000,"특가",11000],
+  "strawberry-nonsan-35-stock-1221":[9000,"재고"],
   "strawberry-nonsan-34-1220":[11500,"특가",13800],
   "strawberry-chungju-35-1217":[11000,"특가",12000],
   "strawberry-schi-1kg":[25000,"재고 20박스 한정"],
@@ -1370,7 +1370,9 @@ PRODUCTS.find(function(p){return p.id==="shine-normal-2kg-3-1206";}).price = 128
   find("aehobak").price=2500;
   before(nonsan,[berry("strawberry-hongcheon-36-1220","홍천 딸기 3×6 1단","500g · 1팩",14800,"국내산(홍천)")]);
   before(chungju,[
-    berry("strawberry-nonsan-35-1220","논산 딸기 3×5 [새입고]","500g · 1팩",9000,"국내산(논산)","새입고"),
+    Object.assign(berry("strawberry-nonsan-35-stock-1221","논산 딸기 3×5 [재고]","500g · 1팩",9000,"국내산(논산)","재고"),
+      {retailAvailableFrom:"2026-12-21 21:00",availTo:"2026-12-22 00:00",hideInAdminAfterExpiry:true}),
+    berry("strawberry-nonsan-35-1220","논산 딸기 3×5 [새입고]","500g · 1팩",11000,"국내산(논산)","새입고"),
     berry("strawberry-nonsan-34-1220","논산 딸기 3×4 [새입고]","500g · 1팩",13800,"국내산(논산)","새입고")
   ]);
   PRODUCTS.splice(PRODUCTS.indexOf(find(dessert))+1,0,
