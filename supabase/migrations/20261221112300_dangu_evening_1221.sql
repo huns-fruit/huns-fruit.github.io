@@ -19,7 +19,7 @@ begin
    if rates ? m.id or doc->'items' ? m.id then raise exception 'Duplicate %',m.id; end if;
   elsif retail_private.line_price(m.id,0,'delivery',prev,t) is distinct from m.was
    or coalesce((prev->>'soldout')::boolean,false)<>(m.id in ('blueberry-chile-19-1220','blueberry-chile-14-1220','tangerine-seogwipo-m','tangerine-seogwipo-s'))
-   or (m.qty is not null and (prev->>'stock')::int is distinct from case when m.id='egg-large-20261125' then 4 else null end)
+   or (m.qty is not null and case when m.id='egg-large-20261125' then coalesce((prev->>'stock')::int,4)<>4 else prev->>'stock' is not null end)
    then raise exception 'Changed %',m.id;
   end if;
   if m.price>0 then
