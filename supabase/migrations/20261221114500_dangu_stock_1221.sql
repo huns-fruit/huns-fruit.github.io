@@ -14,7 +14,7 @@ begin
  or item->>'price' is distinct from '25000' then raise exception 'Check dessert stock';end if;
  stamp:=greatest((doc->>'updatedAt')::bigint+1,floor(extract(epoch from t)*1000)::bigint);
  item:=item||jsonb_build_object('stock',20,'soldout',false,'stockRevision','20261129-retail2','updatedAt',stamp);
- rates:=jsonb_set(rates,array[k],(rates->k-'clearance')||jsonb_build_object('retailAvailableFrom','2026-12-21 21:00','availTo','2026-12-22 00:00'));
+ rates:=jsonb_set(rates,array[k],((rates->k)-'clearance')||jsonb_build_object('retailAvailableFrom','2026-12-21 21:00','availTo','2026-12-22 00:00'));
  update retail_private.price_catalog set products=rates where singleton;
  update public.app_state set value=jsonb_set(doc,array['items',k],item)||jsonb_build_object('updatedAt',stamp),updated_at=t where key='retail_catalog';
  foreach channel in array array['delivery','pickup'] loop
