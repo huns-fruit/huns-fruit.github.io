@@ -175,6 +175,7 @@ var PRODUCTS = [
   P({id:"hallabong-3kg-8-1209",name:"한라봉",unit:"3kg · 8수",price:19800,origin:"국내산",cats:["fruit"],tags:["한라봉","감귤","만감류"]}),
   P({id:"redhyang-3kg-11-1209",name:"레드향",unit:"3kg",price:23800,origin:"국내산",cats:["fruit"],tags:["레드향","감귤","만감류"]}),
   P({id:"cheonhyehyang-3kg-10-1209",name:"천혜향",unit:"3kg",price:29800,origin:"국내산",cats:["fruit"],tags:["천혜향","감귤","만감류"]}),
+  P({id:"king-goldkiwi-8-1221", name:"왕골드키위", unit:"8개", stockUnit:"묶음", cats:["fruit"], price:9900, tags:["왕 골드키위","골드 키위","키위"]}),
   P({"id":"goldkiwi-local-3kg-1211","name":"국내산 골드키위","unit":"3kg · 1박스","cats":["fruit"],"img":"kiwi","origin":"국내산","price":8500,"tags":["키위","골드키위","3kg"],"tip":"조금 더 후숙해서 드시면 좋아요"}),
   P({id:"goldkiwi-local-5kg", name:"국내산 골드키위", unit:"5kg", cats:["fruit"], img:"kiwi", origin:"국내산", price:25000, tags:["키위","골드키위"]}),
   P({id:"lemon-115", name:"레몬", unit:"115과", cats:["fruit"], price:45000, tags:["레몬"]}),
