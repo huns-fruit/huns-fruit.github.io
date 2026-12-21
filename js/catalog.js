@@ -1309,6 +1309,10 @@ function danguNightDeals(){
 }
 function danguNightDeal(id){
   var deals = danguNightDeals(), row = deals && deals[id];
+  if (deals === DANGU1221_DEALS && id === "daepa") {
+    return {price:row[0],was:row[2],deal:true,pickupOnly:false,maxQty:1,
+      flag:"밤 12시까지 · 1단 한정",badges:[["주문당 1단","hot"],["밤 12시까지","hot"]]};
+  }
   return row ? {price:row[0],was:row[2],deal:true,pickupOnly:deals===DANGU1219_DEALS || deals===DANGU1219_LATE,flag:row[1]+" · 밤 12시까지",badges:[[row[1],"hot"],["밤 12시까지","hot"]]} : null;
 }
 PRODUCTS.push(P({id:"strawberry-event-35-stock-1219",name:"행사 딸기 3×5 [재고]",unit:"500g · 1팩",
