@@ -1282,6 +1282,7 @@ var DANGU1221_DEALS = {
   "strawberry-nonsan-35-1220":[9000,"특가",11000],
   "strawberry-nonsan-34-1220":[11500,"특가",13800],
   "strawberry-chungju-35-1217":[11000,"특가",12000],
+  "strawberry-schi-1kg":[25000,"재고 20박스 한정"],
   "strawberry-schi-dessert-1220":[28000,"특가",28800],
   "tangerine-home-2l":[7900,"특가",9900],
   "tangerine-high-brix-m-1207":[20000,"특가",22800],
@@ -1359,7 +1360,7 @@ PRODUCTS.find(function(p){return p.id==="shine-normal-2kg-3-1206";}).price = 128
   var dessert="strawberry-schi-1kg";
   Object.assign(find(nonsan),{availTo:"2026-12-21 00:00",price:8900,name:"논산 딸기 3×5 [재고]",badges:[["재고","hot"]]});
   Object.assign(find(chungju),{price:12000,name:"충주 딸기 3×5 [새입고]",badges:[["새입고","hot"]]});
-  Object.assign(find(dessert),{availTo:"2026-12-21 00:00",price:25000,name:"디저트용 스치딸기 [재고]",badges:[["재고","hot"]],desc:"디저트용 스치딸기 · 1kg"});
+  Object.assign(find(dessert),{retailAvailableFrom:"2026-12-21 21:00",availTo:"2026-12-22 00:00",stockUnit:"박스",unit:"1kg · 1박스",origin:"국내산",price:25000,name:"디저트용 스치딸기 [재고]",badges:[["재고","hot"]],desc:"디저트용 스치딸기 · 1kg"});
   var red=find("redhyang-3kg-11-1209");
   Object.assign(red,{price:25000,badges:[["특가","hot"]],cats:["fruit","deal"]});
   find("aehobak").price=2500;
