@@ -85,6 +85,8 @@ var PRICE_SUPERSEDE = {
 /* 11/29 저녁 확정 가격표: 기존 DB 가격만 초기화하고 이후 관리자 수정은 그대로 적용한다. */
 var PRICE_REVISION = "20261129-retail2";
 function singlePrice(p, o){
+  // 양상추 박스는 21시부터 계속 41,000원. 그 전까지만 종전 가격을 적용한다.
+  if (p.id === "lettuce-case-1204" && koreanStamp() < DANGU1222_FROM) return 45000;
   var night = danguNightDeal(p.id);
   if (night) return night.price;
   /* 공용 DB 에 예전 가격(was)이 그대로 남아 있으면 코드에 적어 둔 새 가격을 보여 준다 (was 는 값 하나 또는 여럿) */
@@ -1301,15 +1303,26 @@ var DANGU1221_DEALS = {
   "blueberry-chile-14-1220":[4500,"특가",5000],
   "daepa":[1500,"특가",2000]
 };
+var DANGU1222_FROM = "2026-12-22 21:00", DANGU1222_TO = "2026-12-23 00:00";
+var DANGU1222_DEALS = {
+  "strawberry-schi-500-1220":[8900,"특가",9900],
+  "strawberry-chungju-35-1222":[12800,"특가",13800],
+  "strawberry-schi-stock-1222":[26800,"재고"],
+  "tangerine-seogwipo-s":[13800,"특가",16800],
+  "tangerine-seogwipo-m":[12800,"특가",15000],
+  "pear-chuhwang-10-1222":[9900,"10개"],
+  "daepa":[1500,"특가",2000]
+};
 function danguNightDeals(){
   var t = koreanStamp();
+  if (t >= DANGU1222_FROM && t < DANGU1222_TO) return DANGU1222_DEALS;
   if (t >= "2026-12-21 21:00" && t < "2026-12-22 00:00") return DANGU1221_DEALS;
   if (dangu1219On(t)) return t >= "2026-12-19 22:00" ? DANGU1219_LATE : DANGU1219_DEALS;
   return dangu1218On(t) ? DANGU1218_DEALS : null;
 }
 function danguNightDeal(id){
   var deals = danguNightDeals(), row = deals && deals[id];
-  if (deals === DANGU1221_DEALS && id === "daepa") {
+  if ((deals === DANGU1221_DEALS || deals === DANGU1222_DEALS) && id === "daepa") {
     return {price:row[0],was:row[2],deal:true,pickupOnly:false,maxQty:1,
       flag:"밤 12시까지 · 1단 한정",badges:[["주문당 1단","hot"],["밤 12시까지","hot"]]};
   }
@@ -1447,4 +1460,26 @@ PRODUCTS.find(function(p){return p.id==="shine-normal-2kg-3-1206";}).price = 128
   );
   var regular = {"strawberry-nonsan-35-1220":11000,"tangerine-seogwipo-s":16800,"tangerine-seogwipo-m":15000,"shine-normal-2kg-3-1206":9900,"blueberry-chile-19-1220":5500,"blueberry-chile-14-1220":5000,"daepa":2000,"lettuce-event-1216":3500,"lettuce-case-1204":45000,"sangchu-2kg-1202":40000,"buchu":6980};
   PRODUCTS.forEach(function(p){if(regular[p.id]) p.price=regular[p.id];});
+})();
+
+// 12/22 단구점. 규격이 다른 배와 새로 들어온 충주 딸기는 기존 장바구니와 구분한다.
+(function(){
+  function item(id){return PRODUCTS.find(function(p){return p.id === id;});}
+  ["strawberry-nonsan-34-1220","strawberry-chungju-35-1217","strawberry-papa-1221"].forEach(function(id){
+    Object.assign(item(id),{availTo:"2026-12-22 00:00",hideInAdminAfterExpiry:true});
+  });
+  Object.assign(item("strawberry-schi-500-1220"),{name:"스치딸기 [재고]",price:9900,badges:[["재고","hot"]]});
+  Object.assign(item("strawberry-nonsan-35-1220"),{price:12000,stock:30});
+  item("sangchu-2kg-1202").price=45000;
+  Object.assign(item("lettuce-case-1204"),{price:41000,badges:[],desc:"사진은 상품 예시입니다."});
+  var pear=item("pear-chuhwang-1218");
+  var onlyTonight={retailAvailableFrom:DANGU1222_FROM,availTo:DANGU1222_TO,hideInAdminAfterExpiry:true};
+  PRODUCTS.push(
+    P({id:"strawberry-chungju-35-1222",name:"충주 딸기 3×5 [새입고]",unit:"500g · 1팩",price:13800,stock:40,
+      origin:"국내산",img:"strawberry",cats:["fruit"],tags:["충주","딸기","3x5"],badges:[["새입고","hot"]],desc:"사진은 상품 예시입니다."}),
+    P(Object.assign({id:"strawberry-schi-stock-1222",name:"디저트용 스치딸기 [재고]",unit:"1kg",price:26800,
+      origin:"국내산",img:"strawberry",cats:["fruit","deal"],tags:["딸기","재고","디저트"],desc:"사진은 상품 예시입니다."},onlyTonight)),
+    P(Object.assign({},pear,{id:"pear-chuhwang-10-1222",unit:"10개",cats:["fruit","deal"]},onlyTonight))
+  );
+  Object.assign(pear,{retailHiddenFrom:DANGU1222_FROM,retailHiddenUntil:DANGU1222_TO});
 })();

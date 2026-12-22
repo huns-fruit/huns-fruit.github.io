@@ -3132,7 +3132,7 @@ function init(){
 /* 단구점 고객 진열. 대표 상품 다음에는 같은 종류와 규격을 모아 보여 준다. */
 (function(){
   var top = [
-    "strawberry-schi-45-1220", "strawberry-schi-500-1220", "strawberry-nonsan-35-1220",
+    "strawberry-schi-500-1220", "strawberry-nonsan-35-1220", "strawberry-chungju-35-1222",
     "redhyang-3kg-11-1209", "gyeongsan-fuji-3kg-1219", "yanggu-apple-2kg-1216"
   ];
   // 채소 탭과 전체 목록에서 소포장부터 대용량까지 같은 품목을 붙여 둔다.
