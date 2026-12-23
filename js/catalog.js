@@ -96,7 +96,7 @@ function singlePrice(p, o){
     var olds = Array.isArray(s.was) ? s.was : [s.was];
     if (olds.indexOf(o.price) > -1) return s.price;
   }
-  return (o.priceRevision === PRICE_REVISION && typeof o.price === "number" && o.price > 0) ? o.price : p.price;
+  return (o.priceRevision === PRICE_REVISION && typeof o.price === "number" && o.price > 0) ? o.price : (typeof DANGU1223_REGULAR !== "undefined" && koreanStamp() >= DANGU1223_FROM && DANGU1223_REGULAR[p.id] || p.price);
 }
 function optionPrice(p, o, oi){
   var v = (o.opts || [])[oi];
@@ -133,6 +133,7 @@ function productAvailable(p){
   var stamp = koreanStamp();
   if (dangu1219On(stamp) && p.id && p.id.indexOf("strawberry") !== -1 && !DANGU1219_DEALS[p.id]) return false;
   return !(p.retailHiddenFrom && stamp >= p.retailHiddenFrom && stamp < p.retailHiddenUntil)
+    && !(p.retailHiddenWindows || []).some(function(w){ return stamp >= w[0] && stamp < w[1]; })
     && (!p.retailAvailableFrom || stamp >= p.retailAvailableFrom)
     && (!p.startsOnSale || started) && (!p.endsOnSale || !started)
     && (!p.startsOnDate || today >= p.startsOnDate)
@@ -1315,6 +1316,7 @@ var DANGU1222_DEALS = {
 };
 function danguNightDeals(){
   var t = koreanStamp();
+  if (t >= DANGU1223_FROM && t < DANGU1223_TO) return DANGU1223_DEALS;
   if (t >= DANGU1222_FROM && t < DANGU1222_TO) return DANGU1222_DEALS;
   if (t >= "2026-12-21 21:00" && t < "2026-12-22 00:00") return DANGU1221_DEALS;
   if (dangu1219On(t)) return t >= "2026-12-19 22:00" ? DANGU1219_LATE : DANGU1219_DEALS;
@@ -1325,6 +1327,11 @@ function danguNightDeal(id){
   if ((deals === DANGU1221_DEALS || deals === DANGU1222_DEALS) && id === "daepa") {
     return {price:row[0],was:row[2],deal:true,pickupOnly:false,maxQty:1,
       flag:"밤 12시까지 · 1단 한정",badges:[["주문당 1단","hot"],["밤 12시까지","hot"]]};
+  }
+  if (deals === DANGU1223_DEALS && row) {
+    var badge = row[1];
+    return {price:row[0],was:row[2],deal:true,pickupOnly:false,
+      flag:badge + " · 자정까지",badges:[[badge,"hot"],["자정까지","hot"]]};
   }
   return row ? {price:row[0],was:row[2],deal:true,pickupOnly:deals===DANGU1219_DEALS || deals===DANGU1219_LATE,flag:row[1]+" · 밤 12시까지",badges:[[row[1],"hot"],["밤 12시까지","hot"]]} : null;
 }
@@ -1493,3 +1500,60 @@ PRODUCTS.push(
   P({id:"strawberry-kingsberry-34-1223",name:"킹스베리 딸기 3×4",unit:"1팩",price:14800,
     origin:"국내산",img:"strawberry",cats:["fruit"],tags:["킹스베리","딸기","3x4","3*4","킹스베리 3×4","킹스베리 3x4"],desc:"사진은 상품 예시입니다."})
 );
+
+// 12/23 단구점 21:00–24:00 한정: 판매가는 공개 가격표와 서버 검증에 동일하게 적용한다.
+var DANGU1223_FROM = "2026-12-23 21:00", DANGU1223_TO = "2026-12-24 00:00";
+var DANGU1223_DEALS = {
+  "strawberry-yanggu-punchbowl-1223":[27000,"특가",29800],
+  "strawberry-schi-3-1223":[20000,"특가",22000],
+  "strawberry-schi-45-1223":[17800,"특가",18800],
+  "strawberry-3x4-2dan":[12800,"재고",13800],
+  "strawberry-schi-dessert-1220":[25000,"재고",28800],
+  "strawberry-chungju-35-1222":[12000,"재고",12800],
+  "strawberry-trendyfarmer-1223":[12000,"재고",14800],
+  "strawberry-chiaksan-34-1223":[12000,"재고",13800],
+  "persimmon-5rows-1223":[9900,"행사"],
+  "cherry-chile-small-1223":[8900,"특가",9900],
+  "blueberry-chile-19-1220":[5000,"특가",5500],
+  "blueberry-chile-14-1220":[4500,"특가",5000],
+  "yanggu-apple-2kg-1216":[12800,"특가",15000],
+  "pear-chuhwang-10-1223":[9900,"행사"],
+  "shine-red-1221":[14800,"특가",16800],
+  "egg-large-20261125":[4500,"특가",5000]
+};
+var DANGU1223_CONFIRMED_DOMESTIC = false; // 단감과 스치딸기 원산지 확인 직후 true로 변경.
+var DANGU1223_REGULAR = {"shine-normal-2kg-3-1206":12800,"lettuce-event-1216":4000,
+  "lettuce-case-1204":45000,"tomato-lee-5kg-1204":16800};
+(function(){
+  var saleWindow = {retailAvailableFrom:DANGU1223_FROM,availTo:DANGU1223_TO,hideInAdminAfterExpiry:true};
+  PRODUCTS.forEach(function(p){
+    if (/^strawberry/.test(p.id)) {
+      p.name = p.name.replace(/\s*\[새입고\]/g,"").trim();
+      if (p.badges) p.badges = p.badges.filter(function(b){return b[0] !== "새입고";});
+    }
+  });
+  var pear = byId("pear-chuhwang-1218");
+  pear.retailHiddenWindows = [[DANGU1223_FROM,DANGU1223_TO]];
+  function add(id,name,unit,price,origin,img,extra){
+    PRODUCTS.push(P(Object.assign({id:id,name:name,unit:unit,price:price,origin:origin,
+      img:img,cats:["fruit"],retailAvailableFrom:DANGU1223_FROM},extra||{})));
+  }
+  IMG["strawberry-yanggu-punchbowl-1223"] = "assets/img/strawberry-yanggu-punchbowl-1223.jpg";
+  IMG["strawberry-schi-3-1223"] = "assets/img/strawberry-schi-3-1223.jpg";
+  IMG["strawberry-schi-45-1223"] = "assets/img/strawberry-schi-45-1223.jpg";
+  add("strawberry-yanggu-punchbowl-1223","양구 펀치볼 딸기","1kg · 1박스",29800,"강원 양구(국내산)","strawberry-yanggu-punchbowl-1223");
+  add("cherry-chile-small-1223","체리 [알작은]","1팩",9900,"칠레산","");
+  PRODUCTS.push(P(Object.assign({},pear,saleWindow,{id:"pear-chuhwang-10-1223",unit:"10개",
+    retailHiddenFrom:null,retailHiddenUntil:null,retailHiddenWindows:[]})));
+  if (DANGU1223_CONFIRMED_DOMESTIC) {
+    add("strawberry-schi-3-1223","스치딸기 3번","1kg",22000,"국내산","strawberry-schi-3-1223");
+    add("strawberry-schi-45-1223","스치딸기 4~5번","1kg",18800,"국내산","strawberry-schi-45-1223");
+    add("persimmon-4rows-1223","단감","4줄",9900,"국내산","",
+      {retailHiddenFrom:DANGU1223_FROM,retailHiddenUntil:DANGU1223_TO});
+    add("persimmon-5rows-1223","단감","5줄",9900,"국내산","",saleWindow);
+  } else {
+    ["strawberry-schi-3-1223","strawberry-schi-45-1223","persimmon-5rows-1223"].forEach(function(id){
+      delete DANGU1223_DEALS[id];
+    });
+  }
+})();
