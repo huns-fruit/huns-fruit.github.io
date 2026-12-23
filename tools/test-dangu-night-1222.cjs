@@ -19,7 +19,9 @@ const times=['2026-12-22T20:59:59','2026-12-22T21:00:00','2026-12-22T23:59:59','
 assert.equal(new Set(ctx.PRODUCTS.map(p=>p.id)).size,ctx.PRODUCTS.length);
 assert.ok(!JSON.stringify(ctx.byId('lettuce-case-1204')).includes('선주문'));
 assert.equal(ctx.byId('pear-chuhwang-10-1222').unit,'10개');
-assert.equal(ctx.byId('pear-chuhwang-1218').unit,'5개');
+// 12/23 일반 묶음만 7개로 변경. 지난 행사 묶음은 10개로 유지한다.
+assert.equal(ctx.byId('pear-chuhwang-1218').unit,'7개');
+assert.equal(ctx.byId('pear-chuhwang-1218').price,9900);
 assert.equal(ctx.stockOf(ctx.byId('strawberry-nonsan-35-1220')),30);
 assert.equal(ctx.stockOf(ctx.byId('strawberry-chungju-35-1222')),40);
 for(const [i,t] of times.entries()){
