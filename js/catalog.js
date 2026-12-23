@@ -1483,3 +1483,11 @@ PRODUCTS.find(function(p){return p.id==="shine-normal-2kg-3-1206";}).price = 128
   );
   Object.assign(pear,{retailHiddenFrom:DANGU1222_FROM,retailHiddenUntil:DANGU1222_TO});
 })();
+
+// 12/23 단구점. 이전 치악산 딸기와 새 3×4 규격은 재고를 따로 관리한다.
+PRODUCTS.push(
+  P({id:"strawberry-trendyfarmer-1223",name:"트렌디파머 딸기",unit:"설향 500g · 1팩",price:14800,stock:30,
+    origin:"국내산(충주)",img:"strawberry",cats:["fruit"],tags:["트랜디파머","트렌디 파머","딸기","설향","충주"],desc:"사진은 상품 예시입니다."}),
+  P({id:"strawberry-chiaksan-34-1223",name:"치악산 딸기 3×4",unit:"1팩",price:13800,stock:15,
+    origin:"국내산(치악산)",img:"strawberry",cats:["fruit"],tags:["치악산","딸기","3x4","3*4"],desc:"사진은 상품 예시입니다."})
+);
