@@ -1521,7 +1521,7 @@ var DANGU1223_DEALS = {
   "shine-red-1221":[14800,"특가",16800],
   "egg-large-20261125":[4500,"특가",5000]
 };
-var DANGU1223_CONFIRMED_DOMESTIC = false; // 단감과 스치딸기 원산지 확인 직후 true로 변경.
+var DANGU1223_CONFIRMED_DOMESTIC = true; // 12/23 단감·스치딸기 국내산 확인.
 var DANGU1223_REGULAR = {"shine-normal-2kg-3-1206":12800,"lettuce-event-1216":4000,
   "lettuce-case-1204":45000,"tomato-lee-5kg-1204":16800};
 (function(){

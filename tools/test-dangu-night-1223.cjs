@@ -41,7 +41,7 @@ for (const enable of [false, true]) {
     location:{search:'',href:'https://test.invalid/'},PurchaseWait:{waiting:()=>false,enabled:()=>true}});
   for (const f of ['js/core.js','js/catalog.js','js/shop.js']) {
     let src=fs.readFileSync(f,'utf8').replace(/\ninit\(\);\nif \(typeof Business[^\n]+/,'\n');
-    if (f==='js/catalog.js' && enable) src=src.replace('var DANGU1223_CONFIRMED_DOMESTIC = false','var DANGU1223_CONFIRMED_DOMESTIC = true');
+    if (f==='js/catalog.js') src=src.replace(/var DANGU1223_CONFIRMED_DOMESTIC = (false|true)/, 'var DANGU1223_CONFIRMED_DOMESTIC = '+enable);
     vm.runInContext(src,c,{filename:f});
   }
   assert.equal(new Set(c.PRODUCTS.map(p=>p.id)).size,c.PRODUCTS.length);
