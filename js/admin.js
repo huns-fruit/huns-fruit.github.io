@@ -305,31 +305,76 @@ function pullOrdersFull(ids){
 var statusInFlight = {};
 /* 입금 확인을 올리는 중인 주문 — 같은 이유로 5초 조회가 입금 표시를 되돌리지 않게 한다 */
 var paidInFlight = {};
-function pushOrderStatus(no, next){
-  if (!sbOn()) return Promise.resolve(false);
-  var list = readOrders(), found = null;
-  for (var i=0;i<list.length;i++) if (list[i].no === no){ found = list[i]; break; }
-  if (!found) return Promise.resolve(false);
-  found.status = next;
-  statusInFlight[no] = (statusInFlight[no] || 0) + 1;
-  function done(ok){
-    statusInFlight[no]--;
-    if (statusInFlight[no] <= 0) delete statusInFlight[no];
-    if (!ok) ordersSig = null;      /* 못 올렸으면 다음 조회(5초)에서 전체를 받아 화면을 실제 상태로 되돌린다 */
-    return ok;
+/* 바꾼 것만 서버에 보낸다 (2026-12-25). 서버가 최신 주문에 그 부분만 합치므로 다른 기기가 바꾼 내용을 지우지 않는다.
+   같은 주문은 누른 순서대로 하나씩 보낸다. 결과 {ok, code: ok|changed|missing|network, status, data} */
+var orderQueue = {};
+function sendOrderChange(no, act, from, next, info){
+  function once(){
+    return sbRpc("retail_order_change", { p_no: no, p_act: act, p_from: from, p_next: next, p_info: info || {} }, 10000).then(function(r){
+      if (!r || typeof r.ok !== "boolean") throw new Error("unconfirmed order change");
+      return r;
+    });
   }
   function send(left){
-    return sbCall("retail_orders", {
-      method: "POST",
-      headers: { "Prefer": "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify([{ id: no, data: found, status: next, created_at: isoAt(found.at), updated_at: isoAt() }])
-    }).then(function(){ return true; }).catch(function(){
-      if (left <= 0) return false;
-      /* 한 번 더 시도 — 손님 화면이 취소·진행 상태를 놓치지 않게 */
+    return once().catch(function(){
+      if (left <= 0) return { ok: false, code: "network" };
       return new Promise(function(r){ setTimeout(r, 1200); }).then(function(){ return send(left - 1); });
     });
   }
-  return send(2).then(done);
+  function run(){
+    return send(2).then(function(r){
+      if (r.code !== "missing") return r;
+      /* 공용 DB에 올라간 적 없는 주문(되돌리기 한 주문)만 새로 넣는다. 지운 주문은 되살리지 않는다 */
+      var o = readOrders().filter(function(x){ return x && x.no === no; })[0];
+      if (!o || (!o.keepLocal && dbSeenRead()[no])) return r;
+      if (act === "print") o.printReq = Date.now();
+      return sbCall("retail_orders", {
+        method: "POST", headers: { "Prefer": "return=minimal" },
+        body: JSON.stringify([{ id: no, data: o, status: oStatus(o), created_at: isoAt(o.at), updated_at: isoAt() }])
+      }).then(function(){ return { ok: true, code: "ok", status: oStatus(o), data: {} }; }, function(){ return { ok: false, code: "network" }; });
+    });
+  }
+  var p = (orderQueue[no] || Promise.resolve()).then(run);
+  orderQueue[no] = p;
+  p.then(function(){ if (orderQueue[no] === p) delete orderQueue[no]; });
+  return p;
+}
+/* 서버가 알려 준 지금 값을 이 기기에도 적는다 */
+function applyOrderFields(no, keys, res){
+  if (!res || !res.data || !res.status) return;
+  var list = readOrders(), o = list.filter(function(x){ return x && x.no === no; })[0];
+  if (!o) return;
+  keys.forEach(function(k){
+    if (k === "status") o.status = res.status;
+    else if (Object.prototype.hasOwnProperty.call(res.data, k)) o[k] = res.data[k];
+    else if (res.code === "changed") delete o[k];
+  });
+  writeOrders(list);
+  renderOrders();
+}
+/* 저장 실패 · 다른 기기가 먼저 바꾼 경우를 알린다 */
+function warnOrderChange(no, res, what){
+  if (!sbOn()) return;
+  if (res.code === "changed"){
+    var now = readOrders().filter(function(x){ return x && x.no === no; })[0];
+    window.alert("다른 기기에서 이 주문을 먼저 바꿨어요.\n" + no + " · 지금 상태: " + (now ? statusLabel(now) : "확인 필요")
+      + "\n방금 누른 것은 저장하지 않았어요. 확인하고 필요하면 다시 눌러 주세요.");
+  } else if (res.code === "missing"){
+    window.alert("공용 DB에서 지워진 주문이라 저장하지 않았어요.\n" + no);
+  } else warnSaveFail(no + " " + what);
+}
+function pushOrderStatus(no, from, next, info){
+  if (!sbOn()) return Promise.resolve({ ok: false, code: "network" });
+  statusInFlight[no] = (statusInFlight[no] || 0) + 1;
+  return sendOrderChange(no, "status", from, next, info).then(function(res){
+    statusInFlight[no]--;
+    if (statusInFlight[no] <= 0){
+      delete statusInFlight[no];
+      applyOrderFields(no, ["status", "statusAt", "cancelReason", "cancelAt", "prevStatus"], res);
+    }
+    if (!res.ok){ ordersSig = null; ordersSigAt = 0; }   /* 다음 조회(5초)에서 화면을 실제 상태로 맞춘다 */
+    return res;
+  });
 }
 /* ── 입금 확인 (2026-11-30) ────────────────────────────────
    무통장입금 주문 카드의 ‘💰 입금 확인’ → 주문 data 에
@@ -363,10 +408,11 @@ function setOrderPaid(no, paid, by){
   writeOrders(list);
   paidInFlight[no] = (paidInFlight[no] || 0) + 1;
   renderOrders();
-  function done(ok){
+  var p = sendOrderChange(no, "paid", null, paid ? "true" : "false", { paidBy: (by === "auto") ? "auto" : "manual" }).then(function(res){
     paidInFlight[no]--;
     if (paidInFlight[no] <= 0) delete paidInFlight[no];
-    if (!ok){
+    if (res.ok){ if (!paidInFlight[no]) applyOrderFields(no, ["paid", "paidAt", "paidBy"], res); }
+    else {
       /* 못 올렸으면 화면도 되돌린다 — 새로고침하면 사라질 표시를 남기지 않게 */
       var l = readOrders();
       for (var j=0;j<l.length;j++) if (l[j].no === no){
@@ -374,27 +420,16 @@ function setOrderPaid(no, paid, by){
         break;
       }
       writeOrders(l);
-      ordersSig = null;          /* 다음 조회(5초)에서 실제 상태를 다시 받아 온다 */
+      ordersSig = null; ordersSigAt = 0;          /* 다음 조회(5초)에서 실제 상태를 다시 받아 온다 */
       renderOrders();
     }
-    return ok;
-  }
-  function send(left){
-    return sbCall("retail_orders", {
-      method: "POST",
-      headers: { "Prefer": "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify([{ id: no, data: found, status: oStatus(found), created_at: isoAt(found.at), updated_at: isoAt() }])
-    }).then(function(){ return true; }).catch(function(){
-      if (left <= 0) return false;
-      return new Promise(function(r){ setTimeout(r, 1200); }).then(function(){ return send(left - 1); });
-    });
-  }
-  var p = send(2).then(done);
-  p.then(function(ok){
-    if (ok) toast(paid ? ("💰 입금 확인했어요" + (by === "auto" ? " · 자동 대조" : "")) : "↩️ 미입금으로 되돌렸어요");
-    else warnSaveFail(no + " 입금 확인을 공용 DB에 저장하지 못했어요. 다시 눌러 주세요.");
+    return res;
   });
-  return p;
+  p.then(function(res){
+    if (res.ok) toast(paid ? ("💰 입금 확인했어요" + (by === "auto" ? " · 자동 대조" : "")) : "↩️ 미입금으로 되돌렸어요");
+    else warnOrderChange(no, res, "입금 확인을 공용 DB에 저장하지 못했어요. 다시 눌러 주세요.");
+  });
+  return p.then(function(res){ return res.ok; });
 }
 /* 자동 대조(농협 입금 메일)가 부르는 창구 — 주문번호만 넘기면 입금 확인으로 맞춘다 */
 window.markOrderPaid = function(no, opt){
@@ -1628,7 +1663,7 @@ function printOrderReceipt(no){
 /* ── 가게 프린터로 다시 인쇄 ──
    폰에서 누르면 공용 DB의 주문 data 에 printReq(누른 시각)를 적는다.
    포스 PC 의 '훈이네 영수증 자동인쇄기'가 5초마다 보고, 처음 보는 printReq 면 세우테크 프린터로 한 장 뽑는다.
-   (같은 printReq 는 다시 뽑지 않으므로 상태 변경 때 함께 올라가도 중복 인쇄되지 않는다) */
+   (같은 printReq 는 다시 뽑지 않는다) */
 var shopPrintBusy = {};
 function sendShopPrint(no){
   if (!sbOn()){ toast("인터넷 연결을 확인해 주세요"); return; }
@@ -1636,23 +1671,12 @@ function sendShopPrint(no){
   var list = readOrders(), found = null;
   for (var i = 0; i < list.length; i++) if (list[i] && list[i].no === no){ found = list[i]; break; }
   if (!found){ toast("주문을 찾지 못했어요 · 새로고침해 주세요"); return; }
-  found.printReq = Date.now();
-  writeOrders(list);
   shopPrintBusy[no] = true;
-  function send(left){
-    return sbCall("retail_orders", {
-      method: "POST",
-      headers: { "Prefer": "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify([{ id: no, data: found, status: oStatus(found), created_at: isoAt(found.at), updated_at: isoAt() }])
-    }).then(function(){ return true; }).catch(function(){
-      if (left <= 0) return false;
-      return new Promise(function(r){ setTimeout(r, 1200); }).then(function(){ return send(left - 1); });
-    });
-  }
-  send(1).then(function(ok){
+  sendOrderChange(no, "print").then(function(res){
     shopPrintBusy[no] = false;
-    toast(ok ? "🧾 가게 프린터로 보냈어요 · 5~10초 안에 나와요 (포스 PC 프로그램이 켜져 있어야 해요)"
-             : "보내지 못했어요 · 인터넷 연결을 확인하고 다시 눌러 주세요");
+    toast(res.ok ? "🧾 가게 프린터로 보냈어요 · 5~10초 안에 나와요 (포스 PC 프로그램이 켜져 있어야 해요)"
+      : res.code === "changed" || res.code === "missing" ? "취소됐거나 지워진 주문이라 보내지 않았어요"
+      : "보내지 못했어요 · 인터넷 연결을 확인하고 다시 눌러 주세요");
   });
 }
 /* 목록 위 일괄 인쇄 — 지금 필터에 보이는 주문 중 취소된 주문만 뺀다 */
@@ -1677,9 +1701,10 @@ function setStatus(no, next){
                ready: "포장 준비 완료 · 손님 화면에 ‘🛍️ 픽업 가능’",
                done: "완료 처리했어요 · 손님 화면에 바로 보여요",
                canceled: "주문을 취소했어요 · 손님 화면에 ‘❌ 주문 취소’로 보여요"};
-  var list = readOrders();
+  var list = readOrders(), from = null;
   for (var i=0;i<list.length;i++){
     if (list[i].no === no){
+      from = oStatus(list[i]);
       list[i].status = next;
       list[i].statusAt = Date.now();
       /* 끝난 주문에는 공동현관 비밀번호를 남기지 않는다 (2026-11-29 보안 강화) */
@@ -1688,9 +1713,10 @@ function setStatus(no, next){
       break;
     }
   }
+  if (!from) return;
   writeOrders(list);
-  pushOrderStatus(no, next).then(function(ok){
-    if (!ok && sbOn()) warnSaveFail(no + " 주문 상태를 공용 DB에 저장하지 못했어요. 손님 화면에는 아직 이전 상태로 보여요.");
+  pushOrderStatus(no, from, next).then(function(res){
+    if (!res.ok) warnOrderChange(no, res, "주문 상태를 공용 DB에 저장하지 못했어요. 손님 화면에는 아직 이전 상태로 보여요.");
   });
   renderOrders();
   renderBanner(); refreshAlarmUI(); ensureRinging();
@@ -1712,6 +1738,15 @@ async function cancelOrder(no, reason){
      토스 결제 취소(환불)를 먼저 성공시킨 뒤에 주문을 취소로 바꾼다 */
   if (found.pg && found.pg.paymentKey){
     toast("카드 결제를 취소·환불하는 중이에요…");
+    /* 환불은 되돌릴 수 없다 — 다른 기기가 먼저 바꾼 주문이면 환불하지 않고 멈춘다 */
+    var live = null;
+    try { live = await sbCallBounded("retail_orders?select=id,status&id=eq." + encodeURIComponent(no), {}, 8000); } catch(e){ live = null; }
+    if (!live || !live[0] || normStatus(live[0].status, found.mode) !== prev){
+      closeCancel(); ordersSig = null; ordersSigAt = 0; pullOrders();
+      window.alert(live ? "다른 기기에서 이 주문을 먼저 바꿨어요. 환불하지 않고 멈췄어요.\n화면이 바뀌면 확인하고 다시 눌러 주세요."
+        : "주문의 지금 상태를 확인하지 못해 환불하지 않고 멈췄어요.\n인터넷 연결을 확인하고 다시 눌러 주세요.");
+      return;
+    }
     var j = null;
     try {
       var r = await fetch(SB_URL + "/functions/v1/toss-cancel", {
@@ -1728,6 +1763,9 @@ async function cancelOrder(no, reason){
         + "\n토스페이먼츠 상점관리자에서 직접 취소해 주세요.");
       return;
     }
+    /* 기다리는 동안 새로 받은 주문·입금 표시를 지우지 않게 목록을 다시 읽는다 */
+    list = readOrders();
+    for (var n=0;n<list.length;n++) if (list[n].no === no){ found = list[n]; break; }
     found.refund = j.refund || { at: new Date().toISOString(), status: "CANCELED" };
     toast("결제 취소·환불까지 끝났어요");
   }
@@ -1738,8 +1776,8 @@ async function cancelOrder(no, reason){
   found.statusAt = Date.now();
   writeOrders(list);
   markAck(no);                 /* 새 주문 알림이 울리던 중이면 취소와 함께 멈춘다 */
-  pushOrderStatus(no, "canceled").then(function(ok){
-    if (!ok && sbOn()) warnSaveFail(no + " 주문 취소를 공용 DB에 올리지 못했어요. 손님 화면에는 아직 취소로 안 보여요.");
+  pushOrderStatus(no, prev, "canceled", { cancelReason: found.cancelReason }).then(function(res){
+    if (!res.ok) warnOrderChange(no, res, "주문 취소를 공용 DB에 올리지 못했어요. 손님 화면에는 아직 취소로 안 보여요.");
   });
   closeCancel();
   renderOrders();
