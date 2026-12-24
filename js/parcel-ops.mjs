@@ -128,8 +128,22 @@ export async function updateDesk(owner){
   catch{status.textContent='송장번호와 주문 상태를 확인하세요. 일괄 처리를 보류했습니다.';sent.disabled=false;}
  };
  put(section,'h3','교환·환불 검토 '+data.claims.length+'건');
+ // 처리 끝 표시. 서버 기능이 없으면 예전처럼 보여 준다
+ const states=data.claims.length?await sbRpc('retail_parcel_claims_state',{},15000).catch(()=>null):null;
+ if(v!==epoch)return;
  for(const c of data.claims){
-  const line=put(section,'p',c.kind+' · '+c.id+' · '+c.stage+' · '+c.reason);
+  const s=states?.[c.id],stage=s?.closedAt?'처리 끝 '+new Date(s.closedAt).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'}):c.stage;
+  const line=put(section,'p',c.kind+' · '+c.id+' · '+stage+' · '+c.reason);
+  if(s&&!s.photo){put(line,'small',' · 보관 기간이 지나 사진을 지웠어요');continue;}
+  if(s){
+   const end=put(line,'button',s.closedAt?'다시 확인 중으로':'처리 끝');end.className='minor';end.dataset.close=c.id;
+   end.onclick=async()=>{
+    if(!s.closedAt&&!confirm(c.kind+' 처리를 모두 마쳤나요?\n이 표시로 환불되거나 손님께 안내가 가지는 않아요. 사진은 오늘부터 3개월 안에 지워요.'))return;
+    end.disabled=true;
+    try{if(await sbRpc('retail_parcel_claim_close',{p_id:c.id,p_closed:!s.closedAt},15000)!=='saved')throw 0;await updateDesk(true);}
+    catch{end.disabled=false;end.textContent='저장하지 못했어요 · 다시 누르기';}
+   };
+  }
   const b=put(line,'button','사진 확인');b.className='minor';
   b.onclick=async()=>{const img=put(line,'img','');img.style.maxWidth='100%';img.src='data:image/jpeg;base64,'+await call('photo',c.id);b.remove()};
  }

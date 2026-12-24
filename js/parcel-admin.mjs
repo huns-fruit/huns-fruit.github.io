@@ -1,5 +1,5 @@
 import {css,packSlip} from './parcel-pack.mjs?v=20261211-parcel-v1';
-import {updateDesk} from './parcel-ops.mjs?v=20261220-boxes';
+import {updateDesk} from './parcel-ops.mjs?v=20261224-photos';
 const $=id=>document.getElementById(id);
 
 const labels={ready:'입금 확인 · 포장 준비',cancel:'접수 취소 · 재고 복원',refund:'카드 전액 취소 및 재고 복원',delivered:'실제 배송 완료'};

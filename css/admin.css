@@ -458,3 +458,7 @@ body.staff #tabOrders .sums{grid-template-columns:repeat(2,1fr)}
 .pcbtns{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:10px}
 .pcbtns .cxno{border:1.5px solid #DDE1E4;background:#fff;color:var(--ink2)}
 .pfhelp{font-size:12px;font-weight:700;color:var(--ink3);line-height:1.45}
+#cphPanel .cph-on{display:flex;align-items:center;gap:10px;min-height:44px}
+#cphPanel .cph-on input{width:22px;height:22px;min-height:0;flex:0 0 auto}
+#cphPanel ul{margin:8px 0;padding-left:18px;font-size:13px;overflow-wrap:anywhere}
+#cphWarn{color:#B3342B;font-weight:750}

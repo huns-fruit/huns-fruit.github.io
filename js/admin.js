@@ -1809,7 +1809,8 @@ function claimCardHtml(c){
     h += '<div class="oacts"><button type="button" class="ghost" data-claim-photos'
       + (claimPhotoLoading[c.no] ? ' disabled>사진 불러오는 중…' : '>📷 사진 ' + c.photoCount + '장 보기') + '</button></div>';
   } else {
-    h += '<p class="cnopic">사진이 저장되지 않은 접수예요 · 손님께 다시 받아 주세요</p>';
+    h += st !== "checking" ? '<p class="cnopic">남아 있는 사진이 없어요 · 처리가 끝난 접수의 사진은 3개월 안에 지워요</p>'
+      : '<p class="cnopic">사진이 저장되지 않은 접수예요 · 손님께 다시 받아 주세요</p>';
   }
   if (c.memo) h += '<div class="omemo">📝 ' + esc(c.memo) + '</div>';
   var dis = claimAdminBusy || claimAdminError ? " disabled" : "";
@@ -3092,6 +3093,7 @@ function bootAdmin(){
     });
   }
   unlockApp();
+  if (ROLE === "admin" && typeof ClaimPhotos !== "undefined") ClaimPhotos.mount();   /* 처리 끝난 접수 사진 지우기 */
   PurchaseWaitAdmin.bind();
   init();
 }
