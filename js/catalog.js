@@ -1316,6 +1316,7 @@ var DANGU1222_DEALS = {
 };
 function danguNightDeals(){
   var t = koreanStamp();
+  if (typeof DANGU1224_FROM !== "undefined" && t >= DANGU1224_FROM && t < DANGU1224_TO) return DANGU1224_DEALS;
   if (t >= DANGU1223_FROM && t < DANGU1223_TO) return DANGU1223_DEALS;
   if (t >= DANGU1222_FROM && t < DANGU1222_TO) return DANGU1222_DEALS;
   if (t >= "2026-12-21 21:00" && t < "2026-12-22 00:00") return DANGU1221_DEALS;
@@ -1328,7 +1329,7 @@ function danguNightDeal(id){
     return {price:row[0],was:row[2],deal:true,pickupOnly:false,maxQty:1,
       flag:"밤 12시까지 · 1단 한정",badges:[["주문당 1단","hot"],["밤 12시까지","hot"]]};
   }
-  if (deals === DANGU1223_DEALS && row) {
+  if ((deals === DANGU1223_DEALS || (typeof DANGU1224_DEALS !== "undefined" && deals === DANGU1224_DEALS)) && row) {
     var badge = row[1];
     return {price:row[0],was:row[2],deal:true,pickupOnly:false,
       flag:badge + " · 자정까지",badges:[[badge,"hot"],["자정까지","hot"]]};
@@ -1556,4 +1557,42 @@ var DANGU1223_REGULAR = {"shine-normal-2kg-3-1206":12800,"lettuce-event-1216":40
       delete DANGU1223_DEALS[id];
     });
   }
+})();
+
+// 단구점 12/24 밤 판매: 21시 신규 입고 공개, 두 행사만 자정 종료.
+var DANGU1224_FROM = "2026-12-24 21:00", DANGU1224_TO = "2026-12-25 00:00";
+var DANGU1224_DEALS = {
+  "strawberry-trendyfarmer-upper-1224":[9000,"상 · 특가",9900],
+  "strawberry-schi-3-1223":[19800,"특가",22000]
+};
+var DANGU1224_TOPMARU_ORIGIN = "국내산";
+(function(){
+  function effective(p,key,value){
+    if (!p) return;
+    var old=p[key];
+    Object.defineProperty(p,key,{configurable:true,enumerable:true,get:function(){return koreanStamp()>=DANGU1224_FROM ? value : old;}});
+  }
+  var old = byId("strawberry-chungju-35-1222");
+  if (old) { old.availTo=DANGU1224_FROM; old.hideInAdminAfterExpiry=true; }
+  effective(byId("strawberry-trendyfarmer-1223"),"name","트렌디파머 딸기 [특]");
+  effective(byId("strawberry-schi-3-1223"),"name","스치딸기 3번~4번");
+  effective(byId("tangerine-seogwipo-s"),"unit","5kg · S");
+  function item(id,name,unit,price,origin,tags){
+    return P({id:id,name:name,unit:unit,price:price,origin:origin,img:"",cats:["fruit"],tags:tags,retailAvailableFrom:DANGU1224_FROM});
+  }
+  function berry(id,name,price,origin,tags){
+    return item(id,name,"500g · 1팩",price,origin,["딸기","3x5"].concat(tags));
+  }
+  var fresh = [
+    berry("strawberry-stock-35-1224","재고 딸기 3×5",9900,"국내산",["재고"]),
+    berry("strawberry-chungju-35-fresh-1224","충주 딸기 3×5 [새입고]",11800,"국내산",["충주","새입고"]),
+    berry("strawberry-nonsan-35-fresh-1224","논산 딸기 3×5 [새입고]",9900,"국내산(논산)",["논산","새입고"]),
+    item("strawberry-trendyfarmer-upper-1224","트렌디파머 딸기 [상]","설향 500g · 1팩",9900,"국내산(충주)",["딸기","트랜디파머","설향","상"])
+  ];
+  if (DANGU1224_TOPMARU_ORIGIN) fresh.splice(3,0,berry("strawberry-topmaru-35-fresh-1224","탑마루 딸기 3×5 [새입고]",12800,DANGU1224_TOPMARU_ORIGIN,["탑마루","새입고"]));
+  PRODUCTS.splice.apply(PRODUCTS,[0,0].concat(fresh));
+  var at = PRODUCTS.findIndex(function(p){return p.id==="tangerine-seogwipo-m";});
+  PRODUCTS.splice(at<0 ? PRODUCTS.length : at+1,0,
+    item("tangerine-seogwipo-b-l-1224","서귀포 감귤 B급","5kg · L",11800,"제주 서귀포",["감귤","귤","B급"]),
+    item("tangerine-seogwipo-b-2l-1224","서귀포 감귤 B급","5kg · 2L",9900,"제주 서귀포",["감귤","귤","B급"]));
 })();
