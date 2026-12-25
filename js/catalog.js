@@ -1599,9 +1599,9 @@ var DANGU1224_TOPMARU_ORIGIN = "국내산";
 
 // 단구점 12/25. 구 재고 및 신고배 1봉지와 구분한다.
 PRODUCTS.push(
-  P({id:"spinach-1225",name:"시금치",unit:"1단",price:2500,origin:"",cats:["veg"],tags:["시금치"]}),
+  P({id:"spinach-1225",name:"시금치",unit:"1단",price:2500,origin:"국내산",cats:["veg"],tags:["시금치"]}),
   P({id:"broccoli-kr-1225",name:"브로콜리",unit:"1개",price:1000,origin:"국내산",cats:["veg"],tags:["브로콜리","브로코리"]}),
-  P({id:"pear-singo-home-5kg-1225",name:"가정용 신고배",unit:"5kg",price:9900,origin:"",cats:["fruit"],tags:["배","신고배","신고배 가정용"]})
+  P({id:"pear-singo-home-5kg-1225",name:"가정용 신고배",unit:"5kg",price:9900,origin:"국내산",cats:["fruit"],tags:["배","신고배","신고배 가정용"]})
 );
 
 // 단구점 12/25 가격 수정. 봄동 1kg·시나노골드 1봉 추가.

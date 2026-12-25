@@ -17,9 +17,9 @@ for (const path of ["js/core.js","js/catalog.js","js/shop.js"]) {
   vm.runInContext(source,c,{filename:path});
 }
 const rows = [
-  ["spinach-1225","시금치","1단",2500,"","veg"],
+  ["spinach-1225","시금치","1단",2500,"국내산","veg"],
   ["broccoli-kr-1225","브로콜리","1개",1000,"국내산","veg"],
-  ["pear-singo-home-5kg-1225","가정용 신고배","5kg",9900,"","fruit"]
+  ["pear-singo-home-5kg-1225","가정용 신고배","5kg",9900,"국내산","fruit"]
 ];
 const sql = fs.readFileSync("supabase/migrations/20261225005857_dangu_veg_pear_1225.sql","utf8");
 const additions = JSON.parse(sql.match(/additions constant jsonb := '([^']+)'/)[1]);
