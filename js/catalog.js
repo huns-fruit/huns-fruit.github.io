@@ -1596,3 +1596,10 @@ var DANGU1224_TOPMARU_ORIGIN = "국내산";
     item("tangerine-seogwipo-b-l-1224","서귀포 감귤 B급","5kg · L",11800,"제주 서귀포",["감귤","귤","B급"]),
     item("tangerine-seogwipo-b-2l-1224","서귀포 감귤 B급","5kg · 2L",9900,"제주 서귀포",["감귤","귤","B급"]));
 })();
+
+// 단구점 12/25. 구 재고 및 신고배 1봉지와 구분한다.
+PRODUCTS.push(
+  P({id:"spinach-1225",name:"시금치",unit:"1단",price:2500,origin:"",cats:["veg"],tags:["시금치"]}),
+  P({id:"broccoli-kr-1225",name:"브로콜리",unit:"1개",price:1000,origin:"국내산",cats:["veg"],tags:["브로콜리","브로코리"]}),
+  P({id:"pear-singo-home-5kg-1225",name:"가정용 신고배",unit:"5kg",price:9900,origin:"",cats:["fruit"],tags:["배","신고배","신고배 가정용"]})
+);
