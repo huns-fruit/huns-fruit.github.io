@@ -1434,20 +1434,38 @@ function nightEventProducts(){
   if (typeof DANGU1225_DEALS === "undefined" || deals !== DANGU1225_DEALS) return [];
   return dealProducts().filter(function(p){ return deals[p.id]; });
 }
-function nightRowHtml(p){
-  var cl = clearanceOf(p.id);
-  return '<article class="dcard nrow" data-id="' + p.id + '"><div class="nt"><h3>' + esc(p.name) + '</h3>'
-    + '<p>' + esc((p.origin ? p.origin + " · " : "") + p.unit) + '</p>' + stockBadgeHtml(p) + '</div>'
-    + '<div class="np">' + (cl && cl.was ? '<s>' + money(cl.was) + '원</s>' : '') + '<b>' + money(priceOf(p, 0)) + '원</b></div>'
-    + '<div class="na">' + rowAction(p) + '</div></article>';
+var NIGHT_HERO = "strawberry-schi-3-1223";   /* 매장에서 찍은 실제 사진이 있는 상품을 크게 */
+function nightPhoto(p){
+  if (IMG[p.img]) return thumb(p);
+  var key = isStrawberryProduct(p) ? "strawberry" : /감귤|귤/.test(p.name) ? "tangerine" : "";
+  return key ? '<img src="' + IMG[key] + '" alt="" loading="lazy" decoding="async">' : "";
+}
+function nightPriceHtml(p){
+  var cl = clearanceOf(p.id), now = priceOf(p, 0), was = cl && cl.was > now ? cl.was : 0;
+  return (was ? '<s>' + money(was) + '원</s>' : '')
+    + '<div class="npr">' + (was ? '<em>' + Math.floor((was - now) * 100 / was) + '%</em>' : '') + '<b>' + money(now) + '원</b></div>';
+}
+function nightIsCitrus(p){ return /귤/.test(p.name); }
+function nightRowHtml(p, kind){
+  var pack3 = p.id === "blueberry-chile-14-3pack-1225" ? '<span class="n1">1팩에 ' + money(Math.round(priceOf(p, 0) / 3)) + '원꼴</span>' : "";
+  return '<article class="dcard nrow ' + kind + '" data-id="' + p.id + '">' + (kind === "nline" ? "" : '<div class="ni">' + nightPhoto(p) + '</div>')
+    + '<div class="nt"><h3>' + esc(p.name) + '</h3><p>' + esc(kind === "nline" ? p.unit.replace("5kg · ", "") + "사이즈 · " + p.origin : (p.origin ? p.origin + " · " : "") + p.unit) + '</p>'
+    + (kind === "nline" ? stockBadgeHtml(p) : "") + '</div><div class="np">' + pack3 + nightPriceHtml(p) + (kind === "nline" ? "" : stockBadgeHtml(p)) + '</div><div class="na">' + rowAction(p) + '</div></article>';
 }
 function renderNight(){
   var sec = $("#nightSec");
   if (!sec) return;
   var list = PurchaseWait.waiting() || state.q.trim() || state.filter !== "all" ? [] : nightEventProducts();
+  var hero = list.filter(function(p){ return p.id === NIGHT_HERO; });
+  var citrus = list.filter(nightIsCitrus);
+  var rest = list.filter(function(p){ return hero.indexOf(p) < 0 && citrus.indexOf(p) < 0; });
+  function rows(items, kind){ return items.map(function(p){ return nightRowHtml(p, kind); }).join(""); }
   sec.hidden = !list.length;
-  sec.innerHTML = list.length ? '<div class="nh"><h2>🔥 밤 9시~12시 행사</h2><em id="nightTimer">' + dealTimerText() + '</em></div>'
-    + '<p class="nn">밤 12시가 지나면 원래 가격으로 돌아가요</p>' + list.map(nightRowHtml).join("") : "";
+  sec.innerHTML = list.length ? '<div class="nh"><h2>오늘 밤 싸게 드려요</h2><p>9시부터 12시까지</p><span id="nightTimer">' + dealTimerText() + '</span></div>'
+    + rows(hero, "nhero")
+    + (citrus.length ? '<div class="ncit"><img src="' + IMG.tangerine + '" alt="" decoding="async"><div><h3>귤 5kg 박스</h3><p>크기별로 골라 담으세요</p></div></div>' + rows(citrus, "nline") : "")
+    + (rest.length ? '<div class="ngrid">' + rows(rest, "ncard") + '</div>' : "")
+    + '<p class="nn">귤, 충주 딸기, 블루베리 사진은 상품 예시예요</p>' : "";
 }
 function renderDeals(){
   renderNight();
