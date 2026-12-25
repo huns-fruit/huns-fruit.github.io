@@ -228,25 +228,7 @@ function catItems(){
 }
 function loadCatalog(){ state.catalog = catItems(); }
 
-/* ── 시간 정해 둔 떨이 ── 정한 시간(한국 시간) 동안만 가격·등급을 바꾼다. 사장님 페이지에서 고친 값보다 우선한다.
-   grade:"C" 이면 기존 C급 규칙대로 '매장 포장만(배달 불가)'이 된다. 시간이 지나면 저절로 원래대로 돌아간다. */
-/* 쓰는 법: "상품id": {from:"2026-11-27 15:00", to:"2026-11-27 20:00", price:9900, grade:"C", comment:"…"}
-   (지난 떨이는 끝나면 지운다 — 11/27 딸기 3×4 떨이 정리함) */
-/* 2026-11-30 사장님: 오늘 오후 4시까지 '웹 주문·매장 픽업 전용' 타임세일 4종 — 오늘의 행사 맨 앞, 배달 불가.
-   pickupOnly: 매장 포장만 · deal: 오늘의 행사에 노출 · maxQty: 1주문 최대 수량 · flag: 행사 카드 표시 · was: 원래 가격(줄 긋기)
-   시간 안에는 공용 DB(사장님 페이지)에 남은 예전 가격보다 이 가격이 우선하고, 4시가 지나면 저절로 원래대로 돌아간다. */
-var TIMESALE_TO = "2026-11-30 16:00";
-var TIMESALE_NOTE = "11/30 오후 4시까지 웹 주문·매장 픽업 전용 특가 (품절 시 조기 종료)";
-var CLEARANCE = {
-  /* 12/26 하루만 (사장님 요청) — 서버 가격표의 clearance 와 같은 시간·가격 */
-  "blueberry-chile-14-1220": {from:"2026-12-26 00:00", to:"2026-12-27 00:00", price:4000, was:5000, deal:true, flag:"오늘만", badges:[["오늘만","hot"]]},
-  "dragonfruit-white-4-1127": {"from":"2026-12-04 00:00","to":"2026-12-05 00:00","price":9900,"deal":true,"flag":"12/4 행사"},
-  "danhobak": {"from":"2026-12-04 00:00","to":"2026-12-05 00:00","price":1000,"deal":true,"flag":"12/4 행사"},
-  "aehobak": {"from":"2026-12-04 00:00","to":"2026-12-05 00:00","price":1000,"deal":true,"flag":"12/4 행사"},
-  "cabbage-retail-deal":  {from:"2026-11-30 00:00", to:TIMESALE_TO, price:4000,  was:5000,  pickupOnly:true, deal:true, flag:"픽업특가", comment:TIMESALE_NOTE},
-  "daepa-gwan-1130":      {from:"2026-11-30 00:00", to:TIMESALE_TO, price:3900,              pickupOnly:true, deal:true, flag:"픽업특가", comment:TIMESALE_NOTE},
-  "strawberry-won-3x3x4": {from:"2026-11-30 00:00", to:TIMESALE_TO, price:9900,  was:14800, pickupOnly:true, deal:true, flag:"1인 2팩", maxQty:2, badges:[["1인 2팩 한정","hot"]], comment:TIMESALE_NOTE}
-};
+/* 시간 정해 둔 떨이 표(CLEARANCE)는 사장님 화면도 함께 쓰도록 catalog.js 에 있다 */
 function timesaleOn(){ return Object.keys(CLEARANCE).some(function(id){ var c = clearanceOf(id); return c && c.pickupOnly; }); }
 function kstStamp(){ var d = kstDate(); return d.getFullYear() + "-" + pad2(d.getMonth()+1) + "-" + pad2(d.getDate()) + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()); }
 function clearanceOf(id){

@@ -1066,6 +1066,7 @@ function gradeOpts(cur){
 
 /* ── 상단 시계 ──────────────────────────── */
 function tick(){
+  clearEndedSales();
   var d = new Date();
   var days = ["일","월","화","수","목","금","토"];
   $("#today").textContent = (d.getMonth()+1) + "월 " + d.getDate() + "일 (" + days[d.getDay()] + ")";
@@ -1927,6 +1928,26 @@ function prodMatches(p){
   var hay = p.name + " " + p.unit + " " + (p.origin || "") + " " + (p.desc || "") + " " + (p.tags || []).join(" ");
   return hay.toLowerCase().indexOf(q) > -1;
 }
+/* 시간 한정 할인 안내 — 가격 칸은 원래 가격이라, 지금 손님이 보는 가격을 따로 알려 준다 */
+function saleUntilText(until){
+  var day = until.slice(0,10), time = until.slice(11), today = koreanDateKey();
+  if (time === "24:00" || (time === "00:00" && day === koreanDateKey(new Date(Date.now() + 86400000)))) return "오늘 밤 12시";
+  return (day === today ? "오늘" : Number(day.slice(5,7)) + "월 " + Number(day.slice(8)) + "일") + " " + time;
+}
+function saleNoteHtml(p){
+  var sale = timedSaleOf(p);
+  if (!sale) return "";
+  var base = effPrice(p, 0), separate = base !== sale.price;   /* 밤 행사는 가격 칸에도 할인가가 나와 원래 가격을 따로 적지 않는다 */
+  return '<p class="psale" data-sale-until="' + sale.until + '"><b>할인 중 · 손님 가격 ' + money(sale.price) + '원</b>'
+    + '<span>' + saleUntilText(sale.until) + '까지' + (sale.pickupOnly ? ' · 포장만' : '') + (separate ? ', 끝나면 ' + money(base) + '원' : '')
+    + (isStaff() || !separate ? '' : '<br>아래 가격은 할인이 끝난 뒤 가격이에요') + '</span></p>';
+}
+function clearEndedSales(){
+  var now = koreanStamp();
+  document.querySelectorAll("[data-sale-until]").forEach(function(el){
+    if (now >= el.getAttribute("data-sale-until").replace(/^(.{10}) 24:00$/, "$1 99:99")) el.remove();
+  });
+}
 function prodRowHtml(p){
   var sold = isSold(p), stock = effStock(p), cmt = ov(p.id).comment || "";
   var low = (!sold && stock !== null && stock <= 5) ? '<span class="low' + (stock <= 2 ? '' : ' soon') + '">오늘 ' + stock + unitWord(p) + ' 남음</span>' : '';
@@ -1935,6 +1956,7 @@ function prodRowHtml(p){
   h += '<div class="th">' + thumb(p) + (sold ? '<span class="so">품절</span>' : '') + '</div>';
   h += '<div class="pbody"><div class="pname"><b>' + esc(p.name) + '</b><small>' + esc(p.unit) + '</small>'
     + (sold ? '<span class="low soldtag">' + (timedDecember13Hold(p) ? "12월 13일까지 품절" : "품절") + '</span>' : '') + low + gradeChipHtml(p) + '</div>';
+  h += saleNoteHtml(p);
   h += '<div class="pctl">';
   var staff = isStaff();   /* 직원: 가격·등급·코멘트는 보기만 */
   if (p.opts){
