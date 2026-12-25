@@ -1316,6 +1316,7 @@ var DANGU1222_DEALS = {
 };
 function danguNightDeals(){
   var t = koreanStamp();
+  if (typeof DANGU1225_FROM !== "undefined" && t >= DANGU1225_FROM && t < DANGU1225_TO) return DANGU1225_DEALS;
   if (typeof DANGU1224_FROM !== "undefined" && t >= DANGU1224_FROM && t < DANGU1224_TO) return DANGU1224_DEALS;
   if (t >= DANGU1223_FROM && t < DANGU1223_TO) return DANGU1223_DEALS;
   if (t >= DANGU1222_FROM && t < DANGU1222_TO) return DANGU1222_DEALS;
@@ -1329,7 +1330,7 @@ function danguNightDeal(id){
     return {price:row[0],was:row[2],deal:true,pickupOnly:false,maxQty:1,
       flag:"밤 12시까지 · 1단 한정",badges:[["주문당 1단","hot"],["밤 12시까지","hot"]]};
   }
-  if ((deals === DANGU1223_DEALS || (typeof DANGU1224_DEALS !== "undefined" && deals === DANGU1224_DEALS)) && row) {
+  if ((deals === DANGU1223_DEALS || (typeof DANGU1224_DEALS !== "undefined" && deals === DANGU1224_DEALS) || (typeof DANGU1225_DEALS !== "undefined" && deals === DANGU1225_DEALS)) && row) {
     var badge = row[1];
     return {price:row[0],was:row[2],deal:true,pickupOnly:false,
       flag:badge + " · 자정까지",badges:[[badge,"hot"],["자정까지","hot"]]};
@@ -1623,4 +1624,39 @@ PRODUCTS.push(
     var p = byId(id);
     if (p && !p.origin) p.origin = "외국산(미국·캐나다·호주 등)";
   });
+})();
+
+// 단구점 12/25 저녁: 20시부터 새 상품·재고 표시, 21시~자정만 할인. 자정에 정가로 돌아간다.
+var DANGU1225_OPEN = "2026-12-25 20:00", DANGU1225_FROM = "2026-12-25 21:00", DANGU1225_TO = "2026-12-26 00:00";
+var DANGU1225_DEALS = {
+  "strawberry-chungju-35-fresh-1224":[9900,"재고",11800],
+  "strawberry-schi-3-1223":[19800,"특가",22000],
+  "tangerine-gyullo-m-1225":[15000,"특가",16800],
+  "tangerine-seogwipo-s":[14800,"특가",16800],
+  "tangerine-seogwipo-m":[13800,"특가",15000],
+  "tangerine-seogwipo-b-l-1224":[9900,"특가",11800],
+  "tangerine-high-brix-m-1207":[18800,"특가",22800],
+  "tangerine-haetbit-s-5kg-1215":[19800,"특가",25000],
+  "blueberry-chile-14-3pack-1225":[9900,"3팩 특가"]
+};
+(function(){
+  function from8(id,key,value){
+    var p = byId(id), old = p[key];
+    Object.defineProperty(p,key,{configurable:true,enumerable:true,get:function(){return koreanStamp() >= DANGU1225_OPEN ? value : old;}});
+  }
+  function after(id,p){ PRODUCTS.splice(PRODUCTS.findIndex(function(x){return x.id === id;})+1,0,p); }
+  from8("strawberry-chungju-35-fresh-1224","name","충주 딸기 3×5 [재고]");
+  from8("strawberry-nonsan-35-fresh-1224","name","논산 딸기 3×5 [재고]");
+  from8("sangchu-2kg-1202","price",48000);
+  byId("strawberry-topmaru-35-fresh-1224").stockUnit = "팩";
+  byId("tangerine-seogwipo-b-l-1224").stockUnit = "박스";
+  byId("tangerine-sanhahong-1221").stockUnit = "박스";
+  Object.assign(byId("bansee-25-sm-1207"),{availTo:DANGU1225_OPEN,hideInAdminAfterExpiry:true});
+  after("strawberry-topmaru-35-fresh-1224",P({id:"strawberry-nonsan-34-fresh-1225",name:"논산 딸기 3×4 [새입고]",unit:"500g · 1팩",price:14800,
+    origin:"국내산(논산)",img:"",cats:["fruit"],tags:["딸기","논산","새입고","3x4","3*4"],retailAvailableFrom:DANGU1225_OPEN}));
+  after("tangerine-high-brix-m-1207",P({id:"tangerine-gyullo-m-1225",name:"귤로장생 감귤",unit:"5kg · M",price:16800,
+    origin:"제주산",img:"tangerine",cats:["fruit"],tags:["귤로장생","감귤","귤"],retailAvailableFrom:DANGU1225_OPEN}));
+  after("blueberry-chile-14-1220",P({id:"blueberry-chile-14-3pack-1225",name:"블루베리 14mm 3팩",unit:"3팩",price:9900,
+    origin:"칠레산",img:byId("blueberry-chile-14-1220").img,cats:["fruit","deal"],tags:["블루베리","칠레산","3팩"],
+    retailAvailableFrom:DANGU1225_FROM,availTo:DANGU1225_TO,hideInAdminAfterExpiry:true}));
 })();
