@@ -1611,3 +1611,13 @@ PRODUCTS.push(
     P({id:"bomdong-1kg-1225",name:"봄동",unit:"1kg",price:3000,origin:"국내산",cats:["veg"],tags:["봄동","봄동배추"]}),
     P({id:"apple-sinano-gold-1225",name:"시나노골드",unit:"1봉",price:9900,origin:"국내산",cats:["fruit"],tags:["시나노골드","사과"]}));
 })();
+
+/* 12/25 사장님 확인: 비어 있던 원산지. 자몽은 미국산, 나머지는 국내산.
+   강릉두부 300g·강릉심해 두부·해천수 두부 1kg 은 예전 라벨 기록(외국산 콩)과 달라 확인할 때까지 비워 둔다. */
+(function(){
+  var kr = "tangerine-high-brix-m-1207 tangerine-haetbit-s-5kg-1215 hongmaehyang-pack tomato-lee-5kg-1204 red-cabbage-case-1204 napa-mini lettuce-event-1216 lettuce-case-1204 sangchu-2kg-1202 peeled-garlic-1kg-1204 cheongyang-1kg-1204 green-bell-pepper-1kg-1204 paprika paprika-red-1kg-1204 paprika-red-case-1204 paprika-yellow-1kg-1204 paprika-yellow-case-1204 enoki-3 king-oyster oyster-mushroom sprouts-curly-case-1204 sprouts-straight-case-1204 mung-sprouts-4kg-1204 dotori-muk-400g seaweed-stem";
+  kr.split(" ").concat("cafe-grapefruit-case-1211").forEach(function(id){
+    var p = byId(id);
+    if (p && !p.origin) p.origin = id === "cafe-grapefruit-case-1211" ? "미국산" : "국내산";
+  });
+})();
