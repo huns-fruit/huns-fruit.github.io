@@ -342,12 +342,12 @@
       var h = String(location.hash || "");
       var m = h.match(/^#cat-([a-z]+)$/);
       if (m){
-        var cb = document.querySelector("#catIn [data-cat='" + m[1] + "']");
-        if (cb){ cb.click(); var menus = document.querySelector(".menus"); if (menus) menus.scrollIntoView({ block: "start" }); }
+        var cb = document.querySelector("#catIn [data-corner='" + (m[1] === "fruit" ? "strawberry" : m[1]) + "']");
+        if (cb) cb.click();
       } else if (h === "#deals"){
         var d = document.getElementById("dealSec");
         if (d && !d.hidden) d.scrollIntoView({ block: "start" });
-        else { var c2 = document.querySelector("#catIn [data-cat='deal']"); if (c2) c2.click(); }
+        else { var c2 = document.querySelector("#catIn [data-corner='deal']"); if (c2) c2.click(); }
       }
     } catch(e){}
   }

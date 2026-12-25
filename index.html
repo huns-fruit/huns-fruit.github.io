@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2AC1BC">
+<meta name="theme-color" content="#14573A">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%8D%93%3C/text%3E%3C/svg%3E">
 <title>훈이네과일야채 단구점 | 배달 · 포장 주문</title>
 <meta name="description" content="원주 단구동 훈이네과일야채 소매 주문. 오늘 입고한 과일·채소·계란을 시내 배달 또는 매장 포장으로 간편하게 주문하세요.">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="css/base.css?v=20261221-fruit-groups">
-<link rel="stylesheet" href="css/shop.css?v=20261226-pause1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&display=swap">
+<link rel="stylesheet" href="css/shop.css?v=20261226-home5">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Gaegu:wght@700&display=swap">
 <link rel="stylesheet" href="css/business.css?v=20261208-business-invite">
 <link rel="stylesheet" href="css/push.css?v=20261201-push4">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -30,19 +30,50 @@
 <main id="viewShop">
   <header class="hd">
     <div class="hd-row">
-      <div class="hd-title">훈이네과일야채 <span class="hd-branch">단구점</span></div>
+      <p class="hd-name">훈이네과일야채<span>원주 단구점</span></p>
       <div class="hq-head-group"><button class="hq-entry" id="hq-entry" type="button" aria-haspopup="dialog">문의하기</button><button class="hd-call" id="callBtn" aria-label="가게 전화 걸기">전화</button></div>
     </div>
     <div class="hd-search">
       <span class="hd-ico">🔍</span>
-      <input id="q" type="search" inputmode="search" enterkeyhint="search" autocapitalize="off" autocomplete="off" placeholder="메뉴를 검색해 보세요" aria-label="메뉴 검색">
+      <input id="q" type="search" inputmode="search" enterkeyhint="search" autocapitalize="off" autocomplete="off" placeholder="과일, 채소 이름 검색" aria-label="메뉴 검색">
       <button class="hd-clear" id="qClear" aria-label="검색어 지우기" hidden>✕</button>
     </div>
   </header>
 
+  <div class="mode-tabs" id="modeTabs" role="tablist">
+    <button data-mode="delivery" role="tab" aria-selected="true">배달<small>시내 3만 원부터</small></button>
+    <button data-mode="pickup" role="tab" aria-selected="false">포장<small>2만 원부터</small></button>
+  </div>
   <div class="ordstrip" id="ordStrip" hidden></div>
 
   <section class="night" id="nightSec" hidden aria-label="밤 9시부터 12시까지 행사 상품"></section>
+
+
+  <a id="houParcelEntry" href="/parcel.html" hidden style="display:block;margin:9px 16px 0;padding:10px 12px;border-radius:9px;background:#23583a;color:white;text-align:center;text-decoration:none;font-weight:800">택배 가능 상품</a>
+  <style>#houParcelEntry[hidden]{display:none}</style>
+  <div class="mb" id="modeBanner"></div>
+  <button class="morebtn wait-history" id="waitHistory" type="button" hidden>구매 대기 내역</button>
+
+  <!-- 오늘의 행사 — 사진·가격을 크게, 메뉴 목록 위에 (2026-11-23) -->
+  <section class="deals" id="dealSec" hidden aria-label="오늘의 행사 상품"></section>
+
+  <button class="reorder" id="reorderBtn" hidden>🔁 지난번 시킨 거 그대로 담기</button>
+
+  <nav class="cats" aria-label="상품 코너"><div class="in" id="catIn"></div></nav>
+
+  <section class="menus">
+    <div class="mhead"><h2 id="menuTitle">오늘 입고 상품</h2><span class="n" id="menuCount">45개 상품</span></div>
+    <div id="menuList"></div>
+    <div class="empty" id="empty" hidden>
+      
+      <b>찾는 메뉴가 없어요</b>
+      다른 이름으로 검색하거나 위 사진을 눌러 코너를 둘러보세요.<br>
+      <span style="font-size:12.5px;color:#8F8F8F">예: 딸기 · 귤 · 사과 · 계란 · 배추</span>
+    </div>
+    <div id="gradeGuide"></div>
+    <div id="menuClaim"></div>
+  </section>
+
   <section class="store">
     <div class="store-meta">
       <h1 class="store-name">훈이네과일야채 <span>단구점</span></h1>
@@ -56,37 +87,6 @@
       <li class="f-close"><span class="f-ico">⏰</span><div><b id="heroDeliveryCutoff">낮 12시 마감</b><br>지난 뒤엔 다음 배달일에 순차 배달<br>일요일은 배달 쉼</div></li>
     </ul>
   </section>
-
-  <div class="mode-tabs" id="modeTabs" role="tablist">
-    <button data-mode="delivery" role="tab" aria-selected="true"><span>🛵</span>배달</button>
-    <button data-mode="pickup" role="tab" aria-selected="false"><span>🏪</span>포장<span class="mt-sub">매장픽업</span></button>
-  </div>
-
-  <a id="houParcelEntry" href="/parcel.html" hidden style="display:block;margin:9px 16px 0;padding:10px 12px;border-radius:9px;background:#23583a;color:white;text-align:center;text-decoration:none;font-weight:800">택배 가능 상품</a>
-  <style>#houParcelEntry[hidden]{display:none}</style>
-  <div class="mb" id="modeBanner"></div>
-  <button class="morebtn wait-history" id="waitHistory" type="button" hidden>구매 대기 내역</button>
-
-  <!-- 오늘의 행사 — 사진·가격을 크게, 메뉴 목록 위에 (2026-11-23) -->
-  <section class="deals" id="dealSec" hidden aria-label="오늘의 행사 상품"></section>
-
-  <button class="reorder" id="reorderBtn" hidden>🔁 지난번 시킨 거 그대로 담기</button>
-
-  <nav class="cats" aria-label="카테고리"><div class="in" id="catIn"></div></nav>
-
-  <section class="menus">
-    <div class="mhead"><h2 id="menuTitle">오늘 입고 상품</h2><span class="n" id="menuCount">45개 상품</span></div>
-    <div id="menuList"></div>
-    <div class="empty" id="empty" hidden>
-      <span class="em">🧺</span>
-      <b>찾는 메뉴가 없어요</b>
-      다른 이름으로 검색하거나 <b style="display:inline">전체</b> 카테고리를 눌러 보세요.<br>
-      <span style="font-size:12.5px;color:#8F8F8F">예: 딸기 · 귤 · 사과 · 계란 · 배추</span>
-    </div>
-    <div id="gradeGuide"></div>
-    <div id="menuClaim"></div>
-  </section>
-
   <div class="band"></div>
   <section class="sinfo">
     <h3>가게 정보</h3>
@@ -153,12 +153,11 @@
 </main>
 
 <!-- 하단 장바구니 바 -->
-<button class="cartbar" id="cartbar" hidden aria-label="장바구니 보기">
+<button class="cartbar" id="cartbar" type="button" hidden>
+  <span class="cb-track" aria-hidden="true"><i id="cbFill"></i></span>
   <span class="in">
-    <span class="cb-badge" id="cbBadge">0</span>
-    <span class="cb-label">장바구니 보기</span>
-    <span class="cb-amt" id="cbAmt">0원</span>
-    <span class="cb-go" aria-hidden="true">›</span>
+    <span class="cb-text"><b id="cbMsg"></b><small id="cbAmt"></small></span>
+    <span class="cb-go" id="cbGo">장바구니</span>
   </span>
 </button>
 
@@ -252,9 +251,9 @@
 <script src="js/claim-flow.js?v=20261210-claim-safe"></script>
 <script src="js/purchase-wait.js?v=20261214-wait"></script>
 <!-- 홍보 통계는 별도 운영 전환 전까지 로드하지 않음 -->
-<script src="js/shop.js?v=20261226-pause1"></script>
+<script src="js/shop.js?v=20261226-home5"></script>
 <script src="js/parcel.js?v=20261219-parcel6" defer></script>
-<script src="js/push.js?v=20261202-policy1" defer></script>
+<script src="js/push.js?v=20261226-home5" defer></script>
 
 <!-- 네이버 애널리틱스 -->
 <script type="text/javascript" src="https://wcs.naver.net/wcslog.js"></script>

@@ -1290,14 +1290,71 @@ function qtyOf(pid){
   for (var i=0;i<state.cart.length;i++) if (state.cart[i].pid === pid) n += state.cart[i].qty;
   return n;
 }
+/* 첫 화면 코너 (2026-12-26) — 위 사진을 누르면 그 코너로 내려간다.
+   상품은 위에서부터 처음 맞는 코너 한 곳에만 들어간다. rows 는 한 줄 목록으로 짧게 보여준다. */
+var CORNERS = [
+  {key:"strawberry", label:"딸기", rows:true, test:function(p){ return isStrawberryProduct(p); }},
+  {key:"deal", label:"오늘 특가"},
+  {key:"box", label:"대용량 박스", rows:true, last:true, test:function(p){ return p.cats.indexOf("cafe-box") > -1; }},
+  {key:"egg", label:"계란", rows:true, late:true, test:function(p){ return isEggProduct(p); }},
+  {key:"citrus", label:"귤·한라봉", test:function(p){ return isFruit(p) && /귤|한라봉|천혜향|레드향|황금향/.test(p.name); }},
+  {key:"apple", label:"사과·배", test:function(p){ return isFruit(p) && /사과|시나노골드|배$|감$/.test(p.name); }},
+  {key:"grape", label:"포도·베리", test:function(p){ return isFruit(p) && /샤인|포도|캠벨|블루베리|체리/.test(p.name); }},
+  {key:"world", label:"키위·수입과일", test:function(p){ return isFruit(p); }},
+  {key:"tofu", label:"두부·콩나물", rows:true, test:function(p){ return /두부|콩나물|숙주|곱슬이|묵$/.test(p.name); }},
+  {key:"veg", label:"채소", rows:true, test:function(){ return true; }}
+];
+var CORNER_ORDER = ["strawberry","deal","citrus","apple","grape","world","veg","tofu","egg","box"];
+var cornerNow = "", catsHtml = "", cornerOpen = {}, CORNER_SHOW = 8;   /* 코너마다 8개까지 먼저 보여주고 나머지는 "더 보기" */
+function isFruit(p){ return p.cats.indexOf("fruit") > -1; }
+function cornersOn(){ return !PurchaseWait.waiting() && state.filter === "all" && !state.q.trim(); }
+function cornerList(){
+  var got = {}, all = PRODUCTS.filter(function(p){ return !isSold(p); });
+  all.forEach(function(p){
+    for (var i=0;i<CORNERS.length;i++) if (CORNERS[i].test && CORNERS[i].test(p)){
+      (got[CORNERS[i].key] = got[CORNERS[i].key] || []).push(p); return;
+    }
+  });
+  if (!danguNightDeals()) got.deal = dealProducts();   /* 밤 행사 때는 맨 위 행사 칸에 이미 나온다 */
+  return CORNER_ORDER.map(function(key){
+    var c = CORNERS.filter(function(x){ return x.key === key; })[0];
+    var items = pricierFirst(got[key] || []);
+    if (key === "grape") items = items.filter(function(p){ return /샤인/.test(p.name); }).concat(items.filter(function(p){ return !/샤인/.test(p.name); }));
+    return {key:key, label:c.label, rows:c.rows, items:items};
+  }).filter(function(c){ return c.items.length; });
+}
 function renderCats(){
-  var h = "";
-  for (var i=0;i<CATS.length;i++){
-    var c = CATS[i];
-    if (!productAvailable(c)) continue;
-    h += '<button data-cat="' + c.key + '"' + (state.filter===c.key ? ' class="on"' : '') + '>' + c.label + '</button>';
-  }
-  $("#catIn").innerHTML = h;
+  var on = !PurchaseWait.waiting();
+  $(".cats").hidden = !on;
+  if (!on) return;
+  var html = cornerList().map(function(c){
+    var p = (c.key === "strawberry" && leadStrawberry(c.items)) || c.items.filter(function(x){ return IMG[x.img] && String(IMG[x.img]).indexOf("examples") < 0; })[0]
+      || c.items.filter(function(x){ return IMG[x.img]; })[0];
+    if (c.key === "deal") p = null;
+    return '<button type="button" data-corner="' + c.key + '">'
+      + '<span class="cn-ph">' + (p ? '<img src="' + IMG[p.img] + '" alt="" decoding="async">' : '<b>특가</b>') + '</span>'
+      + '<span class="cn-t">' + c.label + '</span></button>';
+  }).join("");
+  if (html !== catsHtml){ catsHtml = html; $("#catIn").innerHTML = html; cornerNow = ""; }
+}
+function markCorner(){
+  var secs = document.querySelectorAll("#menuList .corner"), now = "";
+  for (var i=0;i<secs.length;i++) if (secs[i].getBoundingClientRect().top < 120) now = secs[i].getAttribute("data-corner-sec");
+  if (now === cornerNow) return;
+  cornerNow = now;
+  document.querySelectorAll("#catIn [data-corner]").forEach(function(b){
+    var on = b.getAttribute("data-corner") === now, box = $("#catIn");
+    b.classList.toggle("on", on);
+    if (on) box.scrollLeft = b.offsetLeft - (box.clientWidth - b.offsetWidth) / 2;
+  });
+}
+function goCorner(key){
+  if (state.q){ state.q = ""; $("#q").value = ""; $("#qClear").hidden = true; }
+  if (state.filter !== "all") state.filter = "all";
+  renderDeals(); renderMenu();
+  var sec = document.querySelector('[data-corner-sec="' + key + '"]');
+  if (sec) window.scrollTo(0, sec.getBoundingClientRect().top + window.scrollY - 46);
+  markCorner();
 }
 function rowAction(p){
   var q = qtyOf(p.id);
@@ -1313,54 +1370,52 @@ function rowAction(p){
   }
   return '<button class="madd" data-add="' + p.id + '" aria-label="' + esc(p.name) + ' 담기">담기</button>';
 }
-function rowHtml(p){
-  var sold = isSold(p);
-  var tip = isStrawberryProduct(p) ? STRAWBERRY_TIP : p.tip;
-  var egg = isEggProduct(p);
+/* 사진이 등록되지 않은 상품은 같은 과일의 예시 사진을 쓰고 "예시"라고 밝힌다 */
+function cratePhoto(p){
+  if (IMG[p.img]) return thumb(p);
+  var key = isStrawberryProduct(p) ? "strawberry" : /감귤/.test(p.name) ? "tangerine" : /신고배/.test(p.name) ? "ai-pear" : /^체리/.test(p.name) ? "ai-cherry" : "";
+  return IMG[key] ? '<img src="' + IMG[key] + '" alt="' + esc(p.name) + ' (예시)" loading="lazy" decoding="async"><span class="ct-ex">예시</span>'
+    : '<span class="ct-none">사진 준비 중</span>';
+}
+/* 첫 화면 상품 칸 — 큰 사진 아래 이름과 가격. lead 는 맨 앞에 크게 놓는 상품 (2026-12-26) */
+function crateHtml(p, lead){
+  var sold = isSold(p), waiting = PurchaseWait.waiting(), clb = clearanceOf(p.id), egg = isEggProduct(p);
+  var tip = isStrawberryProduct(p) ? STRAWBERRY_TIP : p.tip, cmt = commentOf(p), q = qtyOf(p.id);
   var badges = gradeChipHtml(p);
   if (!sold && nightDeal1217(p)) badges += '<span class="bdg hot">밤 12시까지</span>';
-  var clb = clearanceOf(p.id);
   var bs = ((clb && clb.badges) || p.badges || []).slice(0, 2);
-  if (sundayPickupSaleOn() && SUNDAY_SALE_IDS.indexOf(p.id) !== -1 && !bs.some(function(b){return b[0] === "특가";})) bs.unshift(["특가","hot"]);
-  for (var i=0;i<bs.length;i++) badges += '<span class="bdg ' + bs[i][1] + '">' + bs[i][0] + '</span>';
-  var meta = (p.origin ? esc(p.origin) + " · " : "") + esc(p.unit);
-  if (p.opts) meta += " · 옵션 " + p.opts.filter(productAvailable).length + "가지";
-  var price = p.opts
-    ? money(fromPrice(p)) + '원<span class="from">부터</span>'
-    : money(priceOf(p, 0)) + '원';
-  var waiting = PurchaseWait.waiting();
-  if (waiting) price = "가격 확정 전";
-  if (!waiting && clb && clb.was && !p.opts) price = '<s class="was">' + money(clb.was) + '원</s> ' + price;
-  var cmt = commentOf(p);
-  return '<article class="mrow' + (sold ? ' sold' : '') + '" data-id="' + p.id + '">'
-    + '<div class="mleft">'
+  if (sundayPickupSaleOn() && SUNDAY_SALE_IDS.indexOf(p.id) !== -1 && !bs.some(function(b){ return b[0] === "특가"; })) bs.unshift(["특가","hot"]);
+  bs.forEach(function(b){ badges += '<span class="bdg ' + b[1] + '">' + b[0] + '</span>'; });
+  var price = waiting ? '<span class="ct-wait">가격 확정 전</span>'
+    : (clb && clb.was && !p.opts ? '<s class="was">' + money(clb.was) + '원</s>' : '')
+      + '<strong>' + money(p.opts ? fromPrice(p) : priceOf(p, 0)) + '<i>원' + (p.opts ? '부터' : '') + '</i></strong>';
+  var action = !sold ? rowAction(p)
+    : PurchaseWait.enabled() && productAvailable(p)
+      ? '<button class="madd" data-wait-restock="' + esc(p.id) + '">입고 알림</button>'
+      : '<button class="madd sold" disabled aria-label="' + esc(p.name) + ' 품절">품절</button>';
+  return '<article class="crate' + (lead ? ' lead' : '') + (sold ? ' sold' : '') + '" data-id="' + p.id + '">'
+    + '<div class="ct-img">' + cratePhoto(p) + (p.opts && q ? '<span class="ct-cnt">' + q + '개 담음</span>' : '') + '</div>'
+    + '<div class="ct-act">' + action + '</div>'
+    + '<div class="ct-box"><div class="ct-tag">'
     +   (badges ? '<div class="mbadges">' + badges + '</div>' : '')
     +   '<h3>' + esc(p.name) + '</h3>'
-    +   '<p class="mdesc">' + meta + '</p>'
-    +   ((egg || p.id === STRAWBERRY_BOX || p.id === APPLE_DEAL_ID) && (egg || p.desc)
-          ? '<p class="mdesc">' + esc(egg ? EGG_MIN_NOTE : p.desc) + '</p>' : '')
-    +   (isPickupOnly(p, 0) ? '<p class="mdesc">🏪 ' + pickupOnlyWhy(p, 0) + '</p>' : '')
-    +   '<div class="mprice">' + price + (waiting ? '' : stockBadgeHtml(p)) + '</div>'
-    +   (!waiting && priceOf(p,0) < regularPriceOf(p,0) ? '<p class="business-price">사업자 가격 적용</p>' : '')
-    +   (waiting ? "" : pickupTagHtml(p))
-    +   (!sold && tip ? '<p class="tip">💡 ' + esc(tip) + '</p>' : '')
-    +   (cmt ? '<div class="cmt">💬 사장님 · ' + esc(cmt) + '</div>' : '')
-    + '</div>'
-    + '<div class="mright">'
-    +   '<div class="mimg">' + thumb(p) + (sold ? '<span class="soldtag">품절</span>' : '')
-    +     (!sold && p.opts && qtyOf(p.id) ? '<span class="mcnt">' + qtyOf(p.id) + '</span>' : '') + '</div>'
-    +   (sold && PurchaseWait.enabled() && productAvailable(p)
-          ? '<button class="madd" data-wait-restock="' + esc(p.id) + '">입고 알림 신청</button>'
-          : sold ? '<button class="madd sold" disabled aria-label="' + esc(p.name) + ' 품절">품절</button>' : rowAction(p))
-    + '</div>'
-    + '</article>';
+    +   '<p class="ct-meta">' + (p.origin ? '<span>' + esc(p.origin) + '</span> ' : '') + '<span>' + esc(p.unit) + '</span>'
+    +     (p.opts ? ' <span>옵션 ' + p.opts.filter(productAvailable).length + '가지</span>' : '') + '</p>'
+    +   price
+    +   (waiting ? '' : stockBadgeHtml(p) + pickupTagHtml(p))
+    +   (!waiting && priceOf(p, 0) < regularPriceOf(p, 0) ? '<p class="business-price">사업자 가격 적용</p>' : '')
+    +   (egg ? '<p class="ct-note">' + esc(EGG_MIN_NOTE) + '</p>' : (p.id === STRAWBERRY_BOX || p.id === APPLE_DEAL_ID) && p.desc ? '<p class="ct-note">' + esc(p.desc) + '</p>' : '')
+    +   (isPickupOnly(p, 0) ? '<p class="ct-note">' + pickupOnlyWhy(p, 0) + '</p>' : '')
+    +   (!sold && tip ? '<p class="ct-note">' + esc(tip) + '</p>' : '')
+    +   (cmt ? '<p class="ct-note">사장님: ' + esc(cmt) + '</p>' : '')
+    + '</div></div></article>';
 }
 function renderReorder(){
   var btn = $("#reorderBtn"), o = lastOrder();
   if (!btn) return;
   if (!o || !o.items || !o.items.length){ btn.hidden = true; return; }
   btn.hidden = false;
-  btn.innerHTML = '🔁 지난번 시킨 거 그대로 담기 <span style="font-weight:800;color:#159C97">(' + o.items.length + '종)</span>';
+  btn.innerHTML = '지난번 시킨 거 그대로 담기 <span style="font-weight:800;color:#125A34">(' + o.items.length + '종)</span>';
 }
 function dangu1218Sort(list){
   var deals = danguNightDeals();
@@ -1372,16 +1427,60 @@ function dangu1218Sort(list){
   }
   return list.sort(function(a,b){ return rank(a)-rank(b); });
 }
+/* 같은 과일끼리는 비싼 것부터 보여준다. 과일 종류의 자리는 그대로 두고 그 안에서만 순서를 바꾼다 */
+var FRUIT_FAMILIES = [/딸기/, /샤인/, /감귤|귤/, /사과|시나노골드/, /배$/, /^체리/, /키위|참다래/, /아보카도/, /용과/, /블루베리/];
+function fruitFamily(p){
+  if (p.cats.indexOf("fruit") < 0) return -1;
+  for (var i=0;i<FRUIT_FAMILIES.length;i++) if (FRUIT_FAMILIES[i].test(p.name)) return i;
+  return -1;
+}
+function pricierFirst(list){
+  var groups = {}, price = function(p){ return p.opts ? fromPrice(p) : priceOf(p, 0); };
+  list.forEach(function(p){ var f = fruitFamily(p); if (f >= 0) (groups[f] = groups[f] || []).push(p); });
+  Object.keys(groups).forEach(function(f){
+    groups[f].sort(function(a,b){ return (isSold(a) ? 1 : 0) - (isSold(b) ? 1 : 0) || price(b) - price(a); });
+  });
+  return list.map(function(p){ var f = fruitFamily(p); return f >= 0 ? groups[f].shift() : p; });
+}
+/* 맨 앞에 크게 놓을 딸기: 가게에서 찍은 사진이 있고 지금 살 수 있는 것만 (예시 사진은 크게 쓰지 않는다) */
+function leadStrawberry(list){
+  return list.filter(function(p){
+    return isStrawberryProduct(p) && !isSold(p) && IMG[p.img] && p.img !== "strawberry" && String(IMG[p.img]).indexOf("examples") < 0;
+  })[0] || null;
+}
 function renderMenu(){
-  var list = dangu1218Sort(PRODUCTS.filter(matches));
-  var h = "";
-  for (var i=0;i<list.length;i++) h += rowHtml(list[i]);
-  $("#menuList").innerHTML = h;
-  $("#empty").hidden = list.length > 0;
+  var box = $("#menuList"), corners = cornersOn() ? cornerList() : null, h = "", n = 0;
+  if (corners && corners.length){
+    var kept = box.querySelector('[data-corner-sec="deal"] .cn-items'), left = kept ? kept.scrollLeft : 0;
+    corners.forEach(function(c){
+      var lead = c.key === "strawberry" && !danguNightDeals() ? leadStrawberry(c.items) : null;
+      var rest = c.items.filter(function(p){ return p !== lead; });
+      var more = c.key === "deal" || cornerOpen[c.key] || rest.length <= CORNER_SHOW + 2 ? 0 : rest.length - CORNER_SHOW;
+      if (more) rest = rest.slice(0, CORNER_SHOW);
+      h += '<section class="corner' + (c.rows ? ' rows' : '') + '" data-corner-sec="' + c.key + '"><h3 class="cn-h">' + c.label + '</h3>'
+        + (lead ? crateHtml(lead, true) : '')
+        + (rest.length ? '<div class="cn-items">' + rest.map(function(p){ return crateHtml(p); }).join("") + '</div>' : '')
+        + (more ? '<button type="button" class="cn-more" data-more="' + c.key + '">' + c.label + ' ' + more + '개 더 보기</button>' : '') + '</section>';
+      n += c.items.length;
+    });
+    box.className = "corners";
+    box.innerHTML = h;
+    var deal = box.querySelector('[data-corner-sec="deal"] .cn-items');
+    if (deal) deal.scrollLeft = left;
+  } else {
+    var list = dangu1218Sort(PRODUCTS.filter(matches));
+    if (!PurchaseWait.waiting() && !danguNightDeals()) list = pricierFirst(list);
+    n = list.length;
+    box.className = "";
+    box.innerHTML = list.map(function(p){ return crateHtml(p); }).join("");
+  }
+  renderCats(); markCorner();
+  $("#empty").hidden = n > 0;
+  $("#viewShop .mhead").hidden = box.className === "corners";
   var cat = null;
   for (var k=0;k<CATS.length;k++) if (CATS[k].key === state.filter) cat = CATS[k];
   $("#menuTitle").textContent = state.q ? "‘" + state.q + "’ 검색 결과" : (cat ? cat.title : "오늘 입고 상품");
-  $("#menuCount").textContent = list.length + "개 상품";
+  $("#menuCount").textContent = n + "개 상품";
 }
 
 /* ── 오늘의 행사 (메뉴 목록 위 가로 카드) ─────────
@@ -1471,7 +1570,8 @@ function renderDeals(){
   renderNight();
   var sec = $("#dealSec");
   if (!sec) return;
-  if (PurchaseWait.waiting()){ sec.hidden=true; sec.innerHTML=""; return; }
+  /* 행사 상품은 아래 상자 진열 맨 앞에 나온다. 가로 칸은 시간 특가와 일요일 픽업 특가 때만 쓴다 */
+  if (PurchaseWait.waiting() || !(timesaleOn() || sundayPickupSaleOn())){ sec.hidden=true; sec.innerHTML=""; return; }
   if (state.q.trim() || state.filter !== "all"){ sec.hidden = true; sec.innerHTML = ""; return; }
   var night = nightEventProducts();
   var list = dealProducts().filter(function(p){ return !isSold(p) && night.indexOf(p) < 0; });
@@ -1575,15 +1675,32 @@ function bump(pid, delta){
 /* ────────────────────────────────────────────────
    9. 하단 장바구니 바
    ──────────────────────────────────────────────── */
+/* 무료배달까지 남은 금액 — 계산은 장바구니와 같은 deliveryRequirements()·remaining() 을 쓴다 */
+function barInfo(){
+  var n = count(), pickup = state.mode === "pickup", min = zoneInfo().min, won = min / 10000 + "만 원";
+  var where = pickup ? "" : state.zone === "city" ? "원주 시내" : zoneInfo().short;
+  if (PurchaseWait.waiting()) return { msg: n ? n + "개 담았어요" : "먼저 담아두세요", sub: "가격 확정 전", pct: 0 };
+  if (!n) return { msg: won + (pickup ? "부터 포장 주문" : "부터 무료배달"), sub: pickup ? "단구동 매장에서 받아요" : where + " 기준, 계란 제외", pct: 0 };
+  var sub = n + "개 " + money(payable()) + "원", gap = remaining(), pct = Math.max(0, Math.min(100, (min - gap) / min * 100));
+  if (!pickup && pickupOnlyNames().length) return { msg: "포장만 되는 상품이 있어요", sub: sub, pct: 0 };
+  if (appleRequirement().gap) return { msg: "다른 상품 " + money(appleRequirement().gap) + "원 더 필요해요", sub: sub, pct: pct };
+  if (!pickup && deliveryRequirements().egg) sub += ", 계란은 빼고 계산";
+  else if (!pickup && state.zone !== "city") sub += ", " + where;
+  if (gap) return { msg: money(gap) + "원 더 담으면 " + (pickup ? "포장 주문" : "무료배달"), sub: sub, pct: pct };
+  return { msg: pickup ? "포장 주문할 수 있어요" : "무료배달 돼요", sub: sub, pct: 100, ok: true };
+}
 function renderBar(){
-  var n = count();
-  var show = n > 0 && state.view === "shop";
-  var bar = $("#cartbar");
+  var show = state.view === "shop", bar = $("#cartbar");
   bar.hidden = !show;
   document.body.classList.toggle("hasbar", show);
   if (!show) return;
-  $("#cbBadge").textContent = n;
-  $("#cbAmt").textContent = PurchaseWait.waiting() ? "가격 확정 전" : money(payable()) + "원";
+  var b = barInfo(), n = count();
+  bar.disabled = !n;
+  bar.classList.toggle("ok", !!b.ok);
+  $("#cbFill").style.width = b.pct + "%";
+  $("#cbMsg").textContent = b.msg;
+  $("#cbAmt").textContent = b.sub;
+  $("#cbGo").textContent = b.ok && !orderPaused() && !(state.mode === "delivery" && deliveryPaused()) ? "주문하기" : "장바구니";
 }
 
 /* ────────────────────────────────────────────────
@@ -2860,7 +2977,7 @@ function menuTap(e){
   if (inc){ bump(inc.getAttribute("data-inc"), 1); return; }
   var dec = e.target.closest("[data-dec]");
   if (dec){ bump(dec.getAttribute("data-dec"), -1); return; }
-  var row = e.target.closest(".mrow, .dcard");
+  var row = e.target.closest(".mrow, .crate, .dcard");
   if (row){
     var rp = byId(row.getAttribute("data-id"));
     if (rp && rp.opts) openOpt(rp.id);
@@ -2909,13 +3026,15 @@ function bind(){
 
   /* 카테고리 */
   $("#catIn").addEventListener("click", function(e){
-    var b = e.target.closest("[data-cat]");
+    var b = e.target.closest("[data-corner]");
+    if (b) goCorner(b.getAttribute("data-corner"));
+  });
+  window.addEventListener("scroll", function(){ if (!$("#viewShop").hidden) markCorner(); }, {passive:true});
+  $("#menuList").addEventListener("click", function(e){
+    var b = e.target.closest("[data-more]");
     if (!b) return;
-    state.filter = b.getAttribute("data-cat");
-    renderCats(); renderDeals(); renderMenu();
-    /* 고른 탭이 화면 밖에 있으면 가운데로 당겨 온다 */
-    var nb = $("#catIn [data-cat='" + state.filter + "']");
-    if (nb && nb.scrollIntoView){ try { nb.scrollIntoView({block:"nearest", inline:"center", behavior:"smooth"}); } catch(err){} }
+    cornerOpen[b.getAttribute("data-more")] = true;
+    renderMenu();
   });
 
   /* 검색 */
