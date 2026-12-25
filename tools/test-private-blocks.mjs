@@ -32,7 +32,7 @@ for(const f of fs.readdirSync('js').filter(f=>/\.(m?js)$/.test(f))){
 for(const f of ['index.html','admin.html','claim-account.html','parcel-admin.html','parcel.html']){
   const refs=read(f).match(/js\/(core|shop|admin)\.js[^"]*/g);
   assert.ok(refs.length && refs.every(x=>x.endsWith(x.startsWith('js/shop.js')
-    ? '?v=20261225-card-retry' : '?v=20261225-private-blocks')),f);
+    ? '?v=20261225-order-check2' : '?v=20261225-order-check2')),f);
 }
 for(const sql of [schema,read('db/security/001_order_security.sql'),sqlA,sqlB]){
   assert.ok(!/if\s+h\s*=\s*'[0-9a-f]{64}'/i.test(sql),'기본값 직접 기재');
