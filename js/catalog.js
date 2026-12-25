@@ -1660,3 +1660,7 @@ var DANGU1225_DEALS = {
     origin:"칠레산",img:byId("blueberry-chile-14-1220").img,cats:["fruit","deal"],tags:["블루베리","칠레산","3팩"],
     retailAvailableFrom:DANGU1225_FROM,availTo:DANGU1225_TO,hideInAdminAfterExpiry:true}));
 })();
+/* 12/26 사장님: 대추방울토마토 1팩 4,500원 추가. 사진은 기존 2kg 박스 사진이라 안내를 붙인다 */
+PRODUCTS.splice(PRODUCTS.findIndex(function(x){return x.id === "banana-sumifru-1212";}),0,
+  P({id:"cherry-tomato-1pack-1226",name:"대추방울토마토",unit:"1팩",price:4500,origin:"국내산",img:"cherryTomato1208",cats:["fruit"],
+    tags:["방울토마토","토마토"],stockUnit:"팩",tip:"사진은 박스 모습이에요. 1팩씩 드려요"}));

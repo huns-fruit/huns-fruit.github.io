@@ -28,7 +28,7 @@ for (const mode of ["delivery","pickup"]) for (const catalog of [{}, live]) {
   c.state.mode = mode; c.state.catalog = catalog; c.state.filter = "all"; c.state.cart = [];
   for (const [id,name,unit,price] of rows) {
     const p = c.byId(id); assert.deepEqual([p.name,p.unit],[name,unit]); assert.equal(c.priceOf(p,0),price,id+" "+mode);
-    c.state.q = name; assert.ok(c.matches(p),id); const html = c.rowHtml(p); assert.ok(html.includes(unit)&&html.includes(c.money(price)+"원"),id);
+    c.state.q = name; assert.ok(c.matches(p),id); const html = c.crateHtml(p).replace(/<[^>]+>/g,""); assert.ok(html.includes(unit)&&html.includes(c.money(price)+"원"),id);
   }
   c.state.q = ""; c.state.cart = rows.map(([pid])=>({pid,qty:1,oi:0}));
   assert.equal(c.cartStockIssue(),""); assert.equal(c.subtotal(),35800);

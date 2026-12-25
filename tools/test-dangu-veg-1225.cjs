@@ -48,9 +48,9 @@ for (const mode of ["delivery","pickup"]) {
       c.state.q="";
       assert.equal(c.priceOf(p,0),price);
       assert.equal(c.stockOf(p),null);
-      const html=c.rowHtml(p);
+      const html=c.crateHtml(p);
       for (const text of [name,unit,origin,c.money(price)+"원"].filter(Boolean)) {
-        assert.ok(html.includes(text),id+" "+text);
+        assert.ok(html.replace(/<[^>]+>/g,"").includes(text),id+" "+text);
       }
     }
     for (const [query,wanted] of [["브로코리","broccoli-kr-1225"],["브로콜리","broccoli-kr-1225"],

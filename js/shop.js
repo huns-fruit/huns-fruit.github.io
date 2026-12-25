@@ -238,6 +238,8 @@ function loadCatalog(){ state.catalog = catItems(); }
 var TIMESALE_TO = "2026-11-30 16:00";
 var TIMESALE_NOTE = "11/30 오후 4시까지 웹 주문·매장 픽업 전용 특가 (품절 시 조기 종료)";
 var CLEARANCE = {
+  /* 12/26 하루만 (사장님 요청) — 서버 가격표의 clearance 와 같은 시간·가격 */
+  "blueberry-chile-14-1220": {from:"2026-12-26 00:00", to:"2026-12-27 00:00", price:4000, was:5000, deal:true, flag:"오늘만", badges:[["오늘만","hot"]]},
   "dragonfruit-white-4-1127": {"from":"2026-12-04 00:00","to":"2026-12-05 00:00","price":9900,"deal":true,"flag":"12/4 행사"},
   "danhobak": {"from":"2026-12-04 00:00","to":"2026-12-05 00:00","price":1000,"deal":true,"flag":"12/4 행사"},
   "aehobak": {"from":"2026-12-04 00:00","to":"2026-12-05 00:00","price":1000,"deal":true,"flag":"12/4 행사"},
@@ -1320,7 +1322,7 @@ function cornerList(){
     var c = CORNERS.filter(function(x){ return x.key === key; })[0];
     var items = pricierFirst(got[key] || []);
     /* 코너 맨 앞에 먼저 보일 상품 (한라봉·천혜향은 12/26 사장님 요청) */
-    (key === "grape" ? [/샤인/] : key === "citrus" ? [/천혜향/, /한라봉/] : []).forEach(function(re){
+    (key === "grape" ? [/샤인/] : key === "citrus" ? [/천혜향/, /한라봉/] : key === "world" ? [/토마토/] : []).forEach(function(re){
       items = items.filter(function(p){ return re.test(p.name); }).concat(items.filter(function(p){ return !re.test(p.name); }));
     });
     return {key:key, label:c.label, rows:c.rows, items:items};
