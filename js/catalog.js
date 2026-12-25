@@ -1603,3 +1603,11 @@ PRODUCTS.push(
   P({id:"broccoli-kr-1225",name:"브로콜리",unit:"1개",price:1000,origin:"국내산",cats:["veg"],tags:["브로콜리","브로코리"]}),
   P({id:"pear-singo-home-5kg-1225",name:"가정용 신고배",unit:"5kg",price:9900,origin:"",cats:["fruit"],tags:["배","신고배","신고배 가정용"]})
 );
+
+// 단구점 12/25 가격 수정. 봄동 1kg·시나노골드 1봉 추가.
+(function(){
+  [["perilla",2000],["sangchu",4000],["cucumber-2-1217",4500]].forEach(function(x){ var p = byId(x[0]); if (p) p.price = x[1]; });
+  PRODUCTS.push(
+    P({id:"bomdong-1kg-1225",name:"봄동",unit:"1kg",price:3000,origin:"국내산",cats:["veg"],tags:["봄동","봄동배추"]}),
+    P({id:"apple-sinano-gold-1225",name:"시나노골드",unit:"1봉",price:9900,origin:"국내산",cats:["fruit"],tags:["시나노골드","사과"]}));
+})();
