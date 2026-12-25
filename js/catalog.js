@@ -1691,3 +1691,6 @@ function timedSaleOf(p){
   var c = CLEARANCE[p.id];
   return c && now >= c.from && now < c.to ? {price:c.price, pickupOnly:!!c.pickupOnly, until:c.to} : null;
 }
+/* 12/26 사장님: 스치딸기 5번 18,800원. 사진은 12/23 4~5번 상품을 매장에서 찍은 것 */
+PRODUCTS.splice(PRODUCTS.findIndex(function(x){return x.id === "strawberry-schi-3-1223";})+1,0,
+  P({id:"strawberry-schi-5-1226",name:"스치딸기 5번",unit:"1kg",price:18800,origin:"국내산",img:"strawberry-schi-45-1223",cats:["fruit"],tags:["딸기","스치"]}));
