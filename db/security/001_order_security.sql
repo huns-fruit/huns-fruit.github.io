@@ -159,8 +159,7 @@ begin
   select coalesce(reason, '차단된 번호') into r from sec_blocked_phones where phone = p_digits;
   if found then return r; end if;
   h := sec_phone_hash(p_digits);
-  -- core.js BLOCKED_PHONES (코드에 적힌 기본 명단)
-  if h = 'e0d361bebb6edb5d14a90b2904eda5812b2e50dd52c3d9cbec5f504b506b6d09' then return '기본 차단 명단'; end if;
+  -- 공개본에서 기본 차단값 삭제. 이 과거 정의로 운영 함수를 덮어쓰지 않는다 (20261225 A/B 참조).
   -- 사장님 화면에서 막은 번호 (app_state retail_catalog items._blocked_phones.list[].h)
   if exists (
     select 1 from app_state a,

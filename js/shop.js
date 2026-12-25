@@ -34,11 +34,7 @@ var EGG_CAT = "egg";
 var EGG_MIN_NOTE = "계란 금액은 배달 최소주문금액에서 빠져요";
 /* ── 상품 정보(가격·품절·수량·코멘트·등급) 공유 ── */
 function catalogDoc(){
-  try {
-    var d = JSON.parse(localStorage.getItem(CATALOG_KEY) || "{}");
-    if (d && d.items) return d;
-  } catch(e){}
-  return { items:{}, updatedAt: 0 };
+  return coreCachedCatalog();
 }
 function writeCatalogDoc(doc){
   try { localStorage.setItem(CATALOG_KEY, JSON.stringify(doc)); } catch(e){}
@@ -73,7 +69,6 @@ function pullCatalog(){
     writeCatalogDoc(v);
     renderAll();
     if (state.view === "cart") renderCart();
-    maintCheck();
   }).catch(function(e){ console.warn("Catalog sync failed", e && e.status ? e.status : "network"); });
 }
 
@@ -229,8 +224,7 @@ var FILL_IDS = ["perilla", "aehobak", "daepa", "cheongyang"];
 /* 원터치 요청사항 칩 */
 /* ── 사장님 페이지가 고친 상품 정보 반영 ── */
 function catItems(){
-  try { var d = JSON.parse(localStorage.getItem(CATALOG_KEY) || "{}"); return (d && d.items) || {}; }
-  catch(e){ return {}; }
+  return catalogDoc().items;
 }
 function loadCatalog(){ state.catalog = catItems(); }
 
@@ -2098,8 +2092,6 @@ async function sendClaim(){
   current.busy=true; renderClaim();
   try {
     if(current.stage==="form"){
-      var h=await phoneHash(current.payload.phone);
-      if(h && blockedEntry(catalogDoc().items||{},h)){showBlockedNotice(h);return;}
       current.ticket = current.ticket || ClaimFlow.newTicket();
       storePendingClaim(current.ticket);
     }
@@ -2402,47 +2394,6 @@ function bindCheckout(){
   if (ck) ck.addEventListener("change", function(){ f.agree = ck.checked; });
 }
 
-/* 주문을 막은 손님에게는 '사이트 점검 중' 화면만 보여 준다 (2026-11-30 사장님)
-   막힌 번호로 주문·사진 접수를 하면 이 기기에 표시를 남겨, 다시 들어와도 점검 화면이 뜬다.
-   사장님이 차단을 풀면 다음에 명단을 받아 올 때 표시를 지우고 원래 화면으로 돌아간다. */
-var MAINT_KEY = "hoonie_retail_view_v1";
-function showMaint(){
-  if ($("#maintScreen")) return;
-  var w = document.createElement("div");
-  w.id = "maintScreen";
-  w.className = "maint";
-  w.setAttribute("role", "alert");
-  w.innerHTML = '<div class="mt-in"><div class="mt-ico" aria-hidden="true">🛠️</div>'
-    + '<h1>사이트 점검 중입니다</h1>'
-    + '<p>더 나은 서비스를 위해 시스템 점검을 하고 있어요.<br>이용에 불편을 드려 죄송합니다.<br>잠시 후 다시 이용해 주세요.</p>'
-    + '<small>훈이네과일야채</small></div>';
-  document.body.appendChild(w);
-  document.body.classList.add("inmaint");
-}
-function hideMaint(){
-  var w = $("#maintScreen");
-  if (w) w.parentNode.removeChild(w);
-  document.body.classList.remove("inmaint");
-}
-function showBlockedNotice(hash){
-  try { if (hash) localStorage.setItem(MAINT_KEY, hash); } catch(e){}
-  showMaint();
-}
-/* 이 기기에 남은 표시 · 최근 주문자 번호가 막힌 번호인지 확인 */
-function maintCheck(){
-  var saved = "";
-  try { saved = localStorage.getItem(MAINT_KEY) || ""; } catch(e){}
-  var phone = (state.recent && state.recent.phone) || "";
-  return phoneHash(phone).then(function(ph){
-    var items = catalogDoc().items || {};
-    var hit = blockedEntry(items, saved) ? saved : (blockedEntry(items, ph) ? ph : "");
-    if (hit){ try { localStorage.setItem(MAINT_KEY, hit); } catch(e){} showMaint(); }
-    else {
-      if (saved){ try { localStorage.removeItem(MAINT_KEY); } catch(e){} }
-      hideMaint();
-    }
-  }).catch(function(){});
-}
 async function pay(){
   if (checkingStock || sendingOrder || state.view !== "checkout") return;
   if (!state.cart.length){ toast("장바구니가 비어 있어요"); return; }
@@ -2495,7 +2446,6 @@ async function pay(){
   var checkoutDay = curSlot().date;
   checkingStock = true;
   updatePayBtn();
-  var blockedHit = null;
   var requiredStockUnavailable = false;
   var needsFreshStock = !!qtyOf(STRAWBERRY_BOX);
   try {
@@ -2503,15 +2453,12 @@ async function pay(){
     var bdoc = sbOn() ? await corePullCatalogValue(5000).catch(function(){ return undefined; }) : undefined;
     if (bdoc && Number(bdoc.updatedAt || 0) >= Number(catalogDoc().updatedAt || 0)) writeCatalogDoc(bdoc);
     requiredStockUnavailable = needsFreshStock && !bdoc;
-    var fph = await phoneHash(f.phone);
-    blockedHit = blockedEntry(catalogDoc().items || {}, fph) ? fph : null;
-  } catch(e){ blockedHit = null; }
+  } catch(e){ requiredStockUnavailable = needsFreshStock; }
   finally {
     checkingStock = false;
     if (state.view === "checkout") updatePayBtn();
   }
   if (state.view !== "checkout") return;
-  if (blockedHit){ showBlockedNotice(blockedHit); return; }
   if (requiredStockUnavailable){
     toast("딸기 재고를 확인할 수 없어요. 잠시 뒤 다시 시도해 주세요");
     return;
@@ -2571,12 +2518,34 @@ async function pay(){
     memo: "", items: items,
     status: "received", statusAt: now.getTime()
   };
-  /* 카드 주문: 만든 주문서 그대로 토스 결제창에 넘긴다 (승인·접수는 결제창 복귀 후 tossReturn 이 한다) */
+  /* 서버가 같은 주문서의 결제 준비를 확인해야 토스 결제창을 연다. 승인 후 최종 검사는 그대로 둔다. */
   if (isCard){
-    tossPay(payable(), tossOrderName(), ord).catch(function(err){
-      tossFailMsg(err);
-      if (state.view === "checkout") updatePayBtn();
-    });
+    checkingStock = true;
+    try {
+      var prepare = await sbRpc("retail_card_prepare", {p_order:{
+        no:ord.no, pay:ord.pay, mode:ord.mode, name:ord.name, phone:ord.phone,
+        addr:ord.addr, items:ord.items, sub:ord.sub, total:ord.total
+      }}, 7000);
+      if (state.view !== "checkout") return;
+      if (sendKey !== checkoutKey() || checkoutDay !== curSlot().date || blockReason()){
+        toast("주문 내용이 바뀌었어요. 다시 확인해 주세요");
+        return;
+      }
+      if (prepare && prepare.retry === true){
+        alert("잠시 뒤 다시 시도하거나 무통장입금을 이용해 주세요.");
+        return;
+      }
+      if (!prepare || prepare.ready !== true || prepare.no !== ord.no){
+        alert("카드 주문을 진행할 수 없어요. 주문 내용을 확인하거나 가게로 문의해 주세요.");
+        return;
+      }
+      await tossPay(ord.total, tossOrderName(), ord).catch(tossFailMsg);
+    } catch(e){
+      toast("결제 준비를 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요");
+    } finally {
+      checkingStock = false;
+      if (state.view === "checkout" && !tossWindow) updatePayBtn();
+    }
     return;
   }
   /* 공용 DB에 먼저 올리고, 들어간 것을 확인한 뒤에만 '접수됐어요' 화면을 보여 준다.
@@ -2635,10 +2604,7 @@ async function pay(){
     }
     if (state.view === "checkout") updatePayBtn();
     if (sent.code === "blocked_phone" || sent.code === "blocked_ip"){
-      /* 손님 화면 명단에도 있는 번호면 예전처럼 안내 화면, 서버 명단에만 있으면(사장님 보안 탭에서 막은 번호·IP) 안내 창 */
-      var bh = await phoneHash(f.phone).catch(function(){ return ""; });
-      if (bh && blockedEntry(catalogDoc().items || {}, bh)){ showBlockedNotice(bh); return; }
-      alert(sent.msg || BLOCK_MSG);
+      alert(sent.msg || "온라인 주문을 접수할 수 없어요. 가게로 문의해 주세요.");
       return;
     }
     alert((sent.msg || "주문을 접수하지 못했어요. 잠시 뒤 다시 시도해 주세요.") + "\n문의: " + STORE.tel);
@@ -2676,7 +2642,7 @@ function decStock(pushToServer){
   }
   if (!changed) return;
   try {
-    var d = JSON.parse(localStorage.getItem(CATALOG_KEY) || "{}") || {};
+    var d = catalogDoc();
     /* Local stock adjustment is not a new server catalog revision. */
     d.items = state.catalog;
     localStorage.setItem(CATALOG_KEY, JSON.stringify(d));
@@ -3076,7 +3042,6 @@ function init(){
   renderCart();
   renderOrderStrip();
   renderReorder();
-  maintCheck();
   bind();
   PurchaseWait.bind();
   /* 토스페이먼츠 결제창에서 돌아온 화면이면 그 안내를 보여 준다 */

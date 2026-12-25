@@ -907,6 +907,7 @@ function syncPullAll(){
   if (!sbOn()) return;
   /* 알림이 켜져 있으면 화면이 가려져 있어도 주문을 계속 받아 온다 */
   if (document.hidden && !alarm.on) return;
+  if (!document.hidden) loadCustomerBlocks();
   pullCatalog();
   pullOrders();
   pullClaims();
@@ -993,10 +994,7 @@ function dayTag(ts){
 
 /* ── 저장소 ─────────────────────────────── */
 function readCatalog(){
-  try {
-    var d = JSON.parse(localStorage.getItem(CATALOG_KEY) || "{}");
-    return (d && d.items) ? d : {items:{}, updatedAt: 0};
-  } catch(e){ return {items:{}, updatedAt: 0}; }
+  return coreCachedCatalog();
 }
 /* 상품 한 개 고치기 — patch 는 {price: 1000} 같은 값(undefined = 지우기)이거나 function(it){…} */
 function patchItem(pid, patch){
@@ -1273,88 +1271,90 @@ function orderCardHtml(o){
   h += '</article>';
   return h;
 }
-/* ── 주문 막은 손님 (2026-11-30) ── 번호 → 해시는 비동기라 한 번 계산해 두고 다시 그린다 */
-var phoneHashCache = {}, phoneHashWait = {};
-function cachedPhoneHash(phone){
-  var d = phoneDigits(phone);
-  if (d.length < 9) return "";
-  if (phoneHashCache[d] !== undefined) return phoneHashCache[d];
-  if (!phoneHashWait[d]){
-    phoneHashWait[d] = true;
-    phoneHash(d).then(function(h){
-      phoneHashCache[d] = h || "";
-      clearTimeout(cachedPhoneHash.t);
-      cachedPhoneHash.t = setTimeout(function(){ renderOrders(); if (state.tab === "claims") renderClaims(); }, 30);
-    });
-  }
-  return "";
+/* 주문 카드의 차단 명단은 사장님 세션의 메모리에서만 쓴다. */
+var customerBlocks = { rows:null, busy:false, error:false, phones:"", checked:0 };
+function displayedBlockPhones(){
+  return Array.from(new Set(todayOrders().concat(state.claims).map(function(x){
+    return phoneDigits(x.phone);
+  }).filter(function(d){ return d.length >= 9 && d.length <= 11; }))).sort();
 }
-function custBlockedEntry(phone){ return blockedEntry(state.catalog, cachedPhoneHash(phone)); }
-function custBlockHtml(name, phone){
-  if (phoneDigits(phone).length < 9) return "";
-  var be = custBlockedEntry(phone);
-  if (be){
-    return '<div class="cblk on"><b>⛔ 주문 막은 손님</b><span>이 번호로는 배달·포장 주문이 접수되지 않아요</span>'
-      + (isStaff() || be.fixed ? '' : '<button type="button" data-blockphone="' + esc(phone) + '" data-blockname="' + esc(name || "") + '">해제</button>') + '</div>';
+async function loadCustomerBlocks(change){
+  if (ROLE !== "admin" || !sbOn() || customerBlocks.busy) return;
+  var phones = displayedBlockPhones(), key = phones.join(",");
+  if (!change && key === customerBlocks.phones && Date.now() - customerBlocks.checked < 60000) return;
+  customerBlocks.busy = true;
+  customerBlocks.phones = key;
+  customerBlocks.checked = Date.now();
+  try {
+    var rows = await sbRpc("retail_customer_blocks", Object.assign({p_phones:phones}, change || {}), 8000);
+    if (ROLE !== "admin") return;
+    if (!Array.isArray(rows)) throw new Error("목록 미확인");
+    customerBlocks.rows = rows;
+    customerBlocks.error = false;
+    if (change && change.p_action === "block") toast("손님 주문을 막았어요");
+    if (change && change.p_action === "release") toast("주문 탭 차단을 풀었어요. 보안 탭의 번호 차단은 별도로 적용돼요.");
+  } catch(e){
+    customerBlocks.rows = null;
+    customerBlocks.error = true;
+    if (change) toast("차단 상태를 확인하지 못했어요. 목록을 다시 불러와 주세요.");
+  } finally {
+    customerBlocks.busy = false;
+    if (ROLE === "admin"){
+      renderOrders();
+      if (state.tab === "claims") renderClaims();
+    }
   }
-  if (isStaff()) return "";
-  return '<div class="cblk"><button type="button" data-blockphone="' + esc(phone) + '" data-blockname="' + esc(name || "") + '">🚫 이 손님 주문 막기</button></div>';
+}
+function custBlockHtml(name, phone){
+  var digits = phoneDigits(phone);
+  if (ROLE !== "admin" || !customerBlocks.rows || digits.length < 9 || digits.length > 11) return "";
+  var be = customerBlocks.rows.find(function(x){ return x.phone === digits; });
+  var button = '<button type="button" data-blockphone="' + esc(phone) + '" data-blockname="' + esc(name || "") + '">';
+  if (be) return '<div class="cblk on"><b>⛔ 주문 막은 손님</b>'
+    + (be.fixed ? '기본 차단' : button + '해제</button>') + '</div>';
+  return '<div class="cblk">' + button + '🚫 이 손님 주문 막기</button></div>';
 }
 function toggleCustBlock(name, phone){
-  if (isStaff()){ toast("손님 차단은 사장님 계정에서 해 주세요"); return; }
-  phoneHash(phone).then(function(h){
-    if (!h){ toast("번호를 확인할 수 없어요"); return; }
-    phoneHashCache[phoneDigits(phone)] = h;
-    var label = maskName(name) + " · " + maskPhone(phone);
-    var be = blockedEntry(state.catalog, h);
-    if (be){
-      if (be.fixed){ toast("기본 명단에 있는 손님이에요 · 해제는 Claude에게 말씀해 주세요"); return; }
-      if (!window.confirm(label + " 손님 차단을 풀까요?\n다시 배달·포장 주문을 할 수 있게 됩니다.")) return;
-      patchItem(BLOCK_ITEM_KEY, function(it){
-        it.list = (it.list || []).filter(function(x){ return x && x.h !== h; });
-        if (!it.list.length) delete it.list;
-      });
-      toast(label + " 차단을 풀었어요");
-    } else {
-      if (!window.confirm(label + " 손님의 주문을 막을까요?\n\n이 번호로는 배달·포장 모두 주문이 접수되지 않고,\n'가게로 문의해 주세요' 안내만 나와요.")) return;
-      patchItem(BLOCK_ITEM_KEY, function(it){
-        it.list = (it.list || []).filter(function(x){ return x && x.h !== h; });
-        it.list.push({h: h, label: label, at: Date.now()});
-      });
-      toast(label + " 손님 주문을 막았어요");
-    }
-    renderOrders();
-    if (state.tab === "claims") renderClaims();
-  });
+  if (ROLE !== "admin" || !customerBlocks.rows) return;
+  if (customerBlocks.busy) return toast("차단 상태를 확인하고 있어요. 잠시 뒤 다시 눌러 주세요.");
+  var digits = phoneDigits(phone);
+  var be = customerBlocks.rows.find(function(x){ return x.phone === digits; });
+  if (be) return releaseCustomerBlock(be.id);
+  var label = maskName(name) + " · " + maskPhone(phone);
+  if (!window.confirm(label + " 손님의 주문을 막을까요?")) return;
+  return loadCustomerBlocks({p_action:"block", p_phone:digits, p_label:label});
 }
-function unblockHash(h){
-  if (isStaff()) return;
-  var be = blockedEntry(state.catalog, h);
-  if (!be || be.fixed) return;
-  if (!window.confirm((be.label || "이 손님") + " 차단을 풀까요?")) return;
-  patchItem(BLOCK_ITEM_KEY, function(it){
-    it.list = (it.list || []).filter(function(x){ return x && x.h !== h; });
-    if (!it.list.length) delete it.list;
-  });
-  toast((be.label || "손님") + " 차단을 풀었어요");
-  renderOrders();
+function releaseCustomerBlock(id){
+  if (ROLE !== "admin" || !customerBlocks.rows) return;
+  if (customerBlocks.busy) return toast("차단 상태를 확인하고 있어요. 잠시 뒤 다시 눌러 주세요.");
+  var be = customerBlocks.rows.find(function(x){ return x.id === id; });
+  if (!be || be.fixed || !window.confirm((be.label || "이 손님") + " 차단을 풀까요?")) return;
+  return loadCustomerBlocks({p_action:"release", p_id:id});
 }
-/* 주문 탭 아래 '주문 막은 손님' 명단 */
 function renderBlockedBox(){
   var box = $("#blockedBox");
   if (!box) return;
-  var l = blockedList(state.catalog);
-  if (!l.length){ box.innerHTML = ""; box.hidden = true; return; }
+  var list = ROLE === "admin" && customerBlocks.rows;
+  box.innerHTML = "";
+  box.hidden = true;
+  if (ROLE !== "admin") return;
+  if (customerBlocks.error){
+    box.hidden = false;
+    box.innerHTML = '<button type="button" data-reloadblocks>차단 목록을 불러오지 못했어요 · 다시 확인</button>';
+    return;
+  }
+  if (!list || !list.length) return;
   box.hidden = false;
-  box.innerHTML = '<details class="blkbox"><summary>⛔ 주문 막은 손님 <em>' + l.length + '명</em></summary>'
-    + '<p>이 번호들로는 배달·포장 주문이 접수되지 않아요. (번호는 가려서 저장돼요)</p>'
-    + l.map(function(x){
-        return '<div class="blkrow"><b>' + esc(x.label || "손님") + '</b>'
-          + '<span>' + (x.fixed ? esc(x.reason || "기본 명단") : (x.at ? esc(dayTag(x.at)) + ' 막음' : '')) + '</span>'
-          + (x.fixed || isStaff() ? '' : '<button type="button" data-unblockh="' + esc(x.h) + '">해제</button>') + '</div>';
+  box.innerHTML = '<details class="blkbox"><summary>⛔ 주문 막은 손님 <em>' + list.length + '명</em></summary>'
+    + '<p>보안 탭에서 막은 번호는 그 탭에서 따로 관리해 주세요.</p>'
+    + list.map(function(x){
+        return '<div class="blkrow"><b>' + esc(x.label || (x.fixed ? "기본 차단" : "손님")) + '</b>'
+          + '<span>' + (x.fixed ? "해제 불가" : (x.at ? esc(dayTag(x.at)) + ' 막음' : '')) + '</span>'
+          + (x.fixed ? '' : '<button type="button" data-releaseblock="' + esc(x.id) + '">해제</button>') + '</div>';
       }).join("") + '</details>';
 }
 function renderOrders(){
+  loadCustomerBlocks();
   renderBlockedBox();
   var today = todayOrders();
   regularCounts = countRegulars(state.orders);
@@ -1841,6 +1841,7 @@ function renderClaimNums(){
   }
 }
 function renderClaims(){
+  loadCustomerBlocks();
   renderClaimNums();
   var cnt = {all: state.claims.length, checking: 0, done: 0, rejected: 0};
   state.claims.forEach(function(c){
@@ -2158,7 +2159,7 @@ function secLoad(){
   });
 }
 function secLoadBlocks(){
-  if (isStaff() || !sbOn()) return Promise.resolve();
+  if (ROLE !== "admin" || !sbOn()) return Promise.resolve();
   return Promise.all([
     sbCall("sec_blocked_phones?select=*&order=created_at.desc"),
     sbCall("sec_blocked_ips?select=*&order=created_at.desc"),
@@ -2244,7 +2245,7 @@ function renderSecBlocks(){
       + '<span>' + esc(x.reason || "사유 없음") + ' · ' + esc(secStamp(x.created_at)) + '</span>'
       + '<button type="button" data-secunblock="ip" data-v="' + esc(x.ip) + '">해제</button></div>';
   }).join("");
-  var oldN = blockedList(state.catalog).length;
+  var oldN = ROLE === "admin" && customerBlocks.rows ? customerBlocks.rows.length : 0;
   $("#secBlockBody").innerHTML =
       '<form class="secadd" id="secAddBlock">'
     + '<select id="sbType" aria-label="차단 종류"><option value="phone">전화번호</option><option value="ip">IP</option></select>'
@@ -2679,8 +2680,9 @@ function bind(){
 
   var bbox = $("#blockedBox");
   if (bbox) bbox.addEventListener("click", function(e){
-    var ub = e.target.closest("[data-unblockh]");
-    if (ub) unblockHash(ub.getAttribute("data-unblockh"));
+    if (e.target.closest("[data-reloadblocks]")) return loadCustomerBlocks({p_action:"list"});
+    var ub = e.target.closest("[data-releaseblock]");
+    if (ub) releaseCustomerBlock(ub.getAttribute("data-releaseblock"));
   });
 
   /* 주문 취소 사유 모달 */
@@ -2729,11 +2731,8 @@ function bind(){
     if (!window.confirm("정말 전체 초기화할까요?\n\n오늘 고친 가격·품절·남은 수량·코멘트·등급이 모두 지워지고\n손님 화면이 처음 가격으로 바로 바뀝니다.")) return;
     if (!window.confirm("되돌릴 수 없어요. 그래도 초기화할까요?")) return;
     catSave.pending = [];
-    /* 주문 막은 손님 명단은 가격 초기화와 관계없이 그대로 둔다 */
-    var keepBlk = readCatalog().items[BLOCK_ITEM_KEY], keep0 = {};
-    if (keepBlk) keep0[BLOCK_ITEM_KEY] = keepBlk;
-    saveLocalCatalog({items: keep0, updatedAt: Date.now()});
-    queueCatalogSave(function(d){ var b = d.items && d.items[BLOCK_ITEM_KEY], k = {}; if (b) k[BLOCK_ITEM_KEY] = b; d.items = k; });
+    saveLocalCatalog({items: {}, updatedAt: Date.now()});
+    queueCatalogSave(function(d){ d.items = {}; });
     renderProducts();
     toast("원래 가격·판매 상태로 되돌렸어요");
   });
@@ -2934,7 +2933,7 @@ var LOGIN_DOMAIN = "@huns-fruit.kr";
 var LOGIN_ALIAS = { "daon1531": "daon1531@naver.com", "admin": "admin@huns-fruit.kr" };
 var ADMIN_EMAILS = ["admin@huns-fruit.kr", "hhh3350@naver.com"];
 var STAFF_EMAILS = ["daon1531@naver.com", "daon1531@huns-fruit.kr"];
-var ROLE = "admin";
+var ROLE = "none";
 function jwtClaims(tok){
   try {
     var p = String(tok || "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
@@ -3024,6 +3023,10 @@ function onAuthFail(){
 }
 /* 세션 지우고 로그인 화면으로 (새로고침으로 남은 화면·타이머까지 정리) */
 function endAuth(msg){
+  ROLE = "none";
+  customerBlocks.rows = null;
+  customerBlocks.phones = "";
+  renderBlockedBox();
   hideSensitiveClaim();
   var s = authReadSession();
   var tok = s && s.access_token;
