@@ -1319,7 +1319,10 @@ function cornerList(){
   return CORNER_ORDER.map(function(key){
     var c = CORNERS.filter(function(x){ return x.key === key; })[0];
     var items = pricierFirst(got[key] || []);
-    if (key === "grape") items = items.filter(function(p){ return /샤인/.test(p.name); }).concat(items.filter(function(p){ return !/샤인/.test(p.name); }));
+    /* 코너 맨 앞에 먼저 보일 상품 (한라봉·천혜향은 12/26 사장님 요청) */
+    (key === "grape" ? [/샤인/] : key === "citrus" ? [/천혜향/, /한라봉/] : []).forEach(function(re){
+      items = items.filter(function(p){ return re.test(p.name); }).concat(items.filter(function(p){ return !re.test(p.name); }));
+    });
     return {key:key, label:c.label, rows:c.rows, items:items};
   }).filter(function(c){ return c.items.length; });
 }
