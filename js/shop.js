@@ -1428,12 +1428,35 @@ function dealCardHtml(p){
     + '<div class="dact">' + rowAction(p) + '</div>'
     + '</article>';
 }
+/* 밤 9시~자정 행사 — 화면 맨 위에 한 줄씩 모아 옆으로 밀지 않아도 다 보이게 한다 (2026-12-25 사장님) */
+function nightEventProducts(){
+  var deals = danguNightDeals();
+  if (typeof DANGU1225_DEALS === "undefined" || deals !== DANGU1225_DEALS) return [];
+  return dealProducts().filter(function(p){ return deals[p.id]; });
+}
+function nightRowHtml(p){
+  var cl = clearanceOf(p.id);
+  return '<article class="dcard nrow" data-id="' + p.id + '"><div class="nt"><h3>' + esc(p.name) + '</h3>'
+    + '<p>' + esc((p.origin ? p.origin + " · " : "") + p.unit) + '</p>' + stockBadgeHtml(p) + '</div>'
+    + '<div class="np">' + (cl && cl.was ? '<s>' + money(cl.was) + '원</s>' : '') + '<b>' + money(priceOf(p, 0)) + '원</b></div>'
+    + '<div class="na">' + rowAction(p) + '</div></article>';
+}
+function renderNight(){
+  var sec = $("#nightSec");
+  if (!sec) return;
+  var list = PurchaseWait.waiting() || state.q.trim() || state.filter !== "all" ? [] : nightEventProducts();
+  sec.hidden = !list.length;
+  sec.innerHTML = list.length ? '<div class="nh"><h2>🔥 밤 9시~12시 행사</h2><em id="nightTimer">' + dealTimerText() + '</em></div>'
+    + '<p class="nn">밤 12시가 지나면 원래 가격으로 돌아가요</p>' + list.map(nightRowHtml).join("") : "";
+}
 function renderDeals(){
+  renderNight();
   var sec = $("#dealSec");
   if (!sec) return;
   if (PurchaseWait.waiting()){ sec.hidden=true; sec.innerHTML=""; return; }
   if (state.q.trim() || state.filter !== "all"){ sec.hidden = true; sec.innerHTML = ""; return; }
-  var list = dealProducts().filter(function(p){ return !isSold(p); });
+  var night = nightEventProducts();
+  var list = dealProducts().filter(function(p){ return !isSold(p) && night.indexOf(p) < 0; });
   if (!list.length){ sec.hidden = true; sec.innerHTML = ""; return; }
   var endsToday = timesaleOn() || list.some(function(p){ return p.endsOnDate && p.endsOnDate === todayStr(); });
   var sunday = sundayPickupSaleOn();
@@ -2869,6 +2892,7 @@ function bind(){
   /* 메뉴 담기 · 수량 · 옵션 열기 — 목록과 상단 행사 카드가 같은 동작 */
   $("#menuList").addEventListener("click", menuTap);
   if ($("#dealSec")) $("#dealSec").addEventListener("click", menuTap);
+  if ($("#nightSec")) $("#nightSec").addEventListener("click", menuTap);
 
   /* 하단 장바구니 바 */
   $("#cartbar").addEventListener("click", openCart);
@@ -3065,7 +3089,7 @@ function init(){
   /* 화면을 켜 둔 채 낮 12시를 넘기면 배달 안내를 자동으로 바꾼다 */
   var wasSundaySale = sundayPickupSaleOn(), wasSundayRestrictions = sundayRestrictionsOn(), wasClosed = deliveryClosed(), wasPickupOpen = pickupOpenNow(), wasPickupSameDay = pickupSameDayOrderable(), wasSaleStarted = saleStarted(), wasDay = todayStr(), wasPaused = orderPaused(), wasClear = clearanceKey(), wasDelivPaused = deliveryPaused();
   var wasBusinessCutoff = businessCutoffPassed();
-  setInterval(function(){ var dt = $("#dealTimer"); if (dt) dt.textContent = dealTimerText(); }, 30000);
+  setInterval(function(){ var dt = $("#dealTimer"); if (dt) dt.textContent = dealTimerText(); var nt = $("#nightTimer"); if (nt) nt.textContent = dealTimerText(); }, 30000);
   setInterval(function(){
     var c = deliveryClosed(), po = pickupOpenNow(), psd = pickupSameDayOrderable();
     if (wasBusinessCutoff !== businessCutoffPassed()) { wasBusinessCutoff = businessCutoffPassed(); if (businessDelivery()) renderAll(); }
