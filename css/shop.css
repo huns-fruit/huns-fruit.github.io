@@ -563,3 +563,20 @@ s.was{color:var(--ink3);font-weight:600;font-size:.78em;margin-right:3px;text-de
 .nline .np{text-align:right}
 .nline .mstp button{width:21px}
 .nn{margin:0;padding:12px 2px 0;font-size:12.5px;color:#5C4A35}
+/* ── 저녁 8시~9시 점검 화면 (2026-12-26) ── */
+body.pausing{overflow:hidden}
+.pausescr[hidden]{display:none}
+.pausescr{position:fixed;inset:0;z-index:99998;overflow:auto;display:flex;flex-direction:column;background:#EFE3CC;color:#2B2118;word-break:keep-all}
+.ps-hd{flex:none;background:#fff}
+.ps-hd{padding:18px max(16px,calc((100% - 480px)/2));font-size:19px;font-weight:800;letter-spacing:-.5px}
+.ps-hd span{font-size:12.5px;color:#0E8C84;background:#E3F6F4;border-radius:7px;padding:3px 8px;margin-left:3px;vertical-align:2px}
+.ps-in{flex:1 0 auto;display:flex;flex-direction:column;width:100%;max-width:480px;margin:0 auto;padding:30px 22px calc(22px + env(safe-area-inset-bottom))}
+.ps-in h1{margin:0;font:700 47px/1.05 Gaegu,sans-serif;letter-spacing:-1px}
+.ps-in p{margin:0}
+.ps-in .ps-t{margin-top:10px;font-size:18px;font-weight:700}
+.ps-in img{display:block;width:100%;height:clamp(170px,34vh,290px);object-fit:cover;object-position:50% 58%;margin:20px 0;border-radius:6px;box-shadow:0 2px 6px rgba(70,45,15,.16)}
+.ps-in .ps-d{font-size:16.5px;line-height:1.5;color:#5C4A35}
+.ps-in .ps-o{margin-top:7px;font:700 min(32px,8.2vw)/1.15 Gaegu,sans-serif;letter-spacing:-1.8px;color:#C4281E}
+.ps-in .ps-l{margin:11px 0 20px;font-size:16px;font-weight:700}
+.ps-call{margin-top:auto;padding:17px;border-radius:8px;background:#23583A;color:#fff;font-size:18px;font-weight:700;text-align:center;text-decoration:none}
+.ps-call:active{background:#17402A}

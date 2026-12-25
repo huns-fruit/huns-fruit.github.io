@@ -2152,6 +2152,28 @@ async function sendClaim(){
 /* ────────────────────────────────────────────────
    12. 화면 전환
    ──────────────────────────────────────────────── */
+/* ── 저녁 점검 화면 (2026-12-25 사장님 결정) ──
+   8시~9시에는 상품 대신 이 화면을 보여 준다. 카드 결제를 마치고 돌아온 손님의 결과 화면은 가리지 않는다.
+   9시가 되면 새 가격 파일을 받도록 페이지를 한 번 새로 연다. */
+var pauseWasShown = false;
+function pauseMinutesLeft(){ return Math.max(1, orderPauseToMin() - kstMin()); }
+function renderPauseScreen(){
+  var el = $("#pauseScreen"), on = orderPaused();
+  if (!on && pauseWasShown && state.view !== "done"){ pauseWasShown = false; location.reload(); return; }
+  var show = on && state.view !== "done";
+  if (show) $("#pauseLeft").textContent = "여는 시간까지 " + pauseMinutesLeft() + "분";
+  if (el.hidden === !show) return;
+  if (show){
+    pauseWasShown = true;
+    var special = earlyOpenToday() || pauseExtendsToday();
+    $("#pauseRange").textContent = special ? orderPauseRange() : "저녁 8시부터 9시까지";
+    $("#pauseOpen").textContent = (special ? pauseUntilText() : "밤 9시") + "에 새 가격으로 열려요";
+    $$("dialog[open]").forEach(function(d){ d.close(); });
+  }
+  el.hidden = !show;
+  document.body.classList.toggle("pausing", show);
+  Array.prototype.forEach.call(document.body.children, function(n){ if (n !== el && n.tagName !== "SCRIPT") n.inert = show; });
+}
 function showView(v){
   state.view = v;
   $("#viewShop").hidden = v !== "shop";
@@ -2161,6 +2183,7 @@ function showView(v){
   document.body.classList.toggle("hasfoot", v === "cart" || v === "checkout");
   if (v !== "shop") window.scrollTo(0, 0);
   renderBar();
+  renderPauseScreen();
 }
 function openCart(){ showView("cart"); renderCart(); window.scrollTo(0,0); }
 function goCheckout(){
@@ -3088,6 +3111,9 @@ function init(){
   PurchaseWait.bind();
   /* 토스페이먼츠 결제창에서 돌아온 화면이면 그 안내를 보여 준다 */
   tossReturn();
+  renderPauseScreen();
+  setInterval(renderPauseScreen, 5000);
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden) renderPauseScreen(); });
   /* 사장님 페이지에서 가격·품절·주문 상태를 바꾸면 이 화면도 바로 바뀜 */
   window.addEventListener("storage", function(e){
     if (!e.key) return;

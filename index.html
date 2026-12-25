@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="css/base.css?v=20261221-fruit-groups">
-<link rel="stylesheet" href="css/shop.css?v=20261225-night4">
+<link rel="stylesheet" href="css/shop.css?v=20261226-pause1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&display=swap">
 <link rel="stylesheet" href="css/business.css?v=20261208-business-invite">
 <link rel="stylesheet" href="css/push.css?v=20261201-push4">
@@ -233,6 +233,18 @@
   <h2 id="waitTitle">구매 대기</h2>
   <div id="waitContent"></div>
 </dialog>
+<section class="pausescr" id="pauseScreen" hidden aria-labelledby="pauseTitle">
+  <div class="ps-hd">훈이네과일야채 <span>단구점</span></div>
+  <div class="ps-in">
+    <h1 id="pauseTitle">지금은<br>점검중입니다</h1>
+    <p class="ps-t" id="pauseRange">저녁 8시부터 9시까지</p>
+    <img src="assets/img/strawberry-schi-3-1223.jpg" alt="매장에서 찍은 딸기" loading="lazy">
+    <p class="ps-d">내일 팔 과일과 가격을 정리하고 있어요.</p>
+    <p class="ps-o" id="pauseOpen">밤 9시에 새 가격으로 열려요</p>
+    <p class="ps-l" id="pauseLeft"></p>
+    <a class="ps-call" href="tel:033-765-1531">가게에 전화하기</a>
+  </div>
+</section>
 <script src="https://js.tosspayments.com/v2/standard"></script>
 <script src="js/core.js?v=20261225-night"></script>
 <script src="js/catalog.js?v=20261225-night5"></script>
@@ -240,7 +252,7 @@
 <script src="js/claim-flow.js?v=20261210-claim-safe"></script>
 <script src="js/purchase-wait.js?v=20261214-wait"></script>
 <!-- 홍보 통계는 별도 운영 전환 전까지 로드하지 않음 -->
-<script src="js/shop.js?v=20261225-night4"></script>
+<script src="js/shop.js?v=20261226-pause1"></script>
 <script src="js/parcel.js?v=20261219-parcel6" defer></script>
 <script src="js/push.js?v=20261202-policy1" defer></script>
 
