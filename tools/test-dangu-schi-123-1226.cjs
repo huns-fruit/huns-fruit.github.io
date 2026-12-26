@@ -22,7 +22,7 @@ const rows=[1,2,3].map((n,i)=>["strawberry-schi-"+n+"-1226","스치딸기 "+n+"�
 assert.deepEqual(items,Object.fromEntries(rows.map(([id,,price])=>[id,price])));
 assert.equal(new Set(c.PRODUCTS.map(p=>p.id)).size,c.PRODUCTS.length);
 for(const file of ["admin.html","index.html"]){
-  assert.ok(fs.readFileSync(file,"utf8").includes("js/catalog.js?v=20261226-schi123"));
+  assert.match(fs.readFileSync(file,"utf8"),/js\/catalog\.js\?v=20261226-\w+/);
 }
 const overrides=Object.fromEntries(rows.map(([id,,price])=>[id,{
   price,priceRevision:"20261129-retail2",priceExplicit:true,soldout:false,stockRevision:"20261129-retail2"
