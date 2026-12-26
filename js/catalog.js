@@ -1662,6 +1662,15 @@ var DANGU1225_DEALS = {
     origin:"칠레산",img:byId("blueberry-chile-14-1220").img,cats:["fruit","deal"],tags:["블루베리","칠레산","3팩"],
     retailAvailableFrom:DANGU1225_FROM,availTo:DANGU1225_TO,hideInAdminAfterExpiry:true}));
 })();
+/* 12/26 단구점 마감까지. 어제 묶음과 오늘 단품은 기존 가격·주문 이력을 유지한다. */
+var BLUEBERRY_PACK_1226 = "blueberry-chile-14-3pack-1226";
+var BLUEBERRY_FROM_1226 = "2026-12-26 14:45", BLUEBERRY_TO_1226 = "2026-12-26 20:00";
+PRODUCTS.splice(PRODUCTS.findIndex(function(p){ return p.id === "blueberry-chile-14-1220"; }),0,
+  P({id:BLUEBERRY_PACK_1226,name:"블루베리 14mm 3팩",unit:"3팩",price:9900,
+    origin:"칠레산",img:byId("blueberry-chile-14-1220").img,cats:["fruit","deal"],
+    tags:["블루베리","블루베리 3팩","칠레산"],stockUnit:"세트",
+    badges:[["오늘 20시까지","hot"]],tip:"3팩 묶음 한 세트 · 1팩에 3,300원꼴",
+    retailAvailableFrom:BLUEBERRY_FROM_1226,availTo:BLUEBERRY_TO_1226,hideInAdminAfterExpiry:true}));
 /* 12/26 사장님: 대추방울토마토 1팩 4,500원 추가. 사진은 기존 2kg 박스 사진이라 안내를 붙인다 */
 PRODUCTS.splice(PRODUCTS.findIndex(function(x){return x.id === "banana-sumifru-1212";}),0,
   P({id:"tomato-bag-1226",name:"토마토",unit:"1봉",price:4000,origin:"국내산",img:"tomatoBag1226",cats:["fruit","deal"],
@@ -1678,6 +1687,7 @@ PRODUCTS.splice(PRODUCTS.findIndex(function(x){return x.id === "banana-sumifru-1
 var TIMESALE_TO = "2026-11-30 16:00";
 var TIMESALE_NOTE = "11/30 오후 4시까지 웹 주문·매장 픽업 전용 특가 (품절 시 조기 종료)";
 var CLEARANCE = {
+  [BLUEBERRY_PACK_1226]: {from:BLUEBERRY_FROM_1226, to:BLUEBERRY_TO_1226, price:9900, deal:true, flag:"오늘 20시까지"},
   /* 12/26 하루만 (사장님 요청) — 서버 가격표의 clearance 와 같은 시간·가격 */
   "blueberry-chile-14-1220": {from:"2026-12-26 00:00", to:"2026-12-27 00:00", price:4000, was:5000, deal:true, flag:"오늘만", badges:[["오늘만","hot"]]},
   "dragonfruit-white-4-1127": {"from":"2026-12-04 00:00","to":"2026-12-05 00:00","price":9900,"deal":true,"flag":"12/4 행사"},
