@@ -1698,3 +1698,16 @@ function timedSaleOf(p){
 /* 12/26 사장님: 스치딸기 5번 18,800원. 사진은 12/23 4~5번 상품을 매장에서 찍은 것 */
 PRODUCTS.splice(PRODUCTS.findIndex(function(x){return x.id === "strawberry-schi-3-1223";})+1,0,
   P({id:"strawberry-schi-5-1226",name:"스치딸기 5번",unit:"1kg",price:18800,origin:"국내산",img:"strawberry-schi-45-1223",cats:["fruit"],tags:["딸기","스치"]}));
+
+/* 12/26 단일 번호 상품. 3~4번 혼합과 5번은 별도의 재고와 가격을 유지한다. */
+(function(){
+  IMG.schiExample1226 = "assets/img/schi-example-1226.jpg";
+  function schi(number, price){
+    var id = "strawberry-schi-" + number + "-1226";
+    return P({id:id, name:"스치딸기 " + number + "번", unit:"1kg", price:price,
+      origin:"국내산", img:"schiExample1226", badges:[["사진 공통 예시",""]], cats:["fruit"], stockUnit:"박스",
+      tags:["딸기","스치","스치딸기" + number + "번","스치 " + number + "번"]});
+  }
+  var pos = PRODUCTS.findIndex(function(p){return p.id === "strawberry-schi-3-1223";});
+  PRODUCTS.splice(pos,0,schi(1,28000),schi(2,27000),schi(3,24000));
+})();
