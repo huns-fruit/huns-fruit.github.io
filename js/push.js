@@ -256,6 +256,7 @@
     try { p = subscribe(); } catch(e){ p = Promise.reject(e); }
     p.then(function(res){
       renderBtn();
+      if (typeof Member !== "undefined") Member.linkPush();
       openSheet('<h2 id="pushTitle">✅ 특가 알림 신청 완료</h2>'
         + '<p class="plead">이제 특가·행사 소식을 이 기기로 보내드릴게요.</p>'
         + '<div class="presult"><div><span>보내는 곳</span><b>' + e$(STORE_NAME) + '</b></div>'
@@ -326,12 +327,12 @@
     });
   }
   function mountBtn(){
-    var row = document.querySelector("#viewShop .hd-row");
+    /* 첫 화면의 회원 줄에 넣는다. 전에는 머리글 전화 버튼 앞에 넣다가, 머리글 묶음이 바뀐 뒤 버튼이 사라졌다 (2026-12-26 수정) */
+    var row = document.getElementById("memStrip");
     if (!row || document.getElementById("pushBtn")) return;
     btn = document.createElement("button");
     btn.type = "button"; btn.id = "pushBtn"; btn.className = "hd-push"; btn.hidden = true;
-    var call = document.getElementById("callBtn");
-    row.insertBefore(btn, call || null);
+    row.appendChild(btn);
     btn.addEventListener("click", onBtn);
     renderBtn();
   }

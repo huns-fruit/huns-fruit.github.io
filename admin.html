@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="css/base.css?v=20261221-fruit-groups">
-<link rel="stylesheet" href="css/admin.css?v=20261226-sale1">
+<link rel="stylesheet" href="css/admin.css?v=20261226-member1">
 <link rel="stylesheet" href="css/business.css?v=20261208-business-invite">
 <link rel="stylesheet" href="css/inquiries.css?v=20261208-inquiry-v1">
 <link rel="stylesheet" href="css/purchase-wait.css?v=20261214-wait">
@@ -71,6 +71,7 @@
     <button data-tab="wait" id="waitTabBtn" hidden>구매 대기 관리</button>
     <button data-tab="security" id="secTabBtn">🛡️ 주문 보안 로그 <span class="num" id="tabSecNum" hidden>0</span></button>
     <button data-tab="push" id="pushTabBtn">📣 푸시 알림 관리</button>
+    <button data-tab="members" id="memberTabBtn">회원·문자</button>
   </div>
 </header>
 
@@ -203,6 +204,40 @@
   <div id="waitAdminData" aria-live="polite"></div>
 </main>
 
+<main id="tabMembers" hidden>
+  <div class="sums" id="maSums"></div>
+  <p class="secmsg" id="maMsg" hidden></p>
+  <section class="pbox">
+    <h3>문자 보내기</h3>
+    <label class="pf"><span>상품 넣기</span><select id="maPick"></select></label>
+    <label class="pf"><span>보낼 내용</span><textarea id="maBody" rows="5" maxlength="900" placeholder="오늘 저녁 8시까지 행사예요"></textarea></label>
+    <label class="pf"><span>받는 회원</span><select id="maAudience">
+      <option value="all">문자에 동의한 회원 모두</option><option value="recent">최근 30일 안에 주문한 회원</option><option value="quiet">30일 넘게 주문이 없는 회원</option></select></label>
+    <label class="ma-ck"><input type="checkbox" id="maSkip" checked> 무료 푸시 알림을 받는 회원은 빼기</label>
+    <p class="secnote">손님이 받는 모습. (광고) 표시와 수신거부 번호는 저절로 붙어요.</p>
+    <pre class="ma-preview" id="maPreview"></pre>
+    <p class="ma-cost" id="maCost" role="status"></p>
+    <label class="pf"><span>예약 시간 (예약할 때만, 아침 8시~저녁 8시 30분)</span><input type="datetime-local" id="maWhen"></label>
+    <div class="pacts"><button type="button" class="ghost" id="maTest">나에게 시험</button><button type="button" class="ghost" id="maReserve">예약</button><button type="button" class="go" id="maSend">문자 보내기</button></div>
+  </section>
+  <section class="pbox"><h3>보낸 문자</h3><div id="maSends"></div></section>
+  <section class="pbox"><h3>회원</h3>
+    <form class="ma-search" id="maSearch"><input id="maQ" type="search" placeholder="이름 또는 번호 4자리 이상" aria-label="회원 찾기"><button class="ghost">찾기</button></form>
+    <div id="maList"></div>
+    <div class="ma-search"><button type="button" class="ghost" id="maPrev">이전</button><button type="button" class="ghost" id="maNext">다음</button></div>
+  </section>
+  <section class="pbox"><h3>설정</h3>
+    <p class="secnote" id="maState"></p>
+    <button type="button" class="ghost wide" id="maOn">회원 기능 켜기</button>
+    <form id="maSettings">
+      <label class="pf"><span>무료 수신거부 080 번호</span><input id="maOptout" inputmode="numeric" placeholder="문자 업체에서 받은 번호"></label>
+      <label class="pf"><span>시험 문자를 받을 내 번호</span><input id="maTestPhone" inputmode="numeric" placeholder="01000000000"></label>
+      <label class="pf"><span>한 달 문자값 한도 (원)</span><input id="maLimit" type="number" min="0" max="5000000" inputmode="numeric"></label>
+      <button class="ghost wide">설정 저장</button>
+    </form>
+  </section>
+</main>
+
 <main id="tabPush" hidden>
   <div class="sums pushsums" id="pushSums"></div>
   <p class="secmsg" id="pushMsgBar" hidden></p>
@@ -251,13 +286,14 @@
 </dialog>
 <div class="toast" id="toast"></div>
 
-<script src="js/core.js?v=20261225-night"></script>
+<script src="js/core.js?v=20261226-member1"></script>
 <script src="js/catalog.js?v=20261226-blue3"></script>
 <script src="js/business.js?v=20261208-business-product-price"></script>
 <script src="js/claim-flow.js?v=20261210-claim-safe"></script>
 <script src="js/purchase-wait.js?v=20261214-wait"></script>
 <script src="js/claim-photos-admin.js?v=20261224-photos2"></script>
-<script src="js/admin.js?v=20261226-sale1"></script>
+<script src="js/member-admin.js?v=20261226-member1"></script>
+<script src="js/admin.js?v=20261226-member1"></script>
 <script src="js/inquiries.js?v=20261208-inquiry-v1" defer></script>
 </body>
 </html>

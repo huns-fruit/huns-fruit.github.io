@@ -219,7 +219,7 @@ Deno.serve(async (req) => {
   let placed: Record<string, unknown> | null = null;
   let placeErr = "";
   for (let i = 0; i < 2; i++) {
-    const { data, error } = await d.rpc("place_order", { p_order: payload });
+    const { data, error } = await d.rpc(order.member === true ? "place_member_card_order" : "place_order", { p_order: payload });
     if (data && typeof data === "object") { placed = data as Record<string, unknown>; break; }
     placeErr = error?.message ?? "";
     if (error) await new Promise((r) => setTimeout(r, 600));   /* 통신 오류는 한 번만 더 */

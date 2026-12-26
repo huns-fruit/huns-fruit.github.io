@@ -6,7 +6,7 @@ async function server({ confirm = [200, { method: '카드' }], cancel = [200, {}
   const log = { confirm: 0, cancel: 0, place: 0, alerts: [] }; let handler;
   const rows = () => ({ data: saved && log.place ? { id: NO, data: { pg: { paymentKey: saved } } } : null });
   const client = { from: () => { const q = { select: () => q, eq: () => q, update: () => q, maybeSingle: async () => rows(), then: f => f({}) }; return q; },
-    rpc: async (n, a) => { if (n === 'retail_payment_alert') { log.alerts.push(a.p_reason); return { data: true }; } log.place++; return place; } };
+    rpc: async (n, a) => { if (n === 'retail_payment_alert') { log.alerts.push(a.p_reason); return { data: true }; } log.place++; log.fn = n; return place; } };
   const answer = async ([status, body]) => { if (!status) throw new Error('net'); return new Response(JSON.stringify(body), { status }); };
   vm.runInNewContext(src, { Response, JSON, Number, String, Math, Date, btoa, encodeURIComponent, setTimeout: f => setTimeout(f, 0), createClient: () => client,
     Deno: { env: { get: () => 'fake' }, serve: f => { handler = f; } }, fetch: u => u.endsWith('/confirm') ? (log.confirm++, answer(confirm)) : (log.cancel++, answer(cancel)) });
@@ -22,7 +22,8 @@ async function screen(reply, statusRows = []) {
   vm.createContext(box); await vm.runInContext(fn + ';tossReturn()', box); return { text, done, polls };
 }
 const warn = r => { assert.match(r.text, /다시 결제하지 마세요/); assert.doesNotMatch(r.text, /청구는 없|장바구니/); };
-let r = await server({}); assert.equal(r.ok, true); assert.deepEqual([r.log.cancel, r.log.alerts.length], [0, 0]); assert.equal((await screen(r)).done, true);
+order.member = true; let r = await server({}); assert.deepEqual([r.ok, r.log.fn], [true, 'place_member_card_order']); delete order.member;
+r = await server({}); assert.equal(r.log.fn, 'place_order'); assert.equal(r.ok, true); assert.deepEqual([r.log.cancel, r.log.alerts.length], [0, 0]); assert.equal((await screen(r)).done, true);
 r = await server({ confirm: [400, { code: 'REJECT_CARD_PAYMENT' }] }); assert.deepEqual([r.ok, r.uncertain, r.log.place, r.log.alerts.length], [false, undefined, 0, 0]); assert.match((await screen(r)).text, /청구는 없습니다/);
 for (const c of [[0], [500, {}], [400, { code: 'ALREADY_PROCESSED_PAYMENT' }]]) { r = await server({ confirm: c }); assert.equal(r.uncertain, true); assert.deepEqual([r.log.place, r.log.cancel, r.log.alerts], [0, 0, ['uncertain']]); warn(await screen(r)); }
 r = await server({ place: { data: { ok: false, code: 'stock_short', msg: '품절' } } }); assert.deepEqual([r.refunded, r.log.cancel, r.log.alerts.length], [true, 1, 0]); assert.match((await screen(r)).text, /자동으로 취소/);

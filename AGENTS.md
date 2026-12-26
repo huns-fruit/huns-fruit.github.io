@@ -30,6 +30,7 @@
 ## 서버(Supabase `hoonie-shop`)
 
 - 새 상품을 `js/catalog.js` 에 넣거나 기본 가격을 바꾸면 서버 가격표(`retail_private.price_catalog`)도 맞춰야 한다. 안 맞으면 주문이 "상품 가격이나 판매 조건이 바뀌었어요"로 거절된다 (12/3~5 실패 81건의 원인).
+- 회원 기능(`docs-members.md`)을 적용한 뒤에는 `retail_private.line_price` 를 통째로 바꾸지 않는다. 원래 가격 계산은 `line_price_regular` 에 있다. `line_price` 를 덮으면 회원 주문이 모두 거절된다.
 - SQL 을 Supabase 에서 실행했으면 그 SQL 도 `supabase/migrations/` 에 커밋한다.
 
 ## 시험할 때

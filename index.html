@@ -22,6 +22,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="css/inquiries.css?v=20261208-inquiry-v1">
 <link rel="stylesheet" href="css/purchase-wait.css?v=20261214-wait">
+<link rel="stylesheet" href="css/member.css?v=20261226-member1">
 </head>
 <body>
 <div class="app">
@@ -44,6 +45,7 @@
     <button data-mode="delivery" role="tab" aria-selected="true">배달<small>시내 3만 원부터</small></button>
     <button data-mode="pickup" role="tab" aria-selected="false">포장<small>2만 원부터</small></button>
   </div>
+  <div class="memstrip" id="memStrip"><button type="button" id="memBtn" data-member-open hidden></button></div>
   <div class="ordstrip" id="ordStrip" hidden></div>
 
   <section class="night" id="nightSec" hidden aria-label="밤 9시부터 12시까지 행사 상품"></section>
@@ -120,6 +122,7 @@
       <button type="button" data-policy="terms">이용약관</button>
       <button type="button" data-policy="privacy">개인정보처리방침</button>
       <button type="button" class="wide" data-policy="shipping">배송 및 교환·환불 정책</button>
+      <button type="button" class="wide" data-policy="member" id="memPolicy" hidden>회원 이용 안내</button>
     </div>
     <p class="pf-note">훈이네과일야채 단구점은 원주 단구동 매장에서 직접 고른 과일·채소를 그날 바로 배달하거나 매장에서 찾아가실 수 있게 준비합니다. 위 사업자 정보는 단구점 사업자등록증과 같습니다.</p>
     <p class="pf-copy">© 2026 훈이네과일야채 단구점</p>
@@ -245,15 +248,16 @@
   </div>
 </section>
 <script src="https://js.tosspayments.com/v2/standard"></script>
-<script src="js/core.js?v=20261225-night"></script>
+<script src="js/core.js?v=20261226-member1"></script>
 <script src="js/catalog.js?v=20261226-blue3"></script>
 <script src="js/business.js?v=20261208-business-product-price"></script>
 <script src="js/claim-flow.js?v=20261210-claim-safe"></script>
 <script src="js/purchase-wait.js?v=20261214-wait"></script>
 <!-- 홍보 통계는 별도 운영 전환 전까지 로드하지 않음 -->
-<script src="js/shop.js?v=20261226-sale1"></script>
+<script src="js/member.js?v=20261226-member1"></script>
+<script src="js/shop.js?v=20261226-member1"></script>
 <script src="js/parcel.js?v=20261219-parcel6" defer></script>
-<script src="js/push.js?v=20261226-home6" defer></script>
+<script src="js/push.js?v=20261226-member1" defer></script>
 
 <!-- 네이버 애널리틱스 -->
 <script type="text/javascript" src="https://wcs.naver.net/wcslog.js"></script>

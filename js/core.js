@@ -316,12 +316,13 @@ function coreGradeChip(key, small){
    통신이 잠깐 끊겨도 주문이 사라지지 않도록 최대 3번(0초·1.5초·4초 뒤) 보낸다.
    같은 주문번호로 다시 보내면 서버가 '이미 접수됨(retry)'으로 답하므로 두 번 접수되지 않는다. */
 var ORDER_RETRY_WAIT = [0, 1500, 4000];
-function pushOrder(o, businessToken){
+function pushOrder(o, businessToken, memberToken){
   if (!sbOn()) return Promise.resolve({ ok: false, code: "network", msg: "" });
   function once(){
     var request = businessToken ? sbCallBounded("rpc/place_business_order", {
       method:"POST", body:JSON.stringify({p_order:o}), headers:{Authorization:"Bearer " + businessToken}
-    }, 7000) : sbRpc("place_order", { p_order: o }, 7000);
+    }, 7000) : memberToken ? sbRpc("place_member_order", { p_token: memberToken, p_order: o }, 7000)
+      : sbRpc("place_order", { p_order: o }, 7000);
     return request.then(function(r){
       if (!r || typeof r.ok !== "boolean") throw new Error("unconfirmed order response");
       if (r.ok){

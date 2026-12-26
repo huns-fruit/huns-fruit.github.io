@@ -1967,6 +1967,7 @@ function prodRowHtml(p){
     h += '<span class="pfield"><label>가격</label><input type="number" inputmode="numeric" data-price="' + p.id + '" value="' + effPrice(p, 0) + '" aria-label="' + esc(p.name) + ' 가격"><em>원</em></span>';
     h += pickupFieldHtml(p, 0);
     if (typeof Business !== "undefined") h += businessPriceFieldHtml(p);
+    if (typeof MemberAdmin !== "undefined") h += MemberAdmin.field(p);
   }
   if (!p.opts && staff && pickupPriceOf(p, ov(p.id), 0, effPrice(p, 0)) !== null){
     h += '<span class="pro pk"><label>포장가</label>' + money(pickupPriceOf(p, ov(p.id), 0, effPrice(p, 0))) + '원</span>';
@@ -2567,7 +2568,7 @@ function openPush(){
 
 /* ── 탭 ────────────────────────────────── */
 function setTab(t){
-  if (isStaff() && (t === "claims" || t === "security" || t === "push" || t === "wait")) t = "orders";
+  if (isStaff() && (t === "claims" || t === "security" || t === "push" || t === "members" || t === "wait")) t = "orders";
   if (t !== "claims" && state.tab === "claims") $("#claimList").textContent = "";
   state.tab = t;
   $$("#tabs button").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-tab") === t); });
@@ -2576,11 +2577,13 @@ function setTab(t){
   $("#tabProducts").hidden = t !== "products";
   $("#tabSecurity").hidden = t !== "security";
   $("#tabPush").hidden = t !== "push";
+  $("#tabMembers").hidden = t !== "members";
   $("#tabWait").hidden = t !== "wait";
   if (t === "orders") renderOrders();
   else if (t === "claims"){ renderClaims(); pullClaims(true); }
   else if (t === "security") openSecurity();
   else if (t === "push") openPush();
+  else if (t === "members") MemberAdmin.open();
   else if (t === "wait") PurchaseWaitAdmin.open();
   else renderProducts();
   window.scrollTo(0, 0);
@@ -2876,6 +2879,7 @@ function bind(){
       saveBusinessPriceField(t);
       return;
     }
+    if (t.matches("[data-member-price]")){ if (!isStaff()) MemberAdmin.savePrice(t); return; }
     if (t.matches("[data-pickup]")){
       if (isStaff()) return;
       savePickup(t.getAttribute("data-pickup"), parseInt(t.getAttribute("data-oi"), 10) || 0, t.value);
@@ -2987,6 +2991,7 @@ function applyRole(){
   }).catch(function(){});
   else $("#waitTabBtn").hidden = true;
   var pt = $("#pushTabBtn"); if (pt) pt.hidden = isStaff();    /* 푸시 알림도 사장님 계정만 */
+  var mt = $("#memberTabBtn"); if (mt) mt.hidden = true;    /* 서버에 회원 기능이 있을 때만 MemberAdmin.mount 가 보여 준다 */
 }
 
 var booted = false;
@@ -3099,6 +3104,7 @@ function bootAdmin(){
       document.querySelectorAll("#prodList [data-business-price]").forEach(syncBusinessPriceField);
     });
   }
+  if (ROLE === "admin") MemberAdmin.mount(MemberAdmin.sync);
   unlockApp();
   if (ROLE === "admin" && typeof ClaimPhotos !== "undefined") ClaimPhotos.mount();   /* 처리 끝난 접수 사진 지우기 */
   PurchaseWaitAdmin.bind();

@@ -1,0 +1,49 @@
+/* 회원 (2026-12-26) */
+.memstrip{display:flex;gap:8px;padding:12px 16px 0}
+.memstrip:not(:has(button:not([hidden]))){display:none}
+.memstrip button{min-height:52px;border:0;border-radius:12px;background:var(--soft,#E6F4EB);color:var(--main-d,#125A34);text-align:left}
+.memstrip #memBtn{flex:1 1 auto;min-width:0;padding:7px 14px}
+.memstrip #memBtn b{display:block;font-size:16px;line-height:1.3}
+.memstrip #memBtn span{display:block;font-size:13px;line-height:1.3;color:#3F5247;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.memstrip .hd-push{height:auto;margin:0;padding:0 12px;font-size:14px;color:var(--main-d,#125A34)}
+.memstrip #memBtn:not([hidden])~.hd-push .pl2{display:none}
+.memstrip #memBtn[hidden]~.hd-push{flex:1;justify-content:center;font-size:16px}
+.memstrip #memBtn[hidden]~.hd-push :is(.pl,.pl2){display:inline;white-space:pre}
+.memstrip button[hidden]{display:none}
+.mem-price{display:inline-flex;align-items:center;min-height:32px;margin-top:4px;padding:0 9px;border:0;border-radius:7px;background:var(--sun,#FFE27A);color:#3B2F00;font-size:13.5px;font-weight:600}
+.mem-price b{margin-left:4px;font-weight:800}
+.mem-on{margin:4px 0 0;font-size:13.5px;font-weight:800;color:var(--main-d,#125A34)}
+.mem-save{display:block;width:calc(100% - 32px);margin:12px 16px 0;padding:13px 15px;border:0;border-radius:12px;background:var(--sun,#FFE27A);color:#3B2F00;text-align:left}
+.csec .mem-save{width:100%;margin:12px 0 0}
+.mem-save b{display:block;font-size:17px}
+.mem-save span{font-size:14px}
+.member-dialog{width:min(400px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:18px;background:#fff;color:#1B1F1D}
+.member-dialog::backdrop{background:rgba(0,0,0,.5)}
+.member-dialog .sbody{padding:16px}
+.member-dialog form{display:grid;gap:10px}
+.member-dialog label{font-size:15px;font-weight:700}
+.member-dialog input:not([type=checkbox]){width:100%;height:52px;padding:0 14px;border:1.5px solid #B9C4BE;border-radius:10px;background:#fff;font-size:18px}
+.member-dialog #memCode{font-size:24px;font-weight:700;letter-spacing:6px}
+.member-dialog .mem-ck{display:flex;gap:10px;align-items:flex-start;min-height:44px;padding:8px 0;font-weight:500;line-height:1.45}
+.mem-ck input{flex:none;width:24px;height:24px;margin:0;accent-color:var(--main,#1A7A48)}
+.mem-ck small{display:block;margin-top:3px;font-size:13.5px;color:#5A625E}
+.mem-doc{margin:-10px 0 0 34px;font-size:14px}
+.mem-doc summary{min-height:36px;line-height:36px;color:var(--main-d,#125A34);font-weight:700;cursor:pointer}
+.mem-doc .polbody{max-height:220px;overflow:auto;padding:0 10px;border:1px solid #D5DCD8;border-radius:8px}
+.mem-hint{margin:0;font-size:14px;line-height:1.5;color:#5A625E}
+.mem-msg{margin:10px 0 0;font-size:14.5px;font-weight:700;color:#A3281F}
+.mem-msg:empty{display:none}
+.mem-lead{margin:0 0 12px;font-size:20px;font-weight:800}
+.member-dialog .sbody>.cta{margin-top:14px}
+.mem-lead small{display:block;font-size:15px;font-weight:500;color:#5A625E}
+.mem-row{display:flex;gap:8px;margin-top:14px}
+.mem-row button{flex:1;min-height:44px;border-radius:10px;background:#F2F4F3;color:#3A423E;font-size:14.5px;font-weight:700}
+.mem-row button:disabled{color:#69716D}
+.member-dialog h3{margin:14px 0 4px;font-size:16px}
+.mem-orders{margin:0;padding:0;list-style:none}
+.mem-orders li{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #E6EAE8}
+.mem-orders li div{flex:1;min-width:0}
+.mem-orders b,.mem-orders span{display:block;font-size:14.5px}
+.mem-orders span{overflow:hidden;color:#5A625E;text-overflow:ellipsis;white-space:nowrap}
+.mem-orders button{flex:none;min-height:44px;padding:0 13px;border-radius:10px;background:var(--soft,#E6F4EB);color:var(--main-d,#125A34);font-weight:700}
+:is(.memstrip,.member-dialog) :focus-visible,.mem-price:focus-visible,.mem-save:focus-visible{outline:3px solid #1B1F1D;outline-offset:2px}

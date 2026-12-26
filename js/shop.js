@@ -269,7 +269,16 @@ function regularPriceOf(p, oi){
 }
 function priceOf(p, oi){
   var regular = regularPriceOf(p, oi);
-  return typeof Business === "undefined" ? regular : Business.price(p, oi, regular);
+  if (businessCheckout()) return Business.price(p, oi, regular);
+  return typeof Member === "undefined" ? regular : Member.price(p, oi, regular);
+}
+/* 회원가 표시: 회원이면 '회원가 적용', 아니면 '회원 ○원' 버튼 */
+function memberTagHtml(p){
+  return typeof Member === "undefined" || businessCheckout() || PurchaseWait.waiting() || isSold(p) ? "" : Member.tag(p, regularPriceOf(p, 0));
+}
+function memberSaveHtml(){
+  if (typeof Member === "undefined" || businessCheckout()) return "";
+  return Member.cartCard(state.cart.map(function(l){ var p = byId(l.pid); return {p:p, oi:l.oi, qty:l.qty, regular:regularPriceOf(p, l.oi)}; }));
 }
 function businessCheckout(){ return typeof Business !== "undefined" && Business.active(); }
 function hasPickupDeal(p){
@@ -1390,7 +1399,7 @@ function crateHtml(p, lead){
     +     (p.opts ? ' <span>옵션 ' + p.opts.filter(productAvailable).length + '가지</span>' : '') + '</p>'
     +   price
     +   (waiting ? '' : stockBadgeHtml(p) + pickupTagHtml(p))
-    +   (!waiting && priceOf(p, 0) < regularPriceOf(p, 0) ? '<p class="business-price">사업자 가격 적용</p>' : '')
+    +   (!waiting && businessCheckout() && priceOf(p, 0) < regularPriceOf(p, 0) ? '<p class="business-price">사업자 가격 적용</p>' : '') + memberTagHtml(p)
     +   (egg ? '<p class="ct-note">' + esc(EGG_MIN_NOTE) + '</p>' : (p.id === STRAWBERRY_BOX || p.id === APPLE_DEAL_ID) && p.desc ? '<p class="ct-note">' + esc(p.desc) + '</p>' : '')
     +   (isPickupOnly(p, 0) ? '<p class="ct-note">' + pickupOnlyWhy(p, 0) + '</p>' : '')
     +   (!sold && tip ? '<p class="ct-note">' + esc(tip) + '</p>' : '')
@@ -1508,7 +1517,7 @@ function dealCardHtml(p){
     + '<div class="dt"><h3>' + esc(p.name) + '</h3>'
     +   '<p>' + esc((p.origin ? p.origin + " · " : "") + p.unit) + '</p>'
     +   (isStrawberryProduct(p) ? '<p>' + esc(STRAWBERRY_TIP) + '</p>' : '')
-    +   (priceOf(p,0) < regularPriceOf(p,0) ? '<p class="business-price">사업자 가격 적용</p>' : '')
+    +   (businessCheckout() && priceOf(p,0) < regularPriceOf(p,0) ? '<p class="business-price">사업자 가격 적용</p>' : '') + memberTagHtml(p)
     +   (dcl && dcl.pickupOnly ? '<p>🏪 픽업 전용</p>' : '')
     +   '<div class="dprice">' + price + (dcl && dcl.pickupOnly ? stockBadgeHtml(p) : '') + '</div>' + pickupTagHtml(p) + '</div>'
     + '<div class="dact">' + rowAction(p) + '</div>'
@@ -1902,6 +1911,7 @@ function renderCart(){
     h += minOrderHtml();
     if (state.mode === "delivery" && !pickupOnlyNames().length && !deliveryRequirements().notes.length && !appleRequirement().has) h += fillCardHtml();
   }
+  h += memberSaveHtml();
   h += '<div class="sumcard">' + sumRowsHtml() + '</div>';
   h += gbadgeHtml();
   if (lastOrder()) h += '<button class="reorder cart" id="reorderCart">🔁 지난번 시킨 거 그대로 담기</button>';
@@ -2041,6 +2051,15 @@ var POLICIES = {
       + '<h4>8. 아이의 정보</h4><p>만 14세 미만 아이의 개인정보는 받지 않습니다.</p>'
       + '<h4>9. 바뀔 때</h4><p>이 방침이 바뀌면 시행 7일 전에 이 화면에서 알려 드립니다.</p>'
       + '<p class="pv">개인정보 보호책임자: 황관훈 (대표)<br>문의: 010-9142-1531 · hhh3350@naver.com</p>'
+  },
+  member: {
+    title: "회원 이용 안내",
+    body: '<p class="polmeta">2026년 12월 26일 만듦 · 훈이네과일야채 단구점</p>'
+      + '<h4>1. 회원 혜택</h4><ul><li>휴대폰번호를 확인하고 가입하면 회원가가 정해진 상품을 회원가로 살 수 있습니다. 회원가 상품과 가격은 바뀔 수 있고, 주문한 시점의 가격이 적용됩니다.</li><li>가입하지 않아도 일반 가격으로 똑같이 주문할 수 있습니다.</li></ul>'
+      + '<h4>2. 받는 개인정보 (필수)</h4><ul><li><b>항목</b> 이름, 휴대폰번호, 가입·접속 일시, 접속 IP, 회원으로 넣은 주문 기록</li><li><b>쓰는 곳</b> 본인 확인과 로그인, 회원가 적용, 지난 주문과 배달 주소 불러오기, 부정 이용 막기</li><li><b>보관 기간</b> 탈퇴할 때까지. 주문 기록은 전자상거래법에 따라 5년, 인증번호 기록은 2일 보관합니다. 동의와 탈퇴 기록은 전화번호를 알아볼 수 없게 바꿔 3년 보관합니다.</li><li>동의하지 않을 수 있으며, 그러면 회원가입만 되지 않습니다.</li></ul>'
+      + '<h4>3. 광고성 정보 수신 (선택)</h4><ul><li>동의하신 분께만 행사 상품과 가격을 문자로 보냅니다. 동의하지 않아도 가입과 회원가 이용에 차이가 없습니다.</li><li>‘내 정보’에서 언제든 끌 수 있고, 문자에 적힌 무료 수신거부 번호로도 거부할 수 있습니다.</li><li>특가 알림을 신청한 기기로 로그인하면, 같은 소식을 두 번 보내지 않으려고 알림 신청 여부를 회원 정보와 이어 둡니다.</li></ul>'
+      + '<h4>4. 처리를 맡기는 곳</h4><ul><li>문자 발송: 솔라피 (휴대폰번호, 문자 내용)</li><li>회원 정보 보관: Supabase Pte. Ltd. (저장되는 나라 호주). 해외로 보내는 정보의 자세한 내용은 개인정보처리방침에 있습니다.</li></ul>'
+      + '<h4>5. 탈퇴</h4><p>‘내 정보’의 회원 탈퇴를 누르면 바로 처리됩니다. 문의 010-9142-1531 · hhh3350@naver.com</p>'
   },
   shipping: {
     title: "배송 및 교환·환불 정책",
@@ -2311,8 +2330,8 @@ function renderAll(){
 }
 
 /* 지난번 주문 그대로 담기 */
-function reorderLast(){
-  var o = lastOrder();
+function reorderLast(){ reorderFrom(lastOrder()); }
+function reorderFrom(o){
   if (!o || !o.items || !o.items.length){ toast("지난 주문이 없어요"); return; }
   var items = [];
   for (var i=0;i<o.items.length;i++){
@@ -2464,7 +2483,7 @@ function renderCheckout(){
 
   h += '<div class="band"></div>'
     + '<section class="csec"><h3><span class="sn">5</span>결제 금액</h3>'
-    + '<div class="sumcard" style="margin:0">' + sumRowsHtml() + '</div>'
+    + '<div class="sumcard" style="margin:0">' + sumRowsHtml() + '</div>' + memberSaveHtml()
     + '<p class="simnote">🕒 ' + (state.mode === "pickup" ? "받는 시간" : "배달 날짜") + ': <b>' + curSlot().label + '</b><br>' + (state.mode === "pickup"
         ? "🏪 매장 포장 · 온라인 포장 20,000원부터 · 포장 가능 " + pickupHoursNow()
         : z.name + (meetMin() ? " · 무료배달 조건 충족" : " · 최소금액 미달")) + '</p>'
@@ -2608,7 +2627,7 @@ async function pay(){
   function checkoutKey(){
     return JSON.stringify([state.cart, state.mode, state.zone, state.form, payable(),
       state.zone === "business" && state.mode === "delivery" ? "scheduled" : curSlot().key,
-      businessCheckout() ? state.cart.map(linePrice) : null]);
+      state.cart.map(linePrice)]);
   }
   var checkoutSnapshot = checkoutKey();
   var checkoutDay = curSlot().date;
@@ -2618,6 +2637,7 @@ async function pay(){
   var needsFreshStock = !!qtyOf(STRAWBERRY_BOX);
   try {
     if (typeof Business !== "undefined" && Business.token()) await Business.refresh().catch(function(){});
+    if (typeof Member !== "undefined" && Member.token()) await Member.refresh().catch(function(){});
     var bdoc = sbOn() ? await corePullCatalogValue(5000).catch(function(){ return undefined; }) : undefined;
     if (bdoc && Number(bdoc.updatedAt || 0) >= Number(catalogDoc().updatedAt || 0)) writeCatalogDoc(bdoc);
     requiredStockUnavailable = needsFreshStock && !bdoc;
@@ -2686,14 +2706,18 @@ async function pay(){
     memo: "", items: items,
     status: "received", statusAt: now.getTime()
   };
+  var memberToken = businessCheckout() || typeof Member === "undefined" ? null : Member.token();
+  if (memberToken) ord.member = true;
   /* 서버가 같은 주문서의 결제 준비를 확인해야 토스 결제창을 연다. 승인 후 최종 검사는 그대로 둔다. */
   if (isCard){
     checkingStock = true;
     try {
-      var prepare = await sbRpc("retail_card_prepare", {p_order:{
+      var prepareOrder = {
         no:ord.no, pay:ord.pay, mode:ord.mode, name:ord.name, phone:ord.phone,
         addr:ord.addr, items:ord.items, sub:ord.sub, total:ord.total
-      }}, 7000);
+      };
+      var prepare = memberToken ? await sbRpc("member_card_prepare", {p_token:memberToken, p_order:prepareOrder}, 7000)
+        : await sbRpc("retail_card_prepare", {p_order:prepareOrder}, 7000);
       if (state.view !== "checkout") return;
       if (sendKey !== checkoutKey() || checkoutDay !== curSlot().date || blockReason()){
         toast("주문 내용이 바뀌었어요. 다시 확인해 주세요");
@@ -2701,6 +2725,12 @@ async function pay(){
       }
       if (prepare && prepare.retry === true){
         alert("잠시 뒤 다시 시도하거나 무통장입금을 이용해 주세요.");
+        return;
+      }
+      if (prepare && prepare.code === "member_login"){
+        Member.drop();
+        renderCheckout();
+        alert("로그인이 끝났어요. 다시 로그인하거나, 일반 가격으로 바뀐 금액을 확인하고 주문해 주세요.");
         return;
       }
       if (!prepare || prepare.ready !== true || prepare.no !== ord.no){
@@ -2738,7 +2768,7 @@ async function pay(){
       Object.assign(ord,failedOrder.waitProof);
     }
     if (checkoutSnapshot !== JSON.stringify([state.cart,state.mode,state.zone,payable()])) return;
-    sent = await pushOrder(ord, businessToken);
+    sent = await pushOrder(ord, businessToken, memberToken);
   }
   catch(e){ sent = {ok:false, code:"network"}; }
   finally { sendingOrder = false; if (state.view === "checkout") updatePayBtn(); }
@@ -2760,7 +2790,9 @@ async function pay(){
       alert(sent.msg);
       return;
     }
-    if (sent.code === "price_changed" || sent.code === "business_access"){
+    if (sent.code === "member_login") Member.drop();
+    if (sent.code === "price_changed" || sent.code === "business_access" || sent.code === "member_login"){
+      if (typeof Member !== "undefined" && Member.token()) await Member.refresh().catch(function(){});
       if (typeof Business !== "undefined" && Business.token()) await Business.refresh().catch(function(){});
       try {
         var latestCatalog = await corePullCatalogValue(5000);
@@ -3335,3 +3367,8 @@ function init(){
 
 init();
 if (typeof Business !== "undefined") Business.mountCustomer(renderAll);
+if (typeof Member !== "undefined") Member.mount(function(){
+  if (state.view === "cart") renderCart();
+  else if (state.view === "checkout"){ if (!checkingStock && !sendingOrder) renderCheckout(); }
+  else renderAll();
+});
