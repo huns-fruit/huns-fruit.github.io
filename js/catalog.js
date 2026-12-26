@@ -2,6 +2,8 @@
    사진은 assets/img/*.webp 파일. HTML 안에 base64 로 넣지 않습니다. */
 /* 상품 사진 — 단일 HTML 안 base64(471KB)였던 35장을 파일로 분리 (lazy loading 실제 동작) */
 var IMG = {
+  tomatoBag1226: "assets/img/tomato-bag-1226.jpg",
+  daebongTen1226: "assets/img/daebong-10-1226.jpg",
   gyeongsanFuji: "assets/img/gyeongsan-fuji-1219.jpg",
   namhaecho: "assets/img/namhaecho-1219.jpg",
   cherryTomato1208: "assets/photos/cherry-tomato-2kg-1208.webp",
@@ -326,7 +328,7 @@ var PRODUCTS = [
      badges:[["행사","hot"]], origin:"태국산", desc:"4개 한 세트 · 오늘 행사가", price:9900, tags:["망고"]}),
 
   /* 대봉감 4kg — 12/1(화) 세일 9,900원 (2026-11-30 밤 사장님). 예전 선물용 15,000원에서 내림 */
-  P({id:"daebong-10-1214", name:"대봉감 (국내산)", unit:"10개", cats:["fruit","deal"], img:"daebong", badges:[["특가","hot"]], price:7900, tags:["대봉감","대봉","감"]}),
+  P({id:"daebong-10-1214", name:"대봉감", unit:"10개", origin:"국내산", cats:["fruit","deal"], img:"daebongTen1226", badges:[["특가","hot"]], price:7900, tags:["대봉감","대봉","감","대봉 10개"]}),
   P({id:"daebong-gift", name:"대봉감", unit:"4kg", cats:["fruit","deal"], img:"daebong", grade:"A",
      badges:[["행사","hot"]], origin:"국내산", desc:"후숙해서 달달하게 드시는 대봉감 4kg 세일", price:9900, tags:["감"]}),
 
@@ -1662,6 +1664,8 @@ var DANGU1225_DEALS = {
 })();
 /* 12/26 사장님: 대추방울토마토 1팩 4,500원 추가. 사진은 기존 2kg 박스 사진이라 안내를 붙인다 */
 PRODUCTS.splice(PRODUCTS.findIndex(function(x){return x.id === "banana-sumifru-1212";}),0,
+  P({id:"tomato-bag-1226",name:"토마토",unit:"1봉",price:4000,origin:"국내산",img:"tomatoBag1226",cats:["fruit","deal"],
+    badges:[["행사","hot"]],tags:["토마토","토마토 1봉지"],stockUnit:"봉"}),
   P({id:"cherry-tomato-1pack-1226",name:"대추방울토마토",unit:"1팩",price:4500,origin:"국내산",img:"cherryTomato1208",cats:["fruit"],
     tags:["방울토마토","토마토"],stockUnit:"팩",tip:"사진은 박스 모습이에요. 1팩씩 드려요"}));
 /* ── 시간 정해 둔 떨이 ── 정한 시간(한국 시간) 동안만 가격·등급을 바꾼다. 사장님 페이지에서 고친 값보다 우선한다.
