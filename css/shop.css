@@ -294,6 +294,11 @@ body.hasbar{padding-bottom:84px}
 .dguide b{font-weight:800}
 .done .cta{margin-top:16px}
 .done .ghost{width:100%;height:54px;margin-top:9px;border-radius:10px;border:1.5px solid #DDE1E4;background:#fff;font-weight:800;font-size:15.5px;color:var(--ink2)}
+.done .done-cafe{display:flex;align-items:center;gap:10px;padding:13px 12px;margin-top:12px;border:1px solid #b5e7ca;border-radius:12px;background:#f1fcf5;color:#346148;text-align:left;text-decoration:none;font-size:13px;line-height:1.5;word-break:keep-all}
+.done-cafe b{display:block;color:#006936;font-size:16px}
+.done-cafe .cafe-mark{flex:none;width:34px;border-radius:9px;background:#03c75a;color:white;text-align:center;font:bold 22px/34px Arial,sans-serif}
+.done-cafe .cafe-arrow{margin-left:auto;color:#007239;font-size:20px}
+.done-cafe:focus-visible{outline:3px solid #007239;outline-offset:2px}
 .done .dfoot{margin:16px 0 0;font-size:12px;color:var(--ink3);line-height:1.7}
 
 /* ── 옵션 바텀시트 ────────────────────────── */

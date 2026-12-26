@@ -2956,6 +2956,11 @@ function showDone(ord){
       + (o.memo ? "<br><br>📝 요청사항: " + esc(o.memo) : "");
   }
   h += '<div class="dguide' + (st === "canceled" ? " cx" : "") + '">' + guide + '</div>'
+    + (isLiveStatus(st) || st === "done" ?
+      '<a class="done-cafe" href="https://cafe.naver.com/wonjuhunine" target="_blank" rel="noopener noreferrer">'
+      + '<span class="cafe-mark" aria-hidden="true">N</span>'
+      + '<span><b>네이버 카페 가입하기</b>단구점 입고 소식과 행사 가격 보기</span>'
+      + '<span class="cafe-arrow" aria-hidden="true">↗</span></a>' : "")
     + (st === "canceled" ? "" : '<button class="ghost" id="doneClaim">📷 받은 상품 이상하면 사진 접수</button>')
     + '<button class="cta" id="doneOk">확인</button>'
     + '<button class="ghost" id="doneAgain">장바구니 다시 보기</button>'
