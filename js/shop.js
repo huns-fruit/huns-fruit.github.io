@@ -1571,13 +1571,17 @@ function renderDeals(){
   if (state.q.trim() || state.filter !== "all"){ sec.hidden = true; sec.innerHTML = ""; return; }
   var night = nightEventProducts();
   var list = dealProducts().filter(function(p){ return !isSold(p) && night.indexOf(p) < 0; });
+  if (pickup1227Active()) list = list.filter(function(p){
+    var c = clearanceOf(p.id);
+    return c && c.pickupOnly && c.to === PICKUP1227_TO;
+  });
   if (!list.length){ sec.hidden = true; sec.innerHTML = ""; return; }
   var endsToday = timesaleOn() || list.some(function(p){ return p.endsOnDate && p.endsOnDate === todayStr(); });
   var sunday = sundayPickupSaleOn();
   var h = '<div class="dh"><h2>' + (sunday ? '🔥 일요일 픽업 특가' : '🔥 오늘의 행사') + '</h2><span>' + (sunday ? '12/6(일) 10:00~20:00 매장 픽업 · 일요일 배달 없음' : list.length + '개 · 오늘만 이 가격') + '</span>' 
         + (endsToday ? '<em class="dtimer" id="dealTimer">' + dealTimerText() + '</em>' : '')
         + '</div>'
-        + (timesaleOn() ? '<p class="tsnote">⏰ ' + esc(TIMESALE_NOTE) + '</p>' : '')
+        + (timesaleOn() ? '<p class="tsnote">⏰ ' + esc(pickup1227Active() ? "12/27(일) 20시까지 · 매장 픽업 10~20시" : TIMESALE_NOTE) + '</p>' : '')
         + '<div class="dlist" id="dealList">';
   for (var i=0;i<list.length;i++) h += dealCardHtml(list[i]);
   /* 담기·수량을 누를 때마다 다시 그려도 옆으로 넘겨 보던 위치가 처음으로 튀지 않게 */
@@ -1591,7 +1595,7 @@ function dealTimerText(){
   var left = 86400000 - ((Date.now() + 9 * 3600000) % 86400000);
   /* 픽업 타임세일 중이면 오후 4시까지 남은 시간 */
   if (timesaleOn()){
-    var endMs = Date.parse(TIMESALE_TO.replace(" ", "T") + ":00+09:00");
+    var endMs = Date.parse((pickup1227Active() ? PICKUP1227_TO : TIMESALE_TO).replace(" ", "T") + ":00+09:00");
     if (endMs > Date.now()) left = endMs - Date.now();
   }
   var hh = Math.floor(left / 3600000), mm = Math.floor(left % 3600000 / 60000);

@@ -1719,5 +1719,37 @@ PRODUCTS.splice(PRODUCTS.findIndex(function(x){return x.id === "strawberry-schi-
       tags:["딸기","스치","스치딸기" + number + "번","스치 " + number + "번"]});
   }
   var pos = PRODUCTS.findIndex(function(p){return p.id === "strawberry-schi-3-1223";});
-  PRODUCTS.splice(pos,0,schi(1,28000),schi(2,27000),schi(3,24000));
+  PRODUCTS.splice(pos,0,schi(1,25000),schi(2,22000),schi(3,19800));
+})();
+
+// 12/27 단구점. 판매 종료한 두 규격은 이전 주문에서 상품명을 계속 볼 수 있게 둔다.
+var PICKUP1227_FROM = "2026-12-27 00:00", PICKUP1227_TO = "2026-12-27 20:00";
+var PICKUP1227_BUNDLE = "blueberry-chile-14-3pack-1227";
+function pickup1227Active(){
+  var stamp = koreanStamp();
+  return stamp >= PICKUP1227_FROM && stamp < PICKUP1227_TO;
+}
+(function(){
+  ["strawberry-schi-3-1223","strawberry-nonsan-35-fresh-1224"].forEach(function(id){
+    Object.assign(byId(id), {availTo:"2026-12-26 21:05",hideInAdminAfterExpiry:true});
+  });
+  var pos = PRODUCTS.findIndex(function(p){return p.id === "blueberry-chile-14-1220";});
+  PRODUCTS.splice(pos,0,P({id:PICKUP1227_BUNDLE,name:"블루베리 14mm 3팩",unit:"3팩",origin:"칠레산",
+    img:byId("blueberry-chile-14-1220").img,cats:["fruit","deal"],price:9900,stockUnit:"세트",
+    tags:["블루베리","블루베리 3팩","칠레산"],tip:"3팩 묶음 한 세트 · 1팩에 3,300원꼴",
+    retailAvailableFrom:PICKUP1227_FROM,availTo:PICKUP1227_TO,hideInAdminAfterExpiry:true}));
+  function special(id, price, was){
+    var c = {from:PICKUP1227_FROM,to:PICKUP1227_TO,price:price,pickupOnly:true,deal:true,
+      flag:"12/27 픽업 특가",badges:[["12/27 픽업 특가","hot"]]};
+    if (was) c.was = was;
+    CLEARANCE[id] = c;
+  }
+  special("tangerine-seogwipo-s",14800,16800);
+  special("tangerine-seogwipo-m",12800,15000);
+  special("tangerine-seogwipo-b-l-1224",9900,11800);
+  special("tangerine-seogwipo-b-2l-1224",7900,9900);
+  special("pear-chuhwang-1218",7900,9900);
+  special("pear-singo-bag-1218",7900,9900);
+  special("daebong-10-1214",6900,7900);
+  special(PICKUP1227_BUNDLE,9900);
 })();
