@@ -206,7 +206,6 @@ var PICKUP_CLOSE_H = 20;
 function pickupSundayAt(off){ return (kstWeekday() + (off || 0)) % 7 === 0; }
 function pickupOrderOpenHAt(off){ return pickupSundayAt(off) ? 10 : 8; }   /* 픽업 주문 접수 시작 */
 function pickupOpenHAt(off){ return pickupSundayAt(off) ? 10 : 9; }         /* 실제 픽업 시작 */
-function pickupOrderHoursAt(off){ return pickupSundayAt(off) ? "10:00~20:00" : "08:00~20:00"; }
 function pickupHoursAt(off){ return pickupSundayAt(off) ? "10:00~20:00" : "09:00~20:00"; }
 var SLOT_DEF = {
   delivery_city: [
@@ -502,18 +501,22 @@ function deliveryClosedNote(pad){
     + '<small>' + closedMsg() + '</small>'
     + '<div class="chips"><button data-mode="pickup">🏪 포장으로 바꾸기</button></div></div>';
 }
-/* 당일 픽업 주문 접수 시간(08:00~20:00) 밖일 때의 안내 */
+/* 당일 픽업 주문 접수 시간(08:00~20:00, 일요일 10:00~) 밖일 때의 안내 — 주문은 되므로 '접수 시간'이라 쓰지 않는다. 주문 쉬는 시간(orderPaused)에는 된다고 말하지 않는다 */
+function pickupClosedTitle(){
+  return orderPaused() ? "다음 포장은 " + pickupNext().when + "부터예요" : "포장 주문은 지금도 돼요";
+}
 function pickupClosedText(){
-  return "오늘 픽업 주문은 " + pickupOrderHoursAt(0) + " 접수돼요. 지금 주문하시면 " + pickupNext().when + " 이후에 가져가실 수 있어요.";
+  var n = pickupNext();
+  return (orderPaused() ? "" : "지금 주문하시면 " + n.when + "부터 가져가실 수 있어요 · ") + n.sub;
 }
 function pickupClosedBannerHtml(){
   return '<div class="banner closed" id="pickupClosedBanner">'
-    + '<b><span class="bn-ico">⏰</span>오늘 픽업 주문 접수 시간 · ' + pickupOrderHoursAt(0) + '</b>'
+    + '<b><span class="bn-ico">🏪</span>' + pickupClosedTitle() + '</b>'
     + '<small>' + pickupClosedText() + '</small></div>';
 }
 function pickupClosedNote(pad){
   return '<div class="banner closed" style="margin:' + (pad ? '12px 0 0' : '10px 16px 0') + '">'
-    + '<b><span class="bn-ico">⏰</span>오늘 픽업 주문 접수 시간 · ' + pickupOrderHoursAt(0) + '</b>'
+    + '<b><span class="bn-ico">🏪</span>' + pickupClosedTitle() + '</b>'
     + '<small>' + pickupClosedText() + '</small></div>';
 }
 
@@ -3032,7 +3035,7 @@ function bind(){
       toast(state.mode === "pickup"
         ? (pickupOpenNow() ? "포장 주문으로 바꿨어요 · 영업시간 " + pickupHoursNow() + " 안에서 준비해 드려요"
                            : (pickupSameDayOrderable() ? "포장 주문으로 바꿨어요 · 오늘 오후 픽업을 예약할 수 있어요"
-                                                       : "포장 주문으로 바꿨어요 · 지금은 접수 시간이 아니라 " + pickupNext().label + "으로 예약돼요"))
+                                                       : "포장 주문으로 바꿨어요 · " + pickupNext().label + "으로 예약돼요"))
         : "배달 주문으로 바꿨어요");
       return;
     }
