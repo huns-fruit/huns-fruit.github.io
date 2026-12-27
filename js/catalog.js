@@ -1774,6 +1774,7 @@ var DANGU1227_DEALS = {
   "strawberry-schi-45-1223":[13800,"특가",15000],
   "strawberry-chungju-yuntaek-seokyeong-1210":[7900,"재고",11800],
   "strawberry-3x5":[8500,"재고",9900],
+  "strawberry-nonsan-45-1227":[6900,"특가",7900],
   "tangerine-good-2l-1227":[6900,"특가",7900],
   "tangerine-gyullo-m-1225":[13800,"특가",16800]
 };
@@ -1809,7 +1810,10 @@ var DANGU1227_DEALS = {
       price:i?11800:8500,img:"strawberry",cats:["fruit"],tags:["딸기","행사","새입고","새제품",size.replace("×","x")],
       badges:[["사진 예시",""]],retailAvailableFrom:DANGU1227_OPEN});
   });
-  PRODUCTS.splice(PRODUCTS.indexOf(byId("strawberry-3x5"))+1,0,fresh[0],fresh[1]);
+  var nonsan45 = P({id:"strawberry-nonsan-45-1227",name:"논산 딸기 4×5",origin:"국내산(논산)",
+    unit:"1팩",stockUnit:"팩",price:7900,img:"strawberry",cats:["fruit"],
+    tags:["논산","딸기","4x5","4X5","4*5"],badges:[["사진 예시",""]],retailAvailableFrom:DANGU1227_OPEN});
+  PRODUCTS.splice(PRODUCTS.indexOf(byId("strawberry-3x5"))+1,0,fresh[0],fresh[1],nonsan45);
   PRODUCTS.splice(PRODUCTS.indexOf(byId("tangerine-seogwipo-b-2l-1224"))+1,0,
     P({id:"tangerine-good-2l-1227",name:"맛좋은 감귤",unit:"5kg · 2L",origin:"국내산",price:7900,
       img:"tangerine",cats:["fruit"],stockUnit:"박스",tags:["감귤","귤","2L"],badges:[["사진 예시",""]],

@@ -33,16 +33,22 @@ const plan=[
   ["daebong-10-1214",6900],
   ["blueberry-chile-14-3pack-1227",9900],
   ["shine-normal-4kg-6-1206",28000],
-  ["egg-xl-20261125",6000]
+  ["egg-xl-20261125",6000],
+  ["strawberry-nonsan-45-1227",7900,6900]
 ];
 const retired=["tangerine-sanhahong-1221","jeju-12brix-5kg-1217","blueberry-chile-14-1220","strawberry-schi-4-1227"];
 const large="tangerine-seogwipo-b-l-1224",sold="tangerine-seogwipo-b-2l-1224";
 const sale=plan.filter(r=>r[2]);
 const sql=fs.readFileSync("supabase/migrations/20261227104046_dangu_night_1227.sql","utf8");
 const rows=JSON.parse(sql.match(/plan constant jsonb := '([^']+)'/)[1]);
+const added=fs.readFileSync("supabase/migrations/20261227110147_dangu_nonsan_45_1227.sql","utf8");
+rows.push({id:added.match(/pid constant text := '([^']+)'/)[1],
+  base:Number(added.match(/base constant int := (\d+)/)[1]),deal:Number(added.match(/deal constant int := (\d+)/)[1])});
 assert.deepEqual(rows.map(r=>[r.id,r.base,...(r.deal?[r.deal]:[])]),plan);
 assert.equal(new Set(c.PRODUCTS.map(p=>p.id)).size,c.PRODUCTS.length);
-assert.equal(sale.length,8);
+assert.equal(sale.length,9);
+const nonsan=c.byId("strawberry-nonsan-45-1227");
+assert.deepEqual([nonsan.name,nonsan.origin,nonsan.unit],["논산 딸기 4×5","국내산(논산)","1팩"]);
 assert.equal(c.byId("tangerine-good-2l-1227").origin,"국내산");
 assert.equal(c.byId("shine-normal-4kg-6-1206").unit,"4kg · 5수");
 assert.equal(c.byId("egg-xl-20261125").unit,"1판 (30구)");
@@ -68,8 +74,8 @@ for(const items of catalogs) for(const mode of ["delivery","pickup"]){
     }
     c.renderNight();
     assert.equal(sec.hidden,!night);
-    assert.equal((sec.innerHTML.match(/<article /g)||[]).length,night?8:0);
-    assert.equal(c.nightEventProducts().length,night?8:0);
+    assert.equal((sec.innerHTML.match(/<article /g)||[]).length,night?9:0);
+    assert.equal(c.nightEventProducts().length,night?9:0);
     for(const [id,base,deal] of plan){
       const p=c.byId(id), want=(night && deal)||base;
       assert.ok(c.matches(p),id); assert.ok(!c.isPickupOnly(p,0),id);
@@ -99,10 +105,10 @@ for(const items of catalogs) for(const mode of ["delivery","pickup"]){
     for(const [id] of plan.slice(4,6)) assert.match(c.byId(id).name,/\[재고\]/);
     for(const [id] of plan.slice(6,8)) assert.match(c.byId(id).name,/\[새입고\]/);
     c.state.cart=sale.map(([pid])=>({pid,qty:1,oi:0}));
-    assert.equal(c.subtotal(),night ? 111700 : 128200);
+    assert.equal(c.subtotal(),night ? 118600 : 136100);
     assert.ok(!c.pickupOnlyIssue());
     if(stamp.startsWith("27T20")) assert.match(c.blockReason(),/오후 9시/);
     if(night) assert.equal(c.blockReason(),"");
   }
 }
-console.log("PASS 12/27 밤 8종, 일반 12종, 재고, 목록과 장바구니, 배달 예약과 포장, 자정 복귀와 다음날 미반복");
+console.log("PASS 12/27 밤 9종, 일반 12종, 재고, 목록과 장바구니, 배달 예약과 포장, 자정 복귀와 다음날 미반복");
