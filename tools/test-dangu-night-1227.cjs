@@ -56,6 +56,12 @@ assert.equal(new Set(c.PRODUCTS.map(p=>p.id)).size,c.PRODUCTS.length);
 assert.equal(sale.length,11);
 const nonsan=c.byId("strawberry-nonsan-45-1227");
 assert.deepEqual([nonsan.name,nonsan.origin,nonsan.unit],["논산 딸기 4×5","국내산(논산)","500g · 1팩"]);
+const hongcheon=c.byId("strawberry-hongcheon-35-1227");
+assert.deepEqual([hongcheon.name,hongcheon.origin,hongcheon.unit,hongcheon.stockUnit],
+  ["홍천 딸기 3×5","국내산(홍천)","500g · 1팩","팩"]);
+const hongcheonSQL=fs.readFileSync("supabase/migrations/20261227135124_dangu_hongcheon_35_1227.sql","utf8");
+assert.equal(hongcheonSQL.match(/pid constant text := '([^']+)'/)[1],hongcheon.id);
+assert.equal(Number(hongcheonSQL.match(/base constant int := (\d+)/)[1]),12800);
 assert.equal(c.byId("tangerine-good-2l-1227").origin,"국내산");
 assert.equal(c.byId("shine-normal-4kg-6-1206").unit,"4kg · 5수");
 assert.equal(c.byId("egg-xl-20261125").unit,"1판 (30구)");
@@ -115,6 +121,14 @@ for(const items of catalogs) for(const mode of ["delivery","pickup"]){
     c.state.cart=freshRows.map(({id})=>({pid:id,qty:1,oi:0}));
     assert.equal(c.subtotal(),stamp.startsWith("27T")?20300:22700);
     assert.equal(c.priceOf(c.byId("strawberry-3x5"),0),7900);
+    if(time>=Date.parse("2026-12-27T23:59:59+09:00")){
+      assert.ok(c.matches(hongcheon));
+      assert.equal(c.priceOf(hongcheon,0),12800);
+      c.state.cart=[{pid:hongcheon.id,oi:0,qty:2}];
+      assert.equal(c.subtotal(),25600);
+      assert.equal(c.cartStockIssue(),"");
+      assert.ok(!c.pickupOnlyIssue());
+    }
     c.state.cart=sale.map(([pid])=>({pid,qty:1,oi:0}));
     assert.equal(c.subtotal(),night ? 138300 : stamp.startsWith("27T20") ? 154400 : 156800);
     assert.ok(!c.pickupOnlyIssue());
