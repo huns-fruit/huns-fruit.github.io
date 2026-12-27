@@ -1775,6 +1775,8 @@ var DANGU1227_DEALS = {
   "strawberry-schi-45-1223":[13800,"특가",15000],
   "strawberry-chungju-yuntaek-seokyeong-1210":[7900,"재고",11800],
   "strawberry-3x5":[7900,"재고",9900,true],   // 자정 뒤에도 7,900원이라 마감 표시를 붙이지 않는다
+  "strawberry-event-35-fresh-1227":[8500,"새입고",9900],
+  "strawberry-event-34-fresh-1227":[11800,"새입고",12800],
   "strawberry-nonsan-45-1227":[6900,"특가",7900],
   "tangerine-good-2l-1227":[6900,"특가",7900],
   "tangerine-gyullo-m-1225":[13800,"특가",16800]
@@ -1806,9 +1808,13 @@ var DANGU1227_DEALS = {
     Object.assign(byId(id),{availTo:DANGU1227_OPEN,hideInAdminAfterExpiry:true});
   });
   var fresh = ["3×5","3×4"].map(function(size,i){
-    return P({id:i?"strawberry-event-34-fresh-1227":"strawberry-event-35-fresh-1227",
+    var id=i?"strawberry-event-34-fresh-1227":"strawberry-event-35-fresh-1227";
+    var prices=DANGU1227_DEALS[id];
+    // 점검 중에도 기존 금액을 유지한다. 21시부터는 야간 행사 목록에도 표시된다.
+    CLEARANCE[id]={from:DANGU1227_OPEN,to:DANGU1227_TO,price:prices[0],pickupOnly:false};
+    return P({id:id,
       name:"행사 딸기 "+size+" [새입고]",origin:"국내산",unit:"500g · 1팩",stockUnit:"팩",
-      price:i?11800:8500,img:"strawberry",cats:["fruit"],tags:["딸기","행사","새입고","새제품",size.replace("×","x")],
+      price:prices[2],img:"strawberry",cats:["fruit"],tags:["딸기","행사","새입고","새제품",size.replace("×","x")],
       badges:[["사진 예시",""]],retailAvailableFrom:DANGU1227_OPEN});
   });
   var nonsan45 = P({id:"strawberry-nonsan-45-1227",name:"논산 딸기 4×5",origin:"국내산(논산)",
