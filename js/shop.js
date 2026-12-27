@@ -1529,7 +1529,8 @@ function dealCardHtml(p){
 /* 밤 9시~자정 행사 — 화면 맨 위에 한 줄씩 모아 옆으로 밀지 않아도 다 보이게 한다 (2026-12-25 사장님) */
 function nightEventProducts(){
   var deals = danguNightDeals();
-  if (typeof DANGU1225_DEALS === "undefined" || deals !== DANGU1225_DEALS) return [];
+  if (!deals || !(typeof DANGU1225_DEALS !== "undefined" && deals === DANGU1225_DEALS
+      || typeof DANGU1227_DEALS !== "undefined" && deals === DANGU1227_DEALS)) return [];
   return dealProducts().filter(function(p){ return deals[p.id]; });
 }
 var NIGHT_HERO = "strawberry-schi-3-1223";   /* 매장에서 찍은 실제 사진이 있는 상품을 크게 */
@@ -1554,7 +1555,8 @@ function renderNight(){
   var sec = $("#nightSec");
   if (!sec) return;
   var list = PurchaseWait.waiting() || state.q.trim() || state.filter !== "all" ? [] : nightEventProducts();
-  var hero = list.filter(function(p){ return p.id === NIGHT_HERO; });
+  var tonight = typeof DANGU1227_DEALS !== "undefined" && danguNightDeals() === DANGU1227_DEALS;
+  var hero = list.filter(function(p){ return p.id === (tonight ? "strawberry-schi-45-1223" : NIGHT_HERO); });
   var citrus = list.filter(nightIsCitrus);
   var rest = list.filter(function(p){ return hero.indexOf(p) < 0 && citrus.indexOf(p) < 0; });
   function rows(items, kind){ return items.map(function(p){ return nightRowHtml(p, kind); }).join(""); }
@@ -1563,7 +1565,7 @@ function renderNight(){
     + rows(hero, "nhero")
     + (citrus.length ? '<div class="ncit"><img src="' + IMG.tangerine + '" alt="" decoding="async"><div><h3>귤 5kg 박스</h3><p>크기별로 골라 담으세요</p></div></div>' + rows(citrus, "nline") : "")
     + (rest.length ? '<div class="ngrid">' + rows(rest, "ncard") + '</div>' : "")
-    + '<p class="nn">귤, 충주 딸기, 블루베리 사진은 상품 예시예요</p>' : "";
+    + '<p class="nn">' + (tonight ? "딸기와 감귤 사진은 상품 예시예요" : "귤, 충주 딸기, 블루베리 사진은 상품 예시예요") + '</p>' : "";
 }
 function renderDeals(){
   renderNight();

@@ -1,0 +1,108 @@
+// 실제 고객 화면을 가상 한국 시각으로 실행한다. 네트워크나 주문 전송 없음.
+const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
+let time=Date.parse("2026-12-27T19:59:59+09:00");
+class Clock extends Date {
+  constructor(...args){super(...(args.length ? args : [time]));}
+  static now(){return time;}
+}
+const sec={};
+const c=vm.createContext({Date:Clock,console,window:{},document:{querySelector:key=>key==="#nightSec"?sec:null},
+  localStorage:{getItem:()=>null},location:{search:"",href:"https://test.invalid/"},
+  PurchaseWait:{waiting:()=>false,enabled:()=>true}});
+for(const f of ["js/core.js","js/catalog.js","js/shop.js"]){
+  vm.runInContext(fs.readFileSync(f,"utf8").replace(/\ninit\(\);\r?\nif \(typeof Business[^\n]+/,"\n"),c,{filename:f});
+}
+// 상품 번호, 일반가, 한시 할인가. 재고와 새입고는 가격이 같아도 따로 센다.
+const plan=[
+  ["strawberry-schi-1-1226",25000,22000],
+  ["strawberry-schi-2-1226",22000,20000],
+  ["strawberry-schi-3-1226",19800,18800],
+  ["strawberry-schi-45-1223",15000,13800],
+  ["strawberry-chungju-yuntaek-seokyeong-1210",11800,7900],
+  ["strawberry-3x5",9900,8500],
+  ["strawberry-event-35-fresh-1227",8500],
+  ["strawberry-event-34-fresh-1227",11800],
+  ["tangerine-seogwipo-s",16800],
+  ["tangerine-seogwipo-m",14800],
+  ["tangerine-seogwipo-b-l-1224",9900],
+  ["tangerine-good-2l-1227",7900,6900],
+  ["tangerine-gyullo-m-1225",16800,13800],
+  ["redhyang-3kg-11-1209",28800],
+  ["pear-chuhwang-1218",9900],
+  ["pear-singo-bag-1218",9900],
+  ["daebong-10-1214",6900],
+  ["blueberry-chile-14-3pack-1227",9900],
+  ["shine-normal-4kg-6-1206",28000],
+  ["egg-xl-20261125",6000]
+];
+const retired=["tangerine-sanhahong-1221","jeju-12brix-5kg-1217","blueberry-chile-14-1220","strawberry-schi-4-1227"];
+const large="tangerine-seogwipo-b-l-1224",sold="tangerine-seogwipo-b-2l-1224";
+const sale=plan.filter(r=>r[2]);
+const sql=fs.readFileSync("supabase/migrations/20261227104046_dangu_night_1227.sql","utf8");
+const rows=JSON.parse(sql.match(/plan constant jsonb := '([^']+)'/)[1]);
+assert.deepEqual(rows.map(r=>[r.id,r.base,...(r.deal?[r.deal]:[])]),plan);
+assert.equal(new Set(c.PRODUCTS.map(p=>p.id)).size,c.PRODUCTS.length);
+assert.equal(sale.length,8);
+assert.equal(c.byId("tangerine-good-2l-1227").origin,"국내산");
+assert.equal(c.byId("shine-normal-4kg-6-1206").unit,"4kg · 5수");
+assert.equal(c.byId("egg-xl-20261125").unit,"1판 (30구)");
+c.state.filter="all";c.state.q="";
+for(const {id,prev} of rows) if(!prev) assert.ok(!c.matches(c.byId(id)),id);
+assert.ok(c.matches(c.byId("strawberry-schi-4-1227")));
+const fixture=Object.fromEntries(plan.map(([id,price])=>[id,{price,priceExplicit:true,priceRevision:c.PRICE_REVISION,soldout:false}]));
+fixture[large].stock=4;
+fixture[sold]={soldout:true};
+for(const [id] of plan.slice(4,6)) fixture[id].stock=20;
+const catalogs=[fixture,{[large]:{stock:4},[sold]:{soldout:true}}];
+if(process.argv[2]) catalogs.push(JSON.parse(fs.readFileSync(process.argv[2],"utf8")).items);
+for(const items of catalogs) for(const mode of ["delivery","pickup"]){
+  c.state.catalog=items;c.state.mode=mode;
+  for(const [stamp,night] of [["27T20:00:00",false],["27T20:59:59",false],["27T21:00:00",true],
+    ["27T23:59:59",true],["28T00:00:00",false],["28T10:00:00",false],["28T21:00:00",false]]){
+    time=Date.parse("2026-12-"+stamp+"+09:00");
+    c.state.cart=[];
+    assert.equal(c.orderPaused(),stamp.startsWith("27T20"));
+    if(stamp==="27T21:00:00" && mode==="delivery"){
+      assert.equal(c.weekendDeliveryOff(),false);
+      assert.match(c.slotListRaw()[0].label,/내일/);
+    }
+    c.renderNight();
+    assert.equal(sec.hidden,!night);
+    assert.equal((sec.innerHTML.match(/<article /g)||[]).length,night?8:0);
+    assert.equal(c.nightEventProducts().length,night?8:0);
+    for(const [id,base,deal] of plan){
+      const p=c.byId(id), want=(night && deal)||base;
+      assert.ok(c.matches(p),id); assert.ok(!c.isPickupOnly(p,0),id);
+      assert.equal(c.priceOf(p,0),want,id);
+      assert.equal(c.timedSaleOf(p)?.price,night?deal:undefined,id);
+      assert.ok(c.crateHtml(p).includes("<strong>"+c.money(want)+"<i>원"),id);
+      if(night && deal){
+        assert.ok(sec.innerHTML.includes('data-id="'+id+'"'),id);
+        assert.ok(c.nightPriceHtml(p).includes("<b>"+c.money(want)+"원</b>"),id);
+      }
+      const line={pid:id,qty:1,oi:0};
+      c.state.cart=[line];
+      assert.equal(c.subtotal(),want,id);
+      assert.ok(!c.cartStockIssue(),id);
+      assert.ok(c.cartRowHtml(line).includes("<b>"+c.money(want)+"원</b>"),id);
+    }
+    for(const id of [...retired,sold]){
+      assert.ok(!c.matches(c.byId(id)),id);
+      c.state.cart=[{pid:id,oi:0,qty:1}];assert.ok(c.cartStockIssue(),id);
+    }
+    assert.equal(c.priceOf(c.byId("pear-singo-home-5kg-1225"),0),9900);
+    assert.equal(c.priceOf(c.byId("blueberry-chile-19-1220"),0),5500);
+    assert.equal(c.priceOf(c.byId("egg-large-20261125"),0),5000);
+    assert.ok(!c.matches(c.byId("egg-xl"))); // 예전 특란을 중복 노출하지 않는다.
+    c.state.cart=[{pid:large,oi:0,qty:4}];assert.ok(!c.cartStockIssue());
+    c.state.cart[0].qty=5;assert.ok(c.cartStockIssue());
+    for(const [id] of plan.slice(4,6)) assert.match(c.byId(id).name,/\[재고\]/);
+    for(const [id] of plan.slice(6,8)) assert.match(c.byId(id).name,/\[새입고\]/);
+    c.state.cart=sale.map(([pid])=>({pid,qty:1,oi:0}));
+    assert.equal(c.subtotal(),night ? 111700 : 128200);
+    assert.ok(!c.pickupOnlyIssue());
+    if(stamp.startsWith("27T20")) assert.match(c.blockReason(),/오후 9시/);
+    if(night) assert.equal(c.blockReason(),"");
+  }
+}
+console.log("PASS 12/27 밤 8종, 일반 12종, 재고, 목록과 장바구니, 배달 예약과 포장, 자정 복귀와 다음날 미반복");

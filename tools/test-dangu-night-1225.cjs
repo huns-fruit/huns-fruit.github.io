@@ -18,9 +18,10 @@ a.equal(new Set(c.PRODUCTS.map(p=>p.id)).size,c.PRODUCTS.length);
 times.forEach((stamp,i)=>{
  time=Date.parse(stamp+"+09:00");const col=[1,2,2,3,3,4][i];
  c.state.catalog=Object.fromEntries(rows.map(r=>[r[0],{price:r[4]??r[3]??r[1],priceRevision:"20261129-retail2",priceExplicit:true}]));
- for(const mode of ["delivery","pickup"]){c.state.mode=mode;for(const r of rows){const p=c.byId(r[0]),want=r[col];a.ok(p,r[0]);
+ // 26일 자정부터는 블루베리 14mm 낱팩 하루 행사가 적용된다.
+ for(const mode of ["delivery","pickup"]){c.state.mode=mode;for(const r of rows){const p=c.byId(r[0]),want=col===4 && r[0]==="blueberry-chile-14-1220"?4000:r[col];a.ok(p,r[0]);
   a.equal(c.matches(p),want!==null,r[0]+" "+stamp);count++;
-  if(want!==null){a.equal(c.priceOf(p,0),want,r[0]+" "+stamp);c.state.cart=[{pid:p.id,qty:1,oi:0}];a.equal(c.subtotal(),want);a.ok(c.rowHtml(p).includes(c.money(want)+"원"),r[0]);c.state.cart=[];count+=3;}}}
+  if(want!==null){a.equal(c.priceOf(p,0),want,r[0]+" "+stamp);c.state.cart=[{pid:p.id,qty:1,oi:0}];a.equal(c.subtotal(),want);a.ok(c.crateHtml(p).includes("<strong>"+c.money(want)+"<i>원"),r[0]);c.state.cart=[];count+=3;}}}
  a.equal(c.byId("strawberry-chungju-35-fresh-1224").name,i?"충주 딸기 3×5 [재고]":"충주 딸기 3×5 [새입고]");
  a.equal(c.byId("strawberry-nonsan-35-fresh-1224").name,i?"논산 딸기 3×5 [재고]":"논산 딸기 3×5 [새입고]");
 });

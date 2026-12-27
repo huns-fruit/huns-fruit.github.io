@@ -63,9 +63,15 @@ for(const overrides of [{},ov]) for(const mode of ['pickup','delivery']){
   for(const [stamp,on] of [['26T23:59:59',false],['27T00:00:00',true],['27T10:00:00',true],
       ['27T19:59:59',true],['27T20:00:00',false],['27T21:00:00',false],['28T10:00:00',false]]){
     now=Date.parse('2026-12-'+stamp+'+09:00');
+    const evening=stamp>='27T20:00:00', night=stamp>='27T21:00:00' && stamp<'28T00:00:00';
+    const updated={'tangerine-seogwipo-m':14800,'tangerine-seogwipo-b-l-1224':9900,'daebong-10-1214':6900};
+    if(evening && overrides===ov){
+      c.state.catalog={...ov};
+      for(const [id,price] of Object.entries(updated)) c.state.catalog[id]={...ov[id],price};
+    }
     const price=k=>c.priceOf(c.byId(k),0);
     for(const [k,v] of Object.entries(base)){
-      a.equal(price(k),v,k); a.ok(c.matches(c.byId(k)));
+      a.equal(price(k),night?c.DANGU1227_DEALS[k][0]:v,k); a.ok(c.matches(c.byId(k)));
     }
     for(const k of off){
       a.ok(!c.matches(c.byId(k)));c.state.cart=[{pid:k,oi:0,qty:1}];a.ok(c.cartStockIssue());
@@ -73,10 +79,11 @@ for(const overrides of [{},ov]) for(const mode of ['pickup','delivery']){
     a.equal(price('pear-singo-home-5kg-1225'),9900);
     a.equal(price(one),stamp.startsWith('26')?4000:5000);
     a.equal(price('blueberry-chile-19-1220'),5500);
-    a.equal(c.matches(c.byId(blue)),on);
+    a.equal(c.matches(c.byId(blue)),on || evening);
+    a.equal(c.matches(c.byId(one)),!evening);
     for(const [k,[was,special]] of Object.entries(deals)){
       const p=c.byId(k);
-      a.equal(price(k),on?special:was,k);
+      a.equal(price(k),on?special:(evening && updated[k] || was),k);
       a.equal(c.isPickupOnly(p,0),on);
       a.equal(c.timedSaleOf(p)?.price,on?special:undefined);
       if(on){
@@ -87,7 +94,8 @@ for(const overrides of [{},ov]) for(const mode of ['pickup','delivery']){
     }
     const pack=c.byId(blue);
     c.state.cart=[{pid:blue,oi:0,qty:2}];
-    a.equal(!c.cartStockIssue(),on);
+    a.equal(!c.cartStockIssue(),on || evening);
+    if(evening) a.equal(c.isPickupOnly(pack,0),false);
     if(!on)continue;
     a.ok(c.isPickupOnly(pack,0));a.equal(c.payable(),19800);
     a.ok(c.crateHtml(pack).includes('9,900'));

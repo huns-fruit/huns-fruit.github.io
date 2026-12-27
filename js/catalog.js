@@ -1318,6 +1318,7 @@ var DANGU1222_DEALS = {
 };
 function danguNightDeals(){
   var t = koreanStamp();
+  if (typeof DANGU1227_FROM !== "undefined" && t >= DANGU1227_FROM && t < DANGU1227_TO) return DANGU1227_DEALS;
   if (typeof DANGU1225_FROM !== "undefined" && t >= DANGU1225_FROM && t < DANGU1225_TO) return DANGU1225_DEALS;
   if (typeof DANGU1224_FROM !== "undefined" && t >= DANGU1224_FROM && t < DANGU1224_TO) return DANGU1224_DEALS;
   if (t >= DANGU1223_FROM && t < DANGU1223_TO) return DANGU1223_DEALS;
@@ -1332,7 +1333,7 @@ function danguNightDeal(id){
     return {price:row[0],was:row[2],deal:true,pickupOnly:false,maxQty:1,
       flag:"밤 12시까지 · 1단 한정",badges:[["주문당 1단","hot"],["밤 12시까지","hot"]]};
   }
-  if ((deals === DANGU1223_DEALS || (typeof DANGU1224_DEALS !== "undefined" && deals === DANGU1224_DEALS) || (typeof DANGU1225_DEALS !== "undefined" && deals === DANGU1225_DEALS)) && row) {
+  if ((deals === DANGU1223_DEALS || (typeof DANGU1224_DEALS !== "undefined" && deals === DANGU1224_DEALS) || (typeof DANGU1225_DEALS !== "undefined" && deals === DANGU1225_DEALS) || (typeof DANGU1227_DEALS !== "undefined" && deals === DANGU1227_DEALS)) && row) {
     var badge = row[1];
     return {price:row[0],was:row[2],deal:true,pickupOnly:false,
       flag:badge + " · 자정까지",badges:[[badge,"hot"],["자정까지","hot"]]};
@@ -1762,4 +1763,55 @@ function pickup1227Active(){
   PRODUCTS.splice(PRODUCTS.findIndex(function(p){return p.id === "strawberry-schi-3-1226";})+1,0,schi4);
   special(schi4.id,schi4.price);
   CLEARANCE[schi4.id].from = schi4.retailAvailableFrom;
+})();
+
+/* 12/27 저녁 점검 때 일반가와 상품을 교체한다. 야간 가격만 자정에 해제한다. */
+var DANGU1227_OPEN = "2026-12-27 20:00", DANGU1227_FROM = "2026-12-27 21:00", DANGU1227_TO = "2026-12-28 00:00";
+var DANGU1227_DEALS = {
+  "strawberry-schi-1-1226":[22000,"특가",25000],
+  "strawberry-schi-2-1226":[20000,"특가",22000],
+  "strawberry-schi-3-1226":[18800,"특가",19800],
+  "strawberry-schi-45-1223":[13800,"특가",15000],
+  "strawberry-chungju-yuntaek-seokyeong-1210":[7900,"재고",11800],
+  "strawberry-3x5":[8500,"재고",9900],
+  "tangerine-good-2l-1227":[6900,"특가",7900],
+  "tangerine-gyullo-m-1225":[13800,"특가",16800]
+};
+(function(){
+  function from8(id,key,value){
+    var p=byId(id), old=p[key];
+    Object.defineProperty(p,key,{enumerable:true,configurable:true,get:function(){
+      return koreanStamp() >= DANGU1227_OPEN ? value : old;
+    }});
+  }
+  // 기존 재고의 상품 번호와 남은 수량을 유지한다. 새 입고분은 주문서에서도 구별한다.
+  from8("strawberry-chungju-yuntaek-seokyeong-1210","name","충주 어윤택/이석영 딸기 [재고]");
+  from8("strawberry-3x5","name","행사 딸기 3×5 [재고]");
+  from8("strawberry-chungju-yuntaek-seokyeong-1210","price",11800);
+  from8("strawberry-3x5","price",9900);
+  from8("strawberry-schi-45-1223","price",15000);
+  from8("tangerine-seogwipo-m","price",14800);
+  from8("tangerine-seogwipo-b-l-1224","price",9900);
+  from8("redhyang-3kg-11-1209","price",28800);
+  from8("daebong-10-1214","price",6900);
+  from8("shine-normal-4kg-6-1206","price",28000);
+  byId("strawberry-schi-45-1223").stockUnit="박스";
+  byId("strawberry-3x5").stockUnit="팩";
+  byId("strawberry-chungju-yuntaek-seokyeong-1210").stockUnit="팩";
+  // 낮 픽업 전용 가격만 종료하고 같은 묶음은 양쪽 주문에 계속 노출한다.
+  delete byId(PICKUP1227_BUNDLE).availTo;
+  ["tangerine-sanhahong-1221","jeju-12brix-5kg-1217","blueberry-chile-14-1220"].forEach(function(id){
+    Object.assign(byId(id),{availTo:DANGU1227_OPEN,hideInAdminAfterExpiry:true});
+  });
+  var fresh = ["3×5","3×4"].map(function(size,i){
+    return P({id:i?"strawberry-event-34-fresh-1227":"strawberry-event-35-fresh-1227",
+      name:"행사 딸기 "+size+" [새입고]",origin:"국내산",unit:"500g · 1팩",stockUnit:"팩",
+      price:i?11800:8500,img:"strawberry",cats:["fruit"],tags:["딸기","행사","새입고","새제품",size.replace("×","x")],
+      badges:[["사진 예시",""]],retailAvailableFrom:DANGU1227_OPEN});
+  });
+  PRODUCTS.splice(PRODUCTS.indexOf(byId("strawberry-3x5"))+1,0,fresh[0],fresh[1]);
+  PRODUCTS.splice(PRODUCTS.indexOf(byId("tangerine-seogwipo-b-2l-1224"))+1,0,
+    P({id:"tangerine-good-2l-1227",name:"맛좋은 감귤",unit:"5kg · 2L",origin:"국내산",price:7900,
+      img:"tangerine",cats:["fruit"],stockUnit:"박스",tags:["감귤","귤","2L"],badges:[["사진 예시",""]],
+      retailAvailableFrom:DANGU1227_OPEN}));
 })();
