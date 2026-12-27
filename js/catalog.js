@@ -1752,4 +1752,14 @@ function pickup1227Active(){
   special("pear-singo-bag-1218",7900,9900);
   special("daebong-10-1214",6900,7900);
   special(PICKUP1227_BUNDLE,9900);
+
+  // 4번 단독 행사. 1~3번의 가격·재고와 판매 종료된 혼합 규격은 그대로 둔다.
+  var schi4 = P({id:"strawberry-schi-4-1227",name:"스치딸기 4번",unit:"1kg · 1박스",
+    origin:"국내산",price:15000,img:"schi4Pickup1227",cats:["fruit","deal"],stockUnit:"박스",
+    tags:["딸기","스치","스치딸기4번","스치 4번"],retailAvailableFrom:"2026-12-27 14:45",
+    availTo:PICKUP1227_TO,hideInAdminAfterExpiry:true});
+  IMG[schi4.img] = "assets/img/schi-4-1227.jpg";
+  PRODUCTS.splice(PRODUCTS.findIndex(function(p){return p.id === "strawberry-schi-3-1226";})+1,0,schi4);
+  special(schi4.id,schi4.price);
+  CLEARANCE[schi4.id].from = schi4.retailAvailableFrom;
 })();
