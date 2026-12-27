@@ -1335,6 +1335,7 @@ function danguNightDeal(id){
   }
   if ((deals === DANGU1223_DEALS || (typeof DANGU1224_DEALS !== "undefined" && deals === DANGU1224_DEALS) || (typeof DANGU1225_DEALS !== "undefined" && deals === DANGU1225_DEALS) || (typeof DANGU1227_DEALS !== "undefined" && deals === DANGU1227_DEALS)) && row) {
     var badge = row[1];
+    if (row[3]) return {price:row[0],was:row[2],deal:true,pickupOnly:false,flag:badge,badges:[[badge,"hot"]]};
     return {price:row[0],was:row[2],deal:true,pickupOnly:false,
       flag:badge + " · 자정까지",badges:[[badge,"hot"],["자정까지","hot"]]};
   }
@@ -1773,7 +1774,7 @@ var DANGU1227_DEALS = {
   "strawberry-schi-3-1226":[18800,"특가",19800],
   "strawberry-schi-45-1223":[13800,"특가",15000],
   "strawberry-chungju-yuntaek-seokyeong-1210":[7900,"재고",11800],
-  "strawberry-3x5":[8500,"재고",9900],
+  "strawberry-3x5":[7900,"재고",9900,true],   // 자정 뒤에도 7,900원이라 마감 표시를 붙이지 않는다
   "strawberry-nonsan-45-1227":[6900,"특가",7900],
   "tangerine-good-2l-1227":[6900,"특가",7900],
   "tangerine-gyullo-m-1225":[13800,"특가",16800]
@@ -1789,7 +1790,7 @@ var DANGU1227_DEALS = {
   from8("strawberry-chungju-yuntaek-seokyeong-1210","name","충주 어윤택/이석영 딸기 [재고]");
   from8("strawberry-3x5","name","행사 딸기 3×5 [재고]");
   from8("strawberry-chungju-yuntaek-seokyeong-1210","price",11800);
-  from8("strawberry-3x5","price",9900);
+  from8("strawberry-3x5","price",7900);
   from8("strawberry-schi-45-1223","price",15000);
   from8("tangerine-seogwipo-m","price",14800);
   from8("tangerine-seogwipo-b-l-1224","price",9900);

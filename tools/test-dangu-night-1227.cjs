@@ -19,7 +19,7 @@ const plan=[
   ["strawberry-schi-3-1226",19800,18800],
   ["strawberry-schi-45-1223",15000,13800],
   ["strawberry-chungju-yuntaek-seokyeong-1210",11800,7900],
-  ["strawberry-3x5",9900,8500],
+  ["strawberry-3x5",7900,7900],
   ["strawberry-event-35-fresh-1227",8500],
   ["strawberry-event-34-fresh-1227",11800],
   ["tangerine-seogwipo-s",16800],
@@ -44,6 +44,9 @@ const rows=JSON.parse(sql.match(/plan constant jsonb := '([^']+)'/)[1]);
 const added=fs.readFileSync("supabase/migrations/20261227110147_dangu_nonsan_45_1227.sql","utf8");
 rows.push({id:added.match(/pid constant text := '([^']+)'/)[1],
   base:Number(added.match(/base constant int := (\d+)/)[1]),deal:Number(added.match(/deal constant int := (\d+)/)[1])});
+// 20시 30분 사장님 결정: 재고 3×5는 자정 뒤에도 같은 값
+const stock35=Number(fs.readFileSync("supabase/migrations/20261227113500_dangu_stock_35_price_1227.sql","utf8").match(/price constant int := (\d+)/)[1]);
+Object.assign(rows.find(r=>r.id==="strawberry-3x5"),{base:stock35,deal:stock35});
 assert.deepEqual(rows.map(r=>[r.id,r.base,...(r.deal?[r.deal]:[])]),plan);
 assert.equal(new Set(c.PRODUCTS.map(p=>p.id)).size,c.PRODUCTS.length);
 assert.equal(sale.length,9);
@@ -105,7 +108,7 @@ for(const items of catalogs) for(const mode of ["delivery","pickup"]){
     for(const [id] of plan.slice(4,6)) assert.match(c.byId(id).name,/\[재고\]/);
     for(const [id] of plan.slice(6,8)) assert.match(c.byId(id).name,/\[새입고\]/);
     c.state.cart=sale.map(([pid])=>({pid,qty:1,oi:0}));
-    assert.equal(c.subtotal(),night ? 118600 : 136100);
+    assert.equal(c.subtotal(),night ? 118000 : 134100);
     assert.ok(!c.pickupOnlyIssue());
     if(stamp.startsWith("27T20")) assert.match(c.blockReason(),/오후 9시/);
     if(night) assert.equal(c.blockReason(),"");
