@@ -1818,7 +1818,7 @@ var DANGU1227_DEALS = {
       badges:[["사진 예시",""]],retailAvailableFrom:DANGU1227_OPEN});
   });
   var nonsan45 = P({id:"strawberry-nonsan-45-1227",name:"논산 딸기 4×5",origin:"국내산(논산)",
-    unit:"1팩",stockUnit:"팩",price:7900,img:"strawberry",cats:["fruit"],
+    unit:"500g · 1팩",stockUnit:"팩",price:7900,img:"strawberry",cats:["fruit"],
     tags:["논산","딸기","4x5","4X5","4*5"],badges:[["사진 예시",""]],retailAvailableFrom:DANGU1227_OPEN});
   PRODUCTS.splice(PRODUCTS.indexOf(byId("strawberry-3x5"))+1,0,fresh[0],fresh[1],nonsan45);
   PRODUCTS.splice(PRODUCTS.indexOf(byId("tangerine-seogwipo-b-2l-1224"))+1,0,

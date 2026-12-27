@@ -55,7 +55,7 @@ assert.deepEqual(rows.map(r=>[r.id,r.base,...(r.deal?[r.deal]:[])]),plan);
 assert.equal(new Set(c.PRODUCTS.map(p=>p.id)).size,c.PRODUCTS.length);
 assert.equal(sale.length,11);
 const nonsan=c.byId("strawberry-nonsan-45-1227");
-assert.deepEqual([nonsan.name,nonsan.origin,nonsan.unit],["논산 딸기 4×5","국내산(논산)","1팩"]);
+assert.deepEqual([nonsan.name,nonsan.origin,nonsan.unit],["논산 딸기 4×5","국내산(논산)","500g · 1팩"]);
 assert.equal(c.byId("tangerine-good-2l-1227").origin,"국내산");
 assert.equal(c.byId("shine-normal-4kg-6-1206").unit,"4kg · 5수");
 assert.equal(c.byId("egg-xl-20261125").unit,"1판 (30구)");
