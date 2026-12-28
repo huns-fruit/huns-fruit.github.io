@@ -1126,10 +1126,10 @@ function blockReason(){
   if (orderPaused()) return pauseUntilText() + "부터 주문할 수 있어요";
   if (state.mode === "delivery" && deliveryPaused()) return "배달 주문은 " + pauseUntilText() + "부터 가능해요";
   if (state.mode === "delivery" && weekendDeliveryOff()) return "배달 주문은 일요일 밤 9시부터 월요일 오전 예약으로 받아요 · 포장은 가능해요";
-  if (state.mode === "delivery" && state.zone === "business" && !failedOrder && displayedBusinessDate !== curSlot().date){
+  /* 날짜 비교는 날짜를 보여 준 주문서에서만 한다. 다시 그린 뒤에도 품절·최소금액 검사는 이어서 한다 */
+  if (state.view === "checkout" && state.mode === "delivery" && state.zone === "business" && !failedOrder && displayedBusinessDate !== curSlot().date){
     renderCheckout();
     toast("배달 날짜가 바뀌었어요. 날짜를 확인하고 다시 눌러 주세요.");
-    return;
   }
   var issue = cartStockIssue();
   if (issue) return issue;
@@ -2958,6 +2958,8 @@ function showDone(ord){
       : "🏪 <b>포장 준비되면 문자로 알려 드려요.</b><br>단구로 398 상가동 101호 · 033-765-1531 · 포장 가능 시간 09:00~20:00 (일요일 10:00~20:00)";
   } else if (o.zone === "city"){
     guide = "🛵 <b>낮 12시 이전 주문은 당일 또는 익일 순차 배달</b>이에요.<br>배달 전에 기사님이 " + esc(o.phone) + "로 연락드려요.";
+  } else if (o.zone === "business"){
+    guide = "🚛 <b>기업도시는 오후에 한 번 순차 배달</b>이에요.<br>배달 전에 기사님이 " + esc(o.phone) + "로 연락드려요.";
   } else {
     guide = "🚛 <b>전날 발주 → 다음날 오전 배송</b>이에요.<br>배달 전에 기사님이 " + esc(o.phone) + "로 연락드려요.";
   }
