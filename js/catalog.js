@@ -1851,6 +1851,7 @@ var DANGU1228_DEALS = {
   "strawberry-event-34-fresh-1227":[9900,"특가",11800],
   "strawberry-hongcheon-35-1227":[11800,"특가",12800],
   "strawberry-event-35-fresh-1227":[7500,"특가",7900],
+  "strawberry-nonsan-45-limited-1228":[6900,"20팩 한정",7900],
   "tangerine-seogwipo-s":[14800,"특가",16800],
   "tangerine-gyullo-m-1225":[13800,"특가",16800],
   "tangerine-ozbe-s-1228":[32000,"강력추천",35000],
@@ -1882,6 +1883,14 @@ var DANGU1228_DEALS = {
     Object.assign(byId(id),{availTo:DANGU1228_OPEN,hideInAdminAfterExpiry:true});
   });
   from8("strawberry-schi-1-1226",{price:19800});
+  // 기존 논산 4×5 주문과 분리하고 밤 행사 종료 시 일반가 판매 없이 내린다.
+  var nonsanLimited = "strawberry-nonsan-45-limited-1228";
+  PRODUCTS.splice(PRODUCTS.indexOf(byId("strawberry-nonsan-45-1227")),0,P({
+    id:nonsanLimited,name:"논산 딸기 4×5",origin:"국내산(논산)",unit:"500g · 1팩",stockUnit:"팩",
+    stock:20,showRemaining:true,price:DANGU1228_DEALS[nonsanLimited][0],img:"strawberry",cats:["fruit"],
+    tags:["논산","딸기","4x5","4*5"],badges:[["20팩 한정","hot"],["사진 예시",""]],
+    retailAvailableFrom:DANGU1228_FROM,availTo:DANGU1228_TO,hideInAdminAfterExpiry:true
+  }));
   insert("strawberry-schi-2-1226",{id:"strawberry-schi-23-1228",name:"스치딸기 2~3번",unit:"1kg",
     img:"schiExample1226",stockUnit:"박스",tags:["딸기","스치","스치딸기 2번","스치딸기 3번"],badges:[["사진 공통 예시",""]]});
   ["3×4","3×5"].forEach(function(size){

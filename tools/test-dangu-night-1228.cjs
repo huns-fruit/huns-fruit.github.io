@@ -40,6 +40,12 @@ assert.equal(c.byId("strawberry-schi-1-1226").price,25000);
 assert.match(c.byId("strawberry-event-34-fresh-1227").name,/새입고/);
 assert.ok(c.matches(c.byId("strawberry-schi-3-1226")));
 const fixture=Object.fromEntries(plan.map(([id,price])=>[id,{price,priceExplicit:true,priceRevision:c.PRICE_REVISION,soldout:false}]));
+const limited="strawberry-nonsan-45-limited-1228";
+const limitedSQL=fs.readFileSync("supabase/migrations/20261228110400_dangu_nonsan20_1228.sql","utf8");
+assert.equal(limitedSQL.match(/pid constant text := '([^']+)'/)[1],limited);
+assert.match(limitedSQL,/units constant int := 20;/);
+assert.match(limitedSQL,/price constant int := 6900;/);
+fixture[limited]={price:6900,priceExplicit:true,stock:20,soldout:false};
 const catalogs=[{},fixture];
 if(process.argv[2]) catalogs.push(JSON.parse(fs.readFileSync(process.argv[2],"utf8")).items);
 for(const items of catalogs) for(const mode of ["delivery","pickup"]){
@@ -51,7 +57,31 @@ for(const items of catalogs) for(const mode of ["delivery","pickup"]){
     assert.equal(c.orderPaused(),stamp.startsWith("28T20"),stamp);
     c.renderNight();
     assert.equal(sec.hidden,!night);
-    assert.equal((sec.innerHTML.match(/<article /g)||[]).length,night?11:0);
+    assert.equal((sec.innerHTML.match(/<article /g)||[]).length,night?12:0);
+    const pack=c.byId(limited);
+    assert.equal(c.matches(pack),night);
+    assert.equal(sec.innerHTML.includes('data-id="'+limited+'"'),night);
+    c.state.cart=[{pid:limited,oi:0,qty:1}];
+    if (night){
+      assert.equal(c.subtotal(),6900);assert.ok(!c.pickupOnlyIssue());
+      assert.equal(c.timedSaleOf(pack).price,6900);
+      assert.equal(c.stockOf(pack),20);
+      assert.match(sec.innerHTML,/20팩 남음/);
+      assert.equal(c.PRODUCTS.filter(p=>c.matches(p)&&p.name==="논산 딸기 4×5").length,1);
+      c.state.cart[0].qty=20;assert.equal(c.cartStockIssue(),"");assert.equal(c.subtotal(),138000);
+      c.state.cart[0].qty=21;assert.ok(c.cartStockIssue());
+      c.state.catalog={...items,[limited]:{stock:1,soldout:false}};
+      c.state.cart[0].qty=2;assert.ok(c.cartStockIssue());
+      c.state.cart[0].qty=1;assert.equal(c.cartStockIssue(),"");assert.match(c.stockBadgeHtml(pack),/1팩 남음/);
+      c.state.catalog[limited].stock=0;c.renderNight();
+      assert.ok(!c.matches(pack));assert.ok(c.cartStockIssue());
+      assert.ok(!sec.innerHTML.includes('data-id="'+limited+'"'));
+      c.state.catalog=items;
+    } else {
+      assert.ok(c.cartStockIssue());
+      assert.ok(!c.timedSaleOf(pack));
+    }
+    c.state.cart=[];
     assert.equal((sec.innerHTML.match(/강력추천/g)||[]).length,night?2:0);
     assert.doesNotMatch(sec.innerHTML,/새입고|\[재고\]/);
     for (const p of c.PRODUCTS.filter(p=>c.productAvailable(p)&&p.name.includes("딸기"))){
@@ -94,4 +124,4 @@ for(const items of catalogs) for(const mode of ["delivery","pickup"]){
     if(night) assert.equal(c.blockReason(),"");
   }
 }
-console.log("PASS 12/28 일반가 13종, 밤 행사 11종, 판매 종료 6종, 배달·포장 상품과 장바구니, 점검·자정 복귀·다음 날 미반복");
+console.log("PASS 12/28 밤 행사 12종, 논산 4×5 양쪽 합계 20팩, 21팩 차단, 품절·자정 판매 종료, 다음 날 미반복");

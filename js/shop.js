@@ -392,7 +392,7 @@ function pickupOnlyCardHtml(){
 function stockBadgeHtml(p){
   if (isSold(p)) return "";
   var s = stockOf(p);
-  if (s === null || (s > 5 && ov(p.id).pickupOnly !== true)) return "";
+  if (s === null || (s > 5 && !p.showRemaining && ov(p.id).pickupOnly !== true)) return "";
   var unit = unitWord(p);
   return '<span class="stockb' + (s <= 2 ? '' : ' soon') + '">오늘 ' + s + unit + ' 남음</span>';
 }
