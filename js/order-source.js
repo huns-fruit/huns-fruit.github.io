@@ -23,7 +23,7 @@
     ["google.com","other"], ["google.co.kr","other"], ["daum.net","other"], ["naver.com","other"]
   ];
   // 공지 배포 당일에만 최초 1회 설정. 미공지·잘못된 날짜는 기록을 시작하지 않는다.
-  const noticeDay = "";
+  const noticeDay = "2026-12-28";
   const key = "hunine_entry_v3";
   const ttl = 3 * 3600000;
   function schedule(day) {

@@ -124,6 +124,23 @@ test("공지일 준비는 임시 복사본에서만 시험, 한국 날짜와 세
   assert.throws(()=>prepare(dir,now+86400000),/최초 공지일/);
   assert.match(read(file),/const noticeDay = "2026-12-28"/);
 });
+test("공개 공지 버튼과 처리방침 날짜, 시행 1초 전·직후, 서버 시각 누락",async()=>{
+  assert.match(read("index.html"),/id="sourceNotice" data-policy="privacy"/);
+  const real=read("js/order-source.js").match(/const noticeDay = "([\d-]+)";/)[1];
+  assert.equal(real,"2026-12-28");
+  for (const [time,enabled] of [["2027-01-04T14:59:59Z",false],["2027-01-04T15:00:00Z",true],[null,false]]) {
+    const banner={hidden:true}, caption={};
+    const c=context({document:{referrer:"https://l.threads.com",getElementById:id=>id==="sourceNotice"?banner:caption},
+      fetch:time?mockDate(time):async()=>({ok:true,headers:{get:()=>null}})},true,real);
+    for(const f of ["core","catalog","shop"])vm.runInContext(read("js/"+f+".js").replace("\ninit();","\n"),c);
+    c.showSourceNotice();
+    await c.HunineSource.capture();
+    assert.equal(banner.hidden,enabled);
+    assert.match(caption.textContent,/1월 5일 시행/);
+    assert.match(c.POLICIES.privacy.body,/2026년 12월 28일 공지 · 2027년 1월 5일 오전 0시/);
+    assert.equal(c.HunineSource.current(),enabled?"ref:threads":undefined);
+  }
+});
 function report(options={}) {
   const c = context({ROLE:"admin",historyDate:()=> "2026-12-28",...options});
   // 집계 내부 함수는 이 시험 환경에만 노출한다.

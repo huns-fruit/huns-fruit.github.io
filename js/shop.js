@@ -2032,8 +2032,8 @@ function snsPolicy() {
   if (!schedule) return {heading:"", fields:"", purpose:"", retention:""};
   var date = function(v){ return v.slice(0,4)+"년 "+Number(v.slice(5,7))+"월 "+Number(v.slice(8))+"일"; };
   return {
-    heading:'<p class="polmeta"><b>주문별 유입 경로 안내</b> · ' + date(schedule.announced) + ' 공지 · '
-      + date(schedule.effective) + ' 오전 0시부터 시행(한국 시간) · 바뀐 곳은 1~3항의 주문 유입 정보, 통계 목적과 보관 기간입니다.</p>',
+    heading:'<p class="polmeta"><b>주문별 유입 경로 안내</b><br>' + date(schedule.announced) + ' 공지 · '
+      + date(schedule.effective) + ' 오전 0시부터 시행(한국 시간)<br>어디에서 소매몰을 보고 주문하셨는지 확인하기 위해 배달·포장 주문에 유입 경로를 기록합니다. 이 통계에는 채널명과 확인 방식만 추가합니다. 유입 경로를 알 수 없어도 주문하실 수 있습니다.<br>변경 항목은 1~3항의 주문 유입 정보, 통계 목적과 보관 기간입니다.</p>',
     fields:'<li><b>주문 시(자동)</b> ' + date(schedule.effective) + '부터 배달·포장 주문에 유입 채널과 확인 방식을 저장합니다. 홍보 링크 표시를 우선하고, 없으면 이전 사이트를 참고합니다. 통계용으로 이전 주소 전체나 별도 방문자 번호를 저장하지 않습니다. 경로를 확인할 수 없어도 주문할 수 있습니다.</li>',
     purpose:'<li>주문별 유입 경로는 채널별 주문·결제 결과를 집계하는 데 사용합니다.</li>',
     retention:'<li>같은 탭에서 유입 경로를 확인한 시점부터 최대 3시간 사용합니다. 이전 사이트만 확인된 뒤 처음 홍보 링크가 확인되면 그 링크를 기준으로 3시간 동안 사용합니다. 주문에 저장한 경로는 주문 기록과 함께 삭제합니다.</li>'
@@ -3255,7 +3255,18 @@ function bind(){
 /* ────────────────────────────────────────────────
    16. 시작
    ──────────────────────────────────────────────── */
+function showSourceNotice(){
+  var src = window.HunineSource, banner = document.getElementById("sourceNotice");
+  if (!src || !src.notice || !banner) return;
+  var day = src.notice.effective;
+  document.getElementById("sourceNoticeWhen").textContent =
+    "주문 유입 경로 집계 · " + Number(day.slice(5,7)) + "월 " + Number(day.slice(8)) + "일 시행";
+  banner.hidden = false;
+  // 시행 전에는 기기 시계와 무관하게 표시한다. 시행 후에도 하단 처리방침에 공지가 남는다.
+  src.capture().then(function(){ if (src.current() !== undefined) banner.hidden = true; }).catch(function(){});
+}
 function init(){
+  try { showSourceNotice(); } catch(e){}
   var maintenanceNotice = $("#maintenanceNotice");
   if (pauseExtendsToday() && orderPaused()) maintenanceNotice.showModal();
   load();
