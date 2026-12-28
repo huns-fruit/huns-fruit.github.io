@@ -1829,3 +1829,15 @@ var DANGU1227_DEALS = {
       img:"tangerine",cats:["fruit"],stockUnit:"박스",tags:["감귤","귤","2L"],badges:[["사진 예시",""]],
       retailAvailableFrom:DANGU1227_OPEN}));
 })();
+
+// 12/28 부사사과 행사: 과거 주문과 기존 장바구니의 15개 규격을 보존한다.
+(function(){
+  var previous = PRODUCTS.find(function(p){return p.id === "apple-15-1218";});
+  previous.availTo = "2026-12-28 00:00";
+  previous.hideInAdminAfterExpiry = true;
+  PRODUCTS.splice(PRODUCTS.indexOf(previous), 0, P({
+    id:"apple-20-deal-1228", name:previous.name, unit:"20개", price:6900,
+    origin:previous.origin, img:previous.img, cats:["fruit","deal"],
+    tags:["안동","부사","사과","행사"], badges:[["행사","hot"]]
+  }));
+})();
