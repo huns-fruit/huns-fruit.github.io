@@ -2961,7 +2961,7 @@ function showDone(ord){
   } else if (o.zone === "business"){
     guide = "🚛 <b>기업도시는 오후에 한 번 순차 배달</b>이에요.<br>배달 전에 기사님이 " + esc(o.phone) + "로 연락드려요.";
   } else {
-    guide = "🚛 <b>전날 발주 → 다음날 오전 배송</b>이에요.<br>배달 전에 기사님이 " + esc(o.phone) + "로 연락드려요.";
+    guide = "🚛 <b>" + esc(o.slotLabel || z.eta) + "</b> · 시간 지정 없이 순차로 가요.<br>배달 전에 기사님이 " + esc(o.phone) + "로 연락드려요.";
   }
   if (o.memo) guide += "<br><br>📝 요청사항: " + esc(o.memo);
   if (st === "done"){
