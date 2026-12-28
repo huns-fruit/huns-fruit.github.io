@@ -1,6 +1,14 @@
 window.ParcelCheckout=(()=>{
  const $=id=>document.getElementById(id);
  const q=new URLSearchParams(location.search);
+ // 기존 택배 보고서가 지원하는 세 채널만 전달한다. 대기 번호와 주문 흐름은 그대로 둔다.
+ const allowedSources=['threads','instagram','navercafe'];
+ let source=allowedSources.includes(q.get('utm_source')) ? q.get('utm_source') : null;
+ try{
+  window.HunineSource.capture();
+  const code=window.HunineSource.parse(window.HunineSource.current()).code;
+  source=allowedSources.includes(code) ? code : null;
+ }catch{}
  const apple='7c1ba280-6048-4a13-a797-f2d9314dc13f';
  // 배송비 전환과 송장 처리에 쓰이는 서버 상품명은 그대로 둔다.
  const appleName='가정용 경산 부사사과';
@@ -13,7 +21,7 @@ window.ParcelCheckout=(()=>{
  let sid=null,session,info,timer,waiting=false;
  try{sid=sessionStorage.getItem(key)}catch{}
  const visit=()=>{
-  if(!session)session=call('visit',{sid,source:q.get('utm_source')}).then(r=>{
+  if(!session)session=call('visit',{sid,source}).then(r=>{
    if(!r.sid){session=null;return null;}
    sid=r.sid;try{sessionStorage.setItem(key,sid)}catch{}return sid;
   }).catch(()=>{session=null;return null;});

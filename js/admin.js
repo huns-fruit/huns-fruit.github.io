@@ -1217,6 +1217,7 @@ function orderCardHtml(o){
       + (o.pg.receiptUrl ? '<a class="pgrcpt" href="' + esc(o.pg.receiptUrl) + '" target="_blank" rel="noopener">영수증</a>' : '')
       + '</div>';
   }
+  if (ROLE === "admin" && window.SnsReport) h += '<div class="sns-entry">유입 · ' + esc(window.SnsReport.label(o.snsSource)) + '</div>';
   h += '<div class="osum"><span>상품 ' + money(o.sub) + '원</span>'
     + (o.disc > 0 ? '<span class="disc">포장 할인 -' + money(o.disc) + '원</span>' : '')
     + '<span>' + esc(o.pay || "결제") + (o.pay ? '' : '') + '</span>'
@@ -2568,11 +2569,14 @@ function openPush(){
 
 /* ── 탭 ────────────────────────────────── */
 function setTab(t){
+  if (t === "sns" && (ROLE !== "admin" || !window.SnsReport)) t = "orders";
+  if (state.tab === "sns" && t !== "sns" && window.SnsReport) window.SnsReport.close();
   if (isStaff() && (t === "claims" || t === "security" || t === "push" || t === "members" || t === "wait")) t = "orders";
   if (t !== "claims" && state.tab === "claims") $("#claimList").textContent = "";
   state.tab = t;
   $$("#tabs button").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-tab") === t); });
   $("#tabOrders").hidden = t !== "orders";
+  $("#tabSns").hidden = t !== "sns";
   $("#tabClaims").hidden = t !== "claims";
   $("#tabProducts").hidden = t !== "products";
   $("#tabSecurity").hidden = t !== "security";
@@ -2580,6 +2584,7 @@ function setTab(t){
   $("#tabMembers").hidden = t !== "members";
   $("#tabWait").hidden = t !== "wait";
   if (t === "orders") renderOrders();
+  else if (t === "sns") window.SnsReport.open();
   else if (t === "claims"){ renderClaims(); pullClaims(true); }
   else if (t === "security") openSecurity();
   else if (t === "push") openPush();
@@ -2597,7 +2602,7 @@ function historyOrdersFor(date, offset){
   var start = new Date(date + "T00:00:00+09:00");
   var end = new Date(start.getTime() + 86400000);
   var pageSize = 100;
-  var path = "retail_orders?select=id,status,created_at,data->name,data->phone,data->addr,data->mode,data->items,data->total"
+  var path = "retail_orders?select=id,status,created_at,data->name,data->phone,data->addr,data->mode,data->items,data->total,data->snsSource"
     + "&created_at=gte." + encodeURIComponent(start.toISOString())
     + "&created_at=lt." + encodeURIComponent(end.toISOString())
     + "&order=created_at.desc,id.desc&limit=" + pageSize + "&offset=" + offset;
@@ -2612,6 +2617,7 @@ function historyOrderHtml(row){
   return '<article class="history-order"><b>' + esc(row.name || "손님") + ' · ' + esc(row.id) + '</b>'
     + '<p>' + esc(time.format(new Date(row.created_at))) + ' · ' + (row.mode === "pickup" ? "포장" : "배달")
     + ' · ' + statusLabel(row) + ' · ' + money(row.total) + '원</p>'
+    + (ROLE === "admin" && window.SnsReport ? '<p>유입 · ' + esc(window.SnsReport.label(row.snsSource)) + '</p>' : '')
     + '<p>전화번호 ' + esc(row.phone || "미등록") + '</p>'
     + (row.mode === "pickup" ? '' : '<p>배달 주소 ' + esc(row.addr || "미등록") + '</p>')
     + '<p>' + items.map(function(item){
@@ -2986,6 +2992,7 @@ function applyRole(){
   if (sn) sn.hidden = !isStaff();
   if (an) an.hidden = isStaff();
   var st = $("#secTabBtn"); if (st) st.hidden = isStaff();     /* 보안 로그는 사장님 계정만 */
+  var src = $("#snsTabBtn"); if (src) src.hidden = ROLE !== "admin" || !window.SnsReport;
   if (ROLE === "admin") sbRpc("purchase_wait_status",{}).then(function(r){
     $("#waitTabBtn").hidden = ROLE !== "admin" || !r.enabled;
   }).catch(function(){});
@@ -3051,6 +3058,7 @@ function onAuthFail(){
 /* 세션 지우고 로그인 화면으로 (새로고침으로 남은 화면·타이머까지 정리) */
 function endAuth(msg){
   ROLE = "none";
+  if (window.SnsReport) window.SnsReport.close();
   customerBlocks.rows = null;
   customerBlocks.phones = "";
   renderBlockedBox();

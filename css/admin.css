@@ -167,6 +167,44 @@
 .osum{margin-top:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2)}
 .osum .disc{color:var(--mint-d);font-weight:800}
 .osum .tot{margin-left:auto;font-size:16px;font-weight:800;letter-spacing:-.4px}
+.sns-entry{margin-top:10px;font-size:13px;font-weight:700;color:#146665}
+#tabSns{max-width:720px;margin:0 auto;padding:18px 12px 60px;font-size:15px}
+#tabSns .sns-head,#tabSns details{background:white;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:9px}
+#tabSns h2{font-size:20px;letter-spacing:-.6px}
+#tabSns p{font-size:13px;color:var(--ink2);margin:6px 0;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
+#tabSns button,#tabSns input{min-width:0;min-height:42px;border:1px solid #d2dada;border-radius:9px;background:white;padding:6px;font:inherit;color:var(--ink)}
+#tabSns button{font-size:14px;font-weight:700}
+#snsPeriods{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:16px 0 10px}
+#snsPeriods button[aria-pressed=true],#snsLinks button{background:var(--mint-l);color:#075d58;border-color:#7ecfc9}
+#tabSns .sns-dates{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;align-items:end}
+#tabSns label{min-width:0;font-size:13px;color:var(--ink2)}
+#tabSns input[type=date]{display:block;width:100%;margin-top:3px}
+#tabSns button[type=submit]{background:#12605b;color:white;border-color:transparent;padding:6px 14px}
+#tabSns #snsStatus{margin:14px 2px 8px}
+#tabSns .sns-total{padding:18px;border-radius:14px;margin-bottom:12px;background:#124d46;color:white}
+.sns-total strong{display:block;font-size:28px;line-height:1.6;font-variant-numeric:tabular-nums}
+#tabSns .sns-total p{color:#dcfaf4;margin-bottom:0}
+#tabSns .sns-total .sns-notice{color:#ffe9ab}
+#tabSns .sns-row .sns-notice{color:#963800}
+#tabSns summary{font-weight:700;cursor:pointer;line-height:1.5}
+#tabSns .sns-row summary{display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:10px;word-break:keep-all}
+.sns-row summary span{font-weight:500;font-size:13px;color:var(--ink2)}
+.sns-row summary strong{font-size:17px;color:#115c56;font-variant-numeric:tabular-nums}
+.sns-row summary::after{content:"＋";color:#527270}
+.sns-row[open] summary::after{content:"−"}
+#tabSns details[open] summary{margin-bottom:10px}
+#tabSns .sns-help{margin-top:14px}
+#snsLinks>div{display:grid;grid-template-columns:minmax(0,1fr) 132px;gap:6px;margin-top:8px}
+#tabSns #snsLinks input{font-size:13px}
+@media(max-width:410px){
+  #tabSns .sns-dates{grid-template-columns:1fr 1fr}
+  #tabSns button[type=submit]{grid-column:1/-1}
+  #tabSns .sns-row summary{grid-template-columns:1fr auto auto;gap:3px 7px}
+  .sns-row summary span{grid-row:2;grid-column:1}
+  .sns-row summary strong{grid-column:2;grid-row:1/3}
+  .sns-row summary::after{grid-column:3;grid-row:1/3}
+  #snsPeriods button{font-size:12px;padding:4px}
+}
 /* 입금 확인 (2026-11-30) — 무통장입금 주문의 입금 여부와 확인 버튼 */
 .opaid{display:flex;align-items:center;gap:8px;margin-top:9px;padding:8px 9px 8px 11px;border-radius:10px;background:#FFF7EC;border:1px solid #FFE2B8}
 .opaid.ok{background:#EDF9F2;border-color:#BFE6CE}
