@@ -1318,6 +1318,7 @@ var DANGU1222_DEALS = {
 };
 function danguNightDeals(){
   var t = koreanStamp();
+  if (typeof DANGU1228_FROM !== "undefined" && t >= DANGU1228_FROM && t < DANGU1228_TO) return DANGU1228_DEALS;
   if (typeof DANGU1227_FROM !== "undefined" && t >= DANGU1227_FROM && t < DANGU1227_TO) return DANGU1227_DEALS;
   if (typeof DANGU1225_FROM !== "undefined" && t >= DANGU1225_FROM && t < DANGU1225_TO) return DANGU1225_DEALS;
   if (typeof DANGU1224_FROM !== "undefined" && t >= DANGU1224_FROM && t < DANGU1224_TO) return DANGU1224_DEALS;
@@ -1333,7 +1334,7 @@ function danguNightDeal(id){
     return {price:row[0],was:row[2],deal:true,pickupOnly:false,maxQty:1,
       flag:"밤 12시까지 · 1단 한정",badges:[["주문당 1단","hot"],["밤 12시까지","hot"]]};
   }
-  if ((deals === DANGU1223_DEALS || (typeof DANGU1224_DEALS !== "undefined" && deals === DANGU1224_DEALS) || (typeof DANGU1225_DEALS !== "undefined" && deals === DANGU1225_DEALS) || (typeof DANGU1227_DEALS !== "undefined" && deals === DANGU1227_DEALS)) && row) {
+  if ((deals === DANGU1223_DEALS || (typeof DANGU1224_DEALS !== "undefined" && deals === DANGU1224_DEALS) || (typeof DANGU1225_DEALS !== "undefined" && deals === DANGU1225_DEALS) || (typeof DANGU1227_DEALS !== "undefined" && deals === DANGU1227_DEALS) || (typeof DANGU1228_DEALS !== "undefined" && deals === DANGU1228_DEALS)) && row) {
     var badge = row[1];
     if (row[3]) return {price:row[0],was:row[2],deal:true,pickupOnly:false,flag:badge,badges:[[badge,"hot"]]};
     return {price:row[0],was:row[2],deal:true,pickupOnly:false,
@@ -1840,4 +1841,75 @@ var DANGU1227_DEALS = {
     origin:previous.origin, img:previous.img, cats:["fruit","deal"],
     tags:["안동","부사","사과","행사"], badges:[["행사","hot"]]
   }));
+})();
+
+// 12/28 단구점. 점검 시작에 진열을 바꾸고 21시부터 자정까지 배달·포장에 같은 가격을 적용한다.
+var DANGU1228_OPEN = "2026-12-28 20:00", DANGU1228_FROM = "2026-12-28 21:00", DANGU1228_TO = "2026-12-29 00:00";
+var DANGU1228_DEALS = {
+  "strawberry-schi-23-1228":[18800,"특가",19800],
+  "strawberry-schi-45-1223":[12800,"특가",15000],
+  "strawberry-event-34-fresh-1227":[9900,"특가",11800],
+  "strawberry-hongcheon-35-1227":[11800,"특가",12800],
+  "strawberry-event-35-fresh-1227":[7500,"특가",7900],
+  "tangerine-seogwipo-s":[14800,"특가",16800],
+  "tangerine-gyullo-m-1225":[13800,"특가",16800],
+  "tangerine-ozbe-s-1228":[32000,"강력추천",35000],
+  "tangerine-ozbe-m-1228":[28800,"강력추천",29800],
+  "apple-20-deal-1228":[6900,"특가",7900],
+  "greenkiwi-125-1228":[25000,"오늘만 특가",35000]
+};
+(function(){
+  function from8(id,changes){
+    var p=byId(id);
+    Object.keys(changes).forEach(function(key){
+      var before=Object.getOwnPropertyDescriptor(p,key);
+      Object.defineProperty(p,key,{enumerable:true,configurable:true,get:function(){
+        if (koreanStamp() >= DANGU1228_OPEN) return changes[key];
+        return before && (before.get ? before.get.call(p) : before.value);
+      }});
+    });
+  }
+  function insert(anchor, item){
+    item.retailAvailableFrom=DANGU1228_OPEN;
+    item.origin="국내산";
+    item.cats=["fruit"];
+    if (!item.badges) item.badges=[["사진 예시",""]];
+    if (DANGU1228_DEALS[item.id]) item.price=DANGU1228_DEALS[item.id][2];
+    PRODUCTS.splice(PRODUCTS.indexOf(byId(anchor)),0,P(item));
+  }
+  // 이전 장바구니의 단독 규격을 합쳐진 규격으로 자동 대체하지 않는다.
+  ["strawberry-schi-2-1226","strawberry-schi-3-1226","strawberry-3x5","strawberry-nonsan-45-1227","tangerine-seogwipo-m"].forEach(function(id){
+    Object.assign(byId(id),{availTo:DANGU1228_OPEN,hideInAdminAfterExpiry:true});
+  });
+  from8("strawberry-schi-1-1226",{price:19800});
+  insert("strawberry-schi-2-1226",{id:"strawberry-schi-23-1228",name:"스치딸기 2~3번",unit:"1kg",
+    img:"schiExample1226",stockUnit:"박스",tags:["딸기","스치","스치딸기 2번","스치딸기 3번"],badges:[["사진 공통 예시",""]]});
+  ["3×4","3×5"].forEach(function(size){
+    var id="strawberry-event-"+size.replace("×","")+"-fresh-1227";
+    from8(id,{name:"행사 딸기 "+size,price:DANGU1228_DEALS[id][2],tags:["딸기","행사",size.replace("×","x")]});
+  });
+  // 품절 중인 상품도 다시 보일 때 예전 구분 문구가 붙지 않도록 한다. 수량·품절은 변경하지 않는다.
+  function cleanLabel(s){
+    return s.replace(/\[?(새입고|재고|새제품)\]?/g,"").replace(/ +/g," ").trim();
+  }
+  ["strawberry-3x5","strawberry-chungju-yuntaek-seokyeong-1210","strawberry-schi-500-1220",
+   "strawberry-nonsan-35-1220","strawberry-stock-35-1224","strawberry-chungju-35-fresh-1224",
+   "strawberry-topmaru-35-fresh-1224","strawberry-nonsan-34-fresh-1225",
+   "strawberry-chungju-stock-3x4-1214","strawberry-schi-dessert-1220"].forEach(function(id){
+    var p=byId(id);
+    if (!p) return;
+    from8(id,{name:cleanLabel(p.name),tags:(p.tags||[]).map(cleanLabel).filter(Boolean),
+      badges:(p.badges||[]).filter(function(b){return cleanLabel(b[0]);})});
+  });
+  ["S","M"].forEach(function(size){
+    insert("tangerine-seogwipo-s",{id:"tangerine-ozbe-"+size.toLowerCase()+"-1228",name:"오즈베 감귤 A급",
+      unit:"5kg · "+size,stockUnit:"박스",grade:"A",img:"tangerine",tags:["귤","감귤","오즈베","강력추천",size],
+      badges:[["강력추천","hot"],["사진 예시",""]]});
+  });
+  from8("apple-20-deal-1228",{name:"부사사과 [미색]",origin:"국내산",price:7900,
+    tags:["부사","사과","미색"],cats:["fruit"],badges:[["사진 예시",""]]});
+  insert("apple-15-1218",{id:"apple-home-15-1228",name:"부사사과 [가정용]",unit:"15개",price:7900,
+    img:byId("apple-20-deal-1228").img,tags:["부사","사과","가정용"]});
+  insert("kiwi-green-premium-1218",{id:"greenkiwi-125-1228",name:"그린키위(참다래)",unit:"10kg · 125과",
+    img:"greenKiwiNight",stockUnit:"박스",tags:["참다래","그린키위","125과"]});
 })();
