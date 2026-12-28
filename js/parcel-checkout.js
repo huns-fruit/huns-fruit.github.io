@@ -3,12 +3,18 @@ window.ParcelCheckout=(()=>{
  const q=new URLSearchParams(location.search);
  // 기존 택배 보고서가 지원하는 세 채널만 전달한다. 대기 번호와 주문 흐름은 그대로 둔다.
  const allowedSources=['threads','instagram','navercafe'];
- let source=allowedSources.includes(q.get('utm_source')) ? q.get('utm_source') : null;
- try{
-  window.HunineSource.capture();
-  const code=window.HunineSource.parse(window.HunineSource.current()).code;
-  source=allowedSources.includes(code) ? code : null;
- }catch{}
+ const tagged=allowedSources.includes(q.get('utm_source')) ? q.get('utm_source') : null;
+ let capture;
+ try{capture=window.HunineSource.capture();}catch{}
+ function parcelSource(){
+  // 공지 시행 전과 시각 확인 실패 시 기존 택배 링크 처리만 유지한다.
+  try{
+   const value=window.HunineSource.current();
+   if(!value)return tagged;
+   const code=window.HunineSource.parse(value).code;
+   return allowedSources.includes(code) ? code : null;
+  }catch{return tagged;}
+ }
  const apple='7c1ba280-6048-4a13-a797-f2d9314dc13f';
  // 배송비 전환과 송장 처리에 쓰이는 서버 상품명은 그대로 둔다.
  const appleName='가정용 경산 부사사과';
@@ -21,7 +27,9 @@ window.ParcelCheckout=(()=>{
  let sid=null,session,info,timer,waiting=false;
  try{sid=sessionStorage.getItem(key)}catch{}
  const visit=()=>{
-  if(!session)session=call('visit',{sid,source}).then(r=>{
+  // 상품 목록이 시간 확인보다 먼저 도착할 수 있다. 통계가 늦어도 접수는 진행한다.
+  if(!session)session=(capture ? Promise.race([capture,new Promise(resolve=>setTimeout(resolve,300))]) : Promise.resolve())
+  .catch(()=>{}).then(()=>call('visit',{sid,source:parcelSource()})).then(r=>{
    if(!r.sid){session=null;return null;}
    sid=r.sid;try{sessionStorage.setItem(key,sid)}catch{}return sid;
   }).catch(()=>{session=null;return null;});

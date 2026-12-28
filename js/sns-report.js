@@ -101,8 +101,10 @@
     out.textContent = "";
     if (!all.orders) { add(out,"p","이 기간에 접수된 배달·포장 주문이 없어요."); return; }
     const summary = add(out,"div","","sns-total");
-    add(summary,"span","전체 결제 " + all.paid + "건 중 출처 확인 " + known + "건");
+    add(summary,"span","결제 확인 금액 · " + all.paid + "건");
     add(summary,"strong",won(all.net));
+    add(summary,"p","토스나 계좌로 직접 환불한 금액은 이 합계에서 빠지지 않았어요.","sns-notice");
+    add(summary,"p","결제 " + all.paid + "건 중 출처 확인 " + known + "건");
     add(summary,"p","접수 " + all.orders + "건 · 미입금 " + all.waiting + "건 · 취소·전액 환불 " + all.canceled + "건");
     if (all.review) add(summary,"p","결제·환불 확인 필요 " + all.review + "건은 합계에서 제외했어요.","sns-notice");
     if (all.partial) add(summary,"p","부분 환불 " + all.partial + "건의 남은 결제액을 포함했어요.");
@@ -116,7 +118,7 @@
       if (b.paid) add(row,"p","평균 결제액 " + won(Math.round(b.net/b.paid)) + " · 부분 환불 " + b.partial + "건");
       if (b.review) add(row,"p","결제·환불 확인 필요 " + b.review + "건","sns-notice");
       if (b.label === "기록 없음") add(row,"p","기능 적용 전 주문이나 기록이 없는 이전 화면 주문이에요.");
-      else if (b.label === "출처 미확인") add(row,"p","주소 직접 입력, 앱의 출처 숨김 등으로 구분할 수 없어요.");
+      else if (b.label === "출처 미확인") add(row,"p","주소를 직접 입력했거나, 앱에서 출처를 숨겼거나, 분류 목록에 없는 사이트에서 들어온 주문이에요.");
       else if (b.paid) add(row,"p","홍보 링크 " + b.links + "건 · 이전 사이트 " + (b.paid-b.links) + "건");
     }
   }
@@ -150,7 +152,7 @@
     return search();
   }
   function mountLinks() {
-    for (const code of ["naverblog","navercafe","soso","naverplace","band","instagram","youtube","kakao","facebook"]) {
+    for (const code of ["naverblog","navercafe","soso","naverplace","band","instagram","youtube","kakao","facebook","qr"]) {
       const row = add(by("snsLinks"),"div","");
       const name = source.parse("link:" + code).label;
       const input = add(row,"input","");
@@ -168,6 +170,9 @@
   }
   function open() {
     if (ROLE !== "admin") return;
+    by("snsNotice").textContent = source.notice
+      ? "유입 기록 시작일 " + source.notice.effective + " 00시 · 한국 시간"
+      : "유입 기록은 아직 시작하지 않았어요. 공지 전 주문은 기록 없음으로 표시돼요.";
     if (!bound) {
       by("snsForm").onsubmit = e => { e.preventDefault(); search(); };
       by("snsForm").oninput = () => {

@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="css/base.css?v=20261221-fruit-groups">
-<link rel="stylesheet" href="css/admin.css?v=20261228-sns1">
+<link rel="stylesheet" href="css/admin.css?v=20261228-sns2">
 <link rel="stylesheet" href="css/business.css?v=20261208-business-invite">
 <link rel="stylesheet" href="css/inquiries.css?v=20261208-inquiry-v1">
 <link rel="stylesheet" href="css/purchase-wait.css?v=20261214-wait">
@@ -134,6 +134,7 @@
 <main id="tabSns" hidden>
   <section class="sns-head">
     <h2>어디서 보고 결제했을까요?</h2>
+    <p id="snsNotice"></p>
     <p>배달·포장 주문 접수일 기준 · 한국 시간</p>
     <form id="snsForm">
       <div id="snsPeriods">
@@ -155,11 +156,13 @@
     <summary>채널별 홍보 링크 복사</summary>
     <p>각 채널에 맞는 링크를 사용하면 앱에서 출처를 숨겨도 구분할 수 있어요. 다른 곳으로 공유되면 원래 링크 기준으로 표시돼요.</p>
     <div id="snsLinks"></div>
+    <p>인쇄물 QR 링크는 새로 인쇄할 때 사용하세요. 기존 QR은 자동으로 구분되지 않아요.</p>
     <p>스레드는 기존 첫 댓글 주소를 유지하고 당근에는 외부 링크를 넣지 않아요. 이때 브라우저가 출처를 알려주는 경우만 구분할 수 있어요.</p>
   </details>
   <details class="sns-help">
     <summary>어떻게 계산하나요?</summary>
-    <p>같은 탭에서 한국 시간으로 그날 처음 확인된 채널을 주문에 표시해요. 홍보 링크의 표시를 먼저 보고 없으면 이전 사이트를 봅니다. 출처가 없거나 네이버 카페 이름까지 알 수 없으면 따로 표시해요.</p>
+    <p>같은 탭에서 처음 확인한 홍보 링크를 3시간 동안 사용해요. 링크를 확인하기 전에는 처음 파악한 이전 사이트를 최대 3시간 사용해요. 자정이 지나도 남은 시간은 유지돼요.</p>
+    <p>주소 직접 입력, 출처를 숨기는 앱, 분류 목록에 없는 사이트는 출처 미확인으로 남을 수 있어요. 네이버 카페 이름까지 알 수 없으면 카페 구분 불가로 표시해요.</p>
     <p>주문 접수일로 조회하고 현재 결제 상태를 반영해요. 어제 주문하고 오늘 입금했다면 어제에 잡혀요. 결제한 주문 한 건을 한 번 세며 방문자 수나 매장 구매는 포함하지 않아요.</p>
     <p>카드 결제와 입금 확인이 끝난 주문만 합산해요. 취소와 전액 환불은 빼고 부분 환불은 남은 금액을 확인할 수 있을 때만 더해요. 확인이 필요한 건은 합계에서 빠져요. 소매몰에 기록되지 않은 외부 환불은 알 수 없어요.</p>
     <p>택배는 <a href="/parcel-admin.html">택배 주문</a>의 ‘오늘의 택배 유입과 결제’에서 따로 확인하세요.</p>
@@ -329,9 +332,9 @@
 <script src="js/purchase-wait.js?v=20261214-wait"></script>
 <script src="js/claim-photos-admin.js?v=20261224-photos2"></script>
 <script src="js/member-admin.js?v=20261226-member1"></script>
-<script src="js/order-source.js?v=20261228-sns1"></script>
-<script src="js/sns-report.js?v=20261228-sns1"></script>
-<script src="js/admin.js?v=20261228-sns1"></script>
+<script src="js/order-source.js?v=20261228-sns2"></script>
+<script src="js/sns-report.js?v=20261228-sns2"></script>
+<script src="js/admin.js?v=20261228-sns2"></script>
 <script src="js/inquiries.js?v=20261208-inquiry-v1" defer></script>
 </body>
 </html>

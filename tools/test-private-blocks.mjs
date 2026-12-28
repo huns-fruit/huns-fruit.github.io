@@ -29,10 +29,22 @@ for(const f of fs.readdirSync('js').filter(f=>/\.(m?js)$/.test(f))){
   assert.ok(!/BLOCKED_PHONES|BLOCK_SALT|BLOCK_ITEM_KEY|phoneHash|blockedEntry|blockedList|maintCheck|showBlockedNotice|huns-retail-block-v1/.test(s), f);
   if(f!=='admin.js') assert.ok(!/retail_customer_blocks|sec_phone_blocked|sec_phone_hash/.test(s), f);
 }
+// 같은 JS 파일은 화면마다 동일한 버전을 불러야 한다. 배포 날짜를 시험에 고정하지 않는다.
+const versions=new Map();
 for(const f of ['index.html','admin.html','claim-account.html','parcel-admin.html','parcel.html']){
-  const refs=read(f).match(/js\/(core|shop|admin)\.js[^"]*/g);
-  assert.ok(refs.length && refs.every(x=>x.endsWith(x.startsWith('js/core.js')
-    ? '?v=20261227-addr1' : '?v=20261228-sns1')),f);
+  const html=read(f);
+  const expected=['core'];
+  if(f==='index.html')expected.push('shop');
+  if(f==='admin.html')expected.push('admin');
+  if(['index.html','admin.html','parcel.html'].includes(f))expected.push('order-source');
+  for(const script of expected){
+    const refs=[...html.matchAll(new RegExp('src=["\\x27]/?js/'+script+'\\.js([^"\\x27]*)["\\x27]','g'))];
+    assert.equal(refs.length,1,f+' · '+script);
+    const version=refs[0][1];
+    assert.match(version,/^\?v=\d{8}-[\w.-]+$/,f+' · '+script);
+    if(versions.has(script))assert.equal(version,versions.get(script),f+' · '+script+' 버전 불일치');
+    versions.set(script,version);
+  }
 }
 for(const sql of [schema,read('db/security/001_order_security.sql'),sqlA,sqlB]){
   assert.ok(!/if\s+h\s*=\s*'[0-9a-f]{64}'/i.test(sql),'기본값 직접 기재');
