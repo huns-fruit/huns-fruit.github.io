@@ -1923,3 +1923,17 @@ var DANGU1228_DEALS = {
     img:"greenKiwiNight",stockUnit:"박스",tags:["참다래","그린키위","125과"]});
 })();
 Object.assign(byId("apple-home-15-1228"),{name:"경산사과 [가정용]",unit:"10개",origin:"국내산(경북 경산)",img:"gyeongsanFuji",tags:["경산","부사","사과","가정용"],badges:[]});
+// 12/29 사장님 매장 사진. 콜라비 1개, 충주 꿀고구마 10kg·5kg, 호박고구마 10kg를 각각 판매한다.
+(function(){
+  IMG.kohlrabi1229 = "assets/photos/kohlrabi-jeju-1229.webp";
+  IMG.chungjuHoney10kg1229 = "assets/photos/chungju-honey-10kg-1229.webp";
+  IMG.chungjuHoney5kg1229 = "assets/photos/chungju-honey-5kg-1229.webp";
+  Object.assign(byId("kohlrabi-jeju"),{img:"kohlrabi1229"});
+  Object.assign(byId("chungju-honey-5kg-1216"),{img:"chungjuHoney5kg1229"});
+  var ten = byId("chungju-honey-sweet-potato-upper-10kg-1211");
+  delete ten.stock;
+  Object.assign(ten,{name:"충주 꿀고구마",unit:"10kg",img:"chungjuHoney10kg1229",tags:["충주","꿀고구마","고구마"]});
+  IMG.hobakGoguma1229 = "assets/photos/hobak-goguma-10kg-1229.webp";
+  PRODUCTS.splice(PRODUCTS.indexOf(ten)+1,0,P({id:"hobak-goguma-10kg-1229",name:"호박고구마",unit:"10kg",price:35000,
+    img:"hobakGoguma1229",cats:["veg"],tags:["호박고구마","고구마"]}));
+})();
