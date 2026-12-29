@@ -1937,3 +1937,6 @@ Object.assign(byId("apple-home-15-1228"),{name:"경산사과 [가정용]",unit:"
   PRODUCTS.splice(PRODUCTS.indexOf(ten)+1,0,P({id:"hobak-goguma-10kg-1229",name:"호박고구마",unit:"10kg",price:35000,origin:"국내산",
     img:"hobakGoguma1229",cats:["veg"],tags:["호박고구마","고구마"]}));
 })();
+// 12/29 슈슈금실딸기. 스티커의 농장 연락처는 가린 매장 사진을 쓴다.
+IMG.shushuGeumsil1229 = "assets/photos/shushu-geumsil-1229.webp";
+Object.assign(byId("strawberry-shushu-34-1217"),{name:"슈슈금실딸기",img:"shushuGeumsil1229",tags:["딸기","금실","슈슈","금실딸기","3x4"]});
