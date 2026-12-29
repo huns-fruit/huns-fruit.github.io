@@ -1934,6 +1934,6 @@ Object.assign(byId("apple-home-15-1228"),{name:"경산사과 [가정용]",unit:"
   delete ten.stock;
   Object.assign(ten,{name:"충주 꿀고구마",unit:"10kg",img:"chungjuHoney10kg1229",tags:["충주","꿀고구마","고구마"]});
   IMG.hobakGoguma1229 = "assets/photos/hobak-goguma-10kg-1229.webp";
-  PRODUCTS.splice(PRODUCTS.indexOf(ten)+1,0,P({id:"hobak-goguma-10kg-1229",name:"호박고구마",unit:"10kg",price:35000,
+  PRODUCTS.splice(PRODUCTS.indexOf(ten)+1,0,P({id:"hobak-goguma-10kg-1229",name:"호박고구마",unit:"10kg",price:35000,origin:"국내산",
     img:"hobakGoguma1229",cats:["veg"],tags:["호박고구마","고구마"]}));
 })();
