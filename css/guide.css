@@ -1,0 +1,29 @@
+/* guide.css — 검색·AI용 안내 페이지 */
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#fff;color:#1d2420;font:17px/1.7 Pretendard,"Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:break-word}
+a{color:#14573A}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 20px;background:#14573A}
+header a{color:#fff;text-decoration:none;font-weight:700}
+header span{font-weight:400}
+main{max-width:720px;margin:0 auto;padding:32px 20px 24px}
+h1{font-size:clamp(28px,7vw,40px);line-height:1.25;margin:0 0 14px;letter-spacing:-.02em}
+h2{font-size:22px;line-height:1.35;margin:40px 0 10px}
+h3{font-size:17px;margin:22px 0 4px}
+p,ul{margin:0 0 12px}
+.lead{font-size:18px}
+.go{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0}
+.btn{padding:13px 20px;border:2px solid #14573A;border-radius:8px;background:#14573A;color:#fff;font-weight:700;text-decoration:none}
+.btn.sub{background:#fff;color:#14573A}
+img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:8px}
+.note{color:#59635d;font-size:15px}
+#liveList{list-style:none;padding:0;border-top:1px solid #d7ddd9}
+#liveList li{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid #d7ddd9}
+#liveList b{white-space:nowrap}
+table{width:100%;border-collapse:collapse}
+th,td{padding:9px 6px;border-bottom:1px solid #d7ddd9;text-align:left}
+dl{display:grid;grid-template-columns:92px 1fr;gap:8px 12px;margin:0}
+dt{color:#59635d}dd{margin:0}
+nav p{display:flex;flex-wrap:wrap;gap:8px 20px}
+footer{max-width:720px;margin:0 auto;padding:20px;color:#59635d;font-size:14px;border-top:1px solid #d7ddd9}
+:focus-visible{outline:3px solid #e39b2d;outline-offset:2px}

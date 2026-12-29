@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ORIGIN = process.env.PROD_ORIGIN || "https://wonjuhunine-maintenance.pages.dev";
-const TEXT = /\.(html|js|mjs|css|webmanifest|json|txt)$/;
+const TEXT = /\.(html|js|mjs|css|webmanifest|json|txt|xml)$/;
 
 /* 배포되는 파일 = 저장소 파일 중 개발용(db·supabase·tools·문서)을 뺀 것 */
 export function deployFiles(root = ROOT){
