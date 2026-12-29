@@ -51,7 +51,7 @@ if(process.argv[2]) catalogs.push(JSON.parse(fs.readFileSync(process.argv[2],"ut
 for(const items of catalogs) for(const mode of ["delivery","pickup"]){
   c.state.catalog=items;c.state.mode=mode;
   for(const [stamp,night] of [["28T20:00:00",false],["28T20:59:59",false],["28T21:00:00",true],
-    ["28T23:59:59",true],["29T00:00:00",false],["29T10:00:00",false],["29T21:00:00",false]]){
+    ["28T23:59:59",true],["29T00:00:00",false],["29T10:00:00",false],["29T19:59:59",false]]){
     time=Date.parse("2026-12-"+stamp+"+09:00");
     c.state.cart=[];
     assert.equal(c.orderPaused(),stamp.startsWith("28T20"),stamp);
@@ -114,7 +114,8 @@ for(const items of catalogs) for(const mode of ["delivery","pickup"]){
     assert.equal(c.byId("greenkiwi-125-1228").unit,"10kg · 125과");
     assert.equal(c.byId("apple-20-deal-1228").origin,"국내산");
     assert.equal(c.byId("apple-20-deal-1228").name,"부사사과 [미색]");
-    assert.equal(c.byId("apple-home-15-1228").unit,"15개");
+    // 12/29 오전부터 같은 상품번호의 표시 규격은 경산사과 10개다.
+    assert.equal(c.byId("apple-home-15-1228").unit,"10개");
     assert.equal(c.priceOf(c.byId("kiwi-green-premium-1218"),0),28000);
     assert.equal(c.priceOf(c.byId("egg-large-20261125"),0),5000);
     c.state.cart=plan.map(([pid])=>({pid,qty:1,oi:0}));
@@ -123,5 +124,10 @@ for(const items of catalogs) for(const mode of ["delivery","pickup"]){
     if(stamp.startsWith("28T20")) assert.match(c.blockReason(),/오후 9시/);
     if(night) assert.equal(c.blockReason(),"");
   }
+  // 다음날 21시에는 12/29 행사가 따로 있어도 12/28 한정 상품은 다시 열리지 않는다.
+  time=Date.parse("2026-12-29T21:00:00+09:00");
+  assert.notEqual(c.danguNightDeals(),c.DANGU1228_DEALS);
+  assert.ok(!c.matches(c.byId(limited)));
+  assert.ok(!c.timedSaleOf(c.byId(limited)));
 }
 console.log("PASS 12/28 밤 행사 12종, 논산 4×5 양쪽 합계 20팩, 21팩 차단, 품절·자정 판매 종료, 다음 날 미반복");

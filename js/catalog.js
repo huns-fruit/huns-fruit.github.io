@@ -1318,6 +1318,7 @@ var DANGU1222_DEALS = {
 };
 function danguNightDeals(){
   var t = koreanStamp();
+  if (typeof DANGU1229_FROM !== "undefined" && t >= DANGU1229_FROM && t < DANGU1229_TO) return DANGU1229_DEALS;
   if (typeof DANGU1228_FROM !== "undefined" && t >= DANGU1228_FROM && t < DANGU1228_TO) return DANGU1228_DEALS;
   if (typeof DANGU1227_FROM !== "undefined" && t >= DANGU1227_FROM && t < DANGU1227_TO) return DANGU1227_DEALS;
   if (typeof DANGU1225_FROM !== "undefined" && t >= DANGU1225_FROM && t < DANGU1225_TO) return DANGU1225_DEALS;
@@ -1334,7 +1335,11 @@ function danguNightDeal(id){
     return {price:row[0],was:row[2],deal:true,pickupOnly:false,maxQty:1,
       flag:"밤 12시까지 · 1단 한정",badges:[["주문당 1단","hot"],["밤 12시까지","hot"]]};
   }
-  if ((deals === DANGU1223_DEALS || (typeof DANGU1224_DEALS !== "undefined" && deals === DANGU1224_DEALS) || (typeof DANGU1225_DEALS !== "undefined" && deals === DANGU1225_DEALS) || (typeof DANGU1227_DEALS !== "undefined" && deals === DANGU1227_DEALS) || (typeof DANGU1228_DEALS !== "undefined" && deals === DANGU1228_DEALS)) && row) {
+  if (row && (deals === DANGU1223_DEALS || (typeof DANGU1224_DEALS !== "undefined" && deals === DANGU1224_DEALS)
+      || (typeof DANGU1225_DEALS !== "undefined" && deals === DANGU1225_DEALS)
+      || (typeof DANGU1227_DEALS !== "undefined" && deals === DANGU1227_DEALS)
+      || (typeof DANGU1228_DEALS !== "undefined" && deals === DANGU1228_DEALS)
+      || (typeof DANGU1229_DEALS !== "undefined" && deals === DANGU1229_DEALS))) {
     var badge = row[1];
     if (row[3]) return {price:row[0],was:row[2],deal:true,pickupOnly:false,flag:badge,badges:[[badge,"hot"]]};
     return {price:row[0],was:row[2],deal:true,pickupOnly:false,
@@ -1949,3 +1954,47 @@ Object.assign(byId("strawberry-shushu-34-1217"),{name:"슈슈금실딸기",img:"
 })();
 // 12/29 충주 꿀고구마 5kg 판매 종료. 3kg·10kg만 판다.
 PRODUCTS.splice(PRODUCTS.indexOf(byId("chungju-honey-5kg-1216")),1);
+
+// 단구점 12/29 점검 후 가격. 행사 종료 시 정상가로 돌아가고 이후 관리자 수정은 유지한다.
+var DANGU1229_OPEN = "2026-12-29 20:00", DANGU1229_FROM = "2026-12-29 21:00", DANGU1229_TO = "2026-12-30 00:00";
+var DANGU1229_DEALS = {
+  "strawberry-schi-23-1228":[17000,"특가",19800],
+  "strawberry-schi-45-1223":[12800,"특가",15000],
+  "strawberry-shushu-34-1217":[13800,"특가",14800],
+  "strawberry-hongcheon-35-1227":[9900,"특가",12800],
+  "strawberry-event-34-fresh-1227":[9000,"특가",9900],
+  "strawberry-event-35-fresh-1227":[6900,"특가",7900],
+  "tangerine-ozbe-s-1228":[29800,"강력추천",35000],
+  "tangerine-ozbe-m-1228":[28000,"강력추천",29800],
+  "tangerine-haetbit-s-5kg-1215":[23000,"특가",25000],
+  "tangerine-high-brix-m-1207":[19800,"특가",22800],
+  "tangerine-seogwipo-s":[14800,"특가",16800],
+  "tangerine-gyullo-m-1225":[13800,"특가",16800],
+  "tangerine-good-2l-1227":[7500,"특가",7900],
+  "yanggu-apple-2kg-1216":[13800,"특가",15000],
+  "apple-home-15-1228":[7900,"특가",9900],
+  "pear-singo-bag-1218":[7900,"특가",9900],
+  "apple-20-deal-1228":[6900,"특가",7900],
+  "shine-normal-2kg-3-1206":[7900,"특가",12800],
+  "greenkiwi":[5000,"특가",6900],
+  "pineapple":[6000,"특가",7000],
+  "chungju-honey-3kg-1229":[13800,"특가",15000],
+  "chungju-honey-sweet-potato-upper-10kg-1211":[35000,"특가",38000]
+};
+(function(){
+  ["strawberry-schi-1-1226","daebong-10-1214","pear-chuhwang-1218"].forEach(function(id){
+    Object.assign(byId(id),{availTo:DANGU1229_OPEN,hideInAdminAfterExpiry:true});
+  });
+  // 20시 이전에 보던 정상가와 과거 행사 내역은 그대로 둔다.
+  function setBase(id, price){
+    var p=byId(id), previous=Object.getOwnPropertyDescriptor(p,"price");
+    Object.defineProperty(p,"price",{enumerable:true,configurable:true,get:function(){
+      if (koreanStamp() >= DANGU1229_OPEN) return price;
+      return previous.get ? previous.get.call(p) : previous.value;
+    }});
+  }
+  setBase("perilla",3000);
+  ["strawberry-shushu-34-1217","strawberry-event-34-fresh-1227","apple-home-15-1228","greenkiwi"].forEach(function(id){
+    setBase(id,DANGU1229_DEALS[id][2]);
+  });
+})();
