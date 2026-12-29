@@ -1940,3 +1940,10 @@ Object.assign(byId("apple-home-15-1228"),{name:"경산사과 [가정용]",unit:"
 // 12/29 슈슈금실딸기. 스티커의 농장 연락처는 가린 매장 사진을 쓴다.
 IMG.shushuGeumsil1229 = "assets/photos/shushu-geumsil-1229.webp";
 Object.assign(byId("strawberry-shushu-34-1217"),{name:"슈슈금실딸기",img:"shushuGeumsil1229",tags:["딸기","금실","슈슈","금실딸기","3x4"]});
+// 12/29 충주 꿀고구마 5kg 가격 변경, 3kg 추가. 사진은 같은 매장 사진을 쓴다.
+(function(){
+  var five = byId("chungju-honey-5kg-1216");
+  five.price = 19800;
+  PRODUCTS.splice(PRODUCTS.indexOf(five)+1,0,P({id:"chungju-honey-3kg-1229",name:"충주 꿀고구마",unit:"3kg",price:15000,
+    origin:"국내산",img:"chungjuHoney5kg1229",cats:["veg"],tags:["충주","꿀고구마","고구마"]}));
+})();
