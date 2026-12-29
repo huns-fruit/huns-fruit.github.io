@@ -1922,3 +1922,4 @@ var DANGU1228_DEALS = {
   insert("kiwi-green-premium-1218",{id:"greenkiwi-125-1228",name:"그린키위(참다래)",unit:"10kg · 125과",
     img:"greenKiwiNight",stockUnit:"박스",tags:["참다래","그린키위","125과"]});
 })();
+Object.assign(byId("apple-home-15-1228"),{name:"경산사과 [가정용]",unit:"10개",origin:"국내산(경북 경산)",img:"gyeongsanFuji",tags:["경산","부사","사과","가정용"],badges:[]});
