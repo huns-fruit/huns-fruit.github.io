@@ -1947,3 +1947,5 @@ Object.assign(byId("strawberry-shushu-34-1217"),{name:"슈슈금실딸기",img:"
   PRODUCTS.splice(PRODUCTS.indexOf(five)+1,0,P({id:"chungju-honey-3kg-1229",name:"충주 꿀고구마",unit:"3kg",price:15000,
     origin:"국내산",img:"chungjuHoney5kg1229",cats:["veg"],tags:["충주","꿀고구마","고구마"]}));
 })();
+// 12/29 충주 꿀고구마 5kg 판매 종료. 3kg·10kg만 판다.
+PRODUCTS.splice(PRODUCTS.indexOf(byId("chungju-honey-5kg-1216")),1);
