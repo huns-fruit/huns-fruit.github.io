@@ -112,6 +112,6 @@ fs.writeFileSync(path.join(ROOT, "robots.txt"), `User-agent: *\nAllow: /\n\nSite
 /* 첫 화면: 머리말의 표식 사이와 바닥글 한 줄만 바꾼다. 주문 코드는 건드리지 않는다. */
 const f = path.join(ROOT, "index.html"); let h = fs.readFileSync(f, "utf8"); const nl = h.includes("\r\n") ? "\r\n" : "\n";
 h = h.replace(/<!-- guide:head -->[\s\S]*?<!-- \/guide:head -->\r?\n/, "").replace(/[ \t]*<!-- guide:foot -->.*\r?\n/, "");
-h = h.replace("</head>", `<!-- guide:head -->${nl}<link rel="canonical" href="${SITE}/">${nl}<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", ...store })}</script>${nl}<!-- /guide:head -->${nl}</head>`);
+h = h.replace("</head>", `<!-- guide:head -->${nl}<link rel="canonical" href="${SITE}/">${nl}<meta name="google-site-verification" content="C1I64HqinxS0bib8r1f7FeqGd1XpsLFj3W2VOAbTSNc">${nl}<meta name="naver-site-verification" content="b936759c379b363c32c36f99e7ffcbf0b8ea3d1c">${nl}<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", ...store })}</script>${nl}<!-- /guide:head -->${nl}</head>`);
 h = h.replace('    <p class="pf-copy">', `    <!-- guide:foot --><p class="pf-note">과일 안내: ${pages.map(p => `<a href="/${p.slug}">${p.nav}</a>`).join(" · ")}</p>${nl}    <p class="pf-copy">`);
 fs.writeFileSync(f, h); console.log("안내 페이지", pages.length, "개와 sitemap.xml, robots.txt, 첫 화면 정보표를 만들었어요.");
