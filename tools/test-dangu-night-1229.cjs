@@ -59,7 +59,7 @@ if(process.argv[2]) catalogs.push(JSON.parse(fs.readFileSync(process.argv[2],"ut
 for(const items of catalogs) for(const mode of ["delivery","pickup"]){
   c.state.catalog=items;c.state.mode=mode;
   for(const [stamp,night] of [["29T20:00:00",false],["29T20:59:59",false],["29T21:00:00",true],
-    ["29T23:59:59",true],["30T00:00:00",false],["30T10:00:00",false],["30T21:00:00",false]]){
+    ["29T23:59:59",true],["30T00:00:00",false],["30T10:00:00",false],["30T19:59:59",false]]){
     time=Date.parse("2026-12-"+stamp+"+09:00");
     c.state.cart=[];
     assert.equal(c.orderPaused(),stamp.startsWith("29T20"),stamp);

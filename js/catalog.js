@@ -1318,6 +1318,7 @@ var DANGU1222_DEALS = {
 };
 function danguNightDeals(){
   var t = koreanStamp();
+  if (typeof DANGU1230_FROM !== "undefined" && t >= DANGU1230_FROM && t < DANGU1230_TO) return DANGU1230_DEALS;
   if (typeof DANGU1229_FROM !== "undefined" && t >= DANGU1229_FROM && t < DANGU1229_TO) return DANGU1229_DEALS;
   if (typeof DANGU1228_FROM !== "undefined" && t >= DANGU1228_FROM && t < DANGU1228_TO) return DANGU1228_DEALS;
   if (typeof DANGU1227_FROM !== "undefined" && t >= DANGU1227_FROM && t < DANGU1227_TO) return DANGU1227_DEALS;
@@ -1339,7 +1340,8 @@ function danguNightDeal(id){
       || (typeof DANGU1225_DEALS !== "undefined" && deals === DANGU1225_DEALS)
       || (typeof DANGU1227_DEALS !== "undefined" && deals === DANGU1227_DEALS)
       || (typeof DANGU1228_DEALS !== "undefined" && deals === DANGU1228_DEALS)
-      || (typeof DANGU1229_DEALS !== "undefined" && deals === DANGU1229_DEALS))) {
+      || (typeof DANGU1229_DEALS !== "undefined" && deals === DANGU1229_DEALS)
+      || (typeof DANGU1230_DEALS !== "undefined" && deals === DANGU1230_DEALS))) {
     var badge = row[1];
     if (row[3]) return {price:row[0],was:row[2],deal:true,pickupOnly:false,flag:badge,badges:[[badge,"hot"]]};
     return {price:row[0],was:row[2],deal:true,pickupOnly:false,
@@ -2000,3 +2002,63 @@ var DANGU1229_DEALS = {
 })();
 // 12/30 하루만 (사장님 요청). 서버 가격표의 clearance 와 같은 시간·가격이고, 자정에 12,800원으로 돌아간다.
 CLEARANCE["shine-normal-2kg-3-1206"] = {from:"2026-12-30 10:10", to:"2026-12-31 00:00", price:7900, was:12800, deal:true, flag:"오늘만", badges:[["오늘만","hot"]]};
+
+// 단구점 12/30 저녁. 기존 샤인 2kg 하루 행사는 그대로 둔다.
+var DANGU1230_FROM = "2026-12-30 21:00", DANGU1230_TO = "2026-12-31 00:00";
+var DANGU1230_DEALS = {
+  "strawberry-schi-2-1230":[21000,"특가",22800],
+  "strawberry-schi-3-1230":[19000,"특가",20000],
+  "strawberry-schi-45-1223":[9900,"특가",12800],
+  "strawberry-event-34-fresh-1227":[9900,"특가",12800],
+  "strawberry-event-35-fresh-1227":[8500,"특가",9900],
+  "strawberry-yuntaek-35-1230":[11800,"특가",12800],
+  "strawberry-yuntaek-34-1230":[12800,"특가",14800],
+  "strawberry-trendy-1230":[9000,"특가",9900],
+  "strawberry-kings-1230":[11800,"특가",12800],
+  "strawberry-isak-35-1230":[12800,"특가",13800],
+  "hallabong-3kg-8-1209":[18800,"특가",22800],
+  "cheonhyehyang-3kg-10-1209":[20000,"특가",29800],
+  "tangerine-changyong-l-1230":[11800,"특가",13800],
+  "shine-red-1221":[17800,"특가",18800],
+  "cafe-grapefruit-case-1211":[39800,"특가",45000]
+};
+(function(){
+  // 이전 장바구니의 혼합 규격을 2번이나 3번 단품으로 바꾸지 않는다.
+  ["strawberry-schi-23-1228","strawberry-shushu-34-1217","strawberry-hongcheon-35-1227",
+   "tangerine-seogwipo-b-l-1224","tangerine-event-b-l-1221","lemon-115"].forEach(function(id){
+    Object.assign(byId(id),{availTo:DANGU1230_FROM,hideInAdminAfterExpiry:true});
+  });
+  function insert(anchor, id, name, unit, img, tags, origin){
+    var item = P({id:id, name:name, unit:unit, origin:origin || "국내산", img:img, cats:["fruit"],
+      tags:tags, price:DANGU1230_DEALS[id][2], retailAvailableFrom:DANGU1230_FROM, badges:[["사진 예시",""]]});
+    item.stockUnit=unit.indexOf("팩") >= 0 ? "팩" : "박스";
+    PRODUCTS.splice(PRODUCTS.indexOf(byId(anchor)),0,item);
+  }
+  ["2","3"].forEach(function(size){
+    insert("strawberry-schi-45-1223","strawberry-schi-"+size+"-1230","스치딸기 "+size+"번",
+      "1kg","schiExample1226",["딸기","스치",size+"번"]);
+  });
+  function pack(id, name, size){
+    var tags=["딸기",name];
+    if (size) tags.push(size.replace("×","x"));
+    insert("strawberry-event-34-fresh-1227","strawberry-"+id+"-1230",name+(size?" "+size:""),
+      "500g · 1팩","strawberry",tags);
+  }
+  pack("yuntaek-35","윤택한 딸기","3×5");
+  pack("yuntaek-34","윤택한 딸기","3×4");
+  pack("trendy","트랜스포머 딸기");
+  pack("kings","킹스베리");
+  pack("isak-35","이삭 딸기","3×5");
+  insert("tangerine-event-b-l-1221","tangerine-changyong-l-1230","행사용 감귤 창용",
+    "5kg · L","tangerine",["감귤","귤","창용"],"제주산");
+  // 관리자 가격표를 받기 전에도 자몽의 기본가를 서버와 맞춘다.
+  byId("cafe-grapefruit-case-1211").price = DANGU1230_DEALS["cafe-grapefruit-case-1211"][2];
+  ["strawberry-schi-45-1223","strawberry-event-34-fresh-1227","strawberry-event-35-fresh-1227",
+   "hallabong-3kg-8-1209","shine-red-1221"].forEach(function(id){
+    var p=byId(id), previous=Object.getOwnPropertyDescriptor(p,"price");
+    Object.defineProperty(p,"price",{enumerable:true,configurable:true,get:function(){
+      if (koreanStamp() >= DANGU1230_FROM) return DANGU1230_DEALS[id][2];
+      return previous.get ? previous.get.call(p) : previous.value;
+    }});
+  });
+})();
