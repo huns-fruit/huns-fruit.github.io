@@ -30,6 +30,8 @@ const plan=[
 ];
 const retired=["strawberry-schi-23-1228","strawberry-shushu-34-1217","strawberry-hongcheon-35-1227",
   "tangerine-seogwipo-b-l-1224","tangerine-event-b-l-1221","lemon-115"];
+// 낮에 팔던 값보다 싸지 않아 줄 그은 값을 숨기는 상품
+const noWas=["strawberry-event-34-fresh-1227","strawberry-event-35-fresh-1227","shine-red-1221"];
 const sql=fs.readFileSync("supabase/migrations/20261230115900_dangu_night_1230.sql","utf8");
 const rows=JSON.parse(sql.match(/plan constant jsonb := '([^']+)'/)[1]);
 assert.deepEqual(rows.filter(r=>!r.retire).map(r=>[r.id,r.deal,r.base]),plan.map(([id,,,sale,base])=>[id,sale,base]));
@@ -79,7 +81,9 @@ for (const items of catalogs) for(const mode of ["delivery","pickup"]){
       assert.ok(c.crateHtml(p).includes("<strong>"+c.money(want)+"<i>원"),id);
       assert.equal(sec.innerHTML.includes('data-id="'+id+'"'),night,id);
       if(night) {
-        assert.equal(c.clearanceOf(id).was,base,id);
+        const hide=noWas.includes(id);
+        assert.equal(c.clearanceOf(id).was,hide?undefined:base,id);
+        for(const h of [c.nightPriceHtml(p),c.crateHtml(p)]) assert.equal(/<s[ >]/.test(h),!hide,id+" 줄 그은 값");
         assert.ok(c.nightPriceHtml(p).includes("<b>"+c.money(want)+"원</b>"),id);
       }
       const line={pid:id,qty:1,oi:0};c.state.cart=[line];

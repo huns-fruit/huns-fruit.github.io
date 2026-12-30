@@ -1344,7 +1344,8 @@ function danguNightDeal(id){
       || (typeof DANGU1230_DEALS !== "undefined" && deals === DANGU1230_DEALS))) {
     var badge = row[1];
     if (row[3]) return {price:row[0],was:row[2],deal:true,pickupOnly:false,flag:badge,badges:[[badge,"hot"]]};
-    return {price:row[0],was:row[2],deal:true,pickupOnly:false,
+    var noWas = typeof DANGU1230_DEALS !== "undefined" && deals === DANGU1230_DEALS && DANGU1230_NO_WAS.indexOf(id) >= 0;
+    return {price:row[0],was:noWas ? undefined : row[2],deal:true,pickupOnly:false,
       flag:badge + " · 자정까지",badges:[[badge,"hot"],["자정까지","hot"]]};
   }
   return row ? {price:row[0],was:row[2],deal:true,pickupOnly:deals===DANGU1219_DEALS || deals===DANGU1219_LATE,flag:row[1]+" · 밤 12시까지",badges:[[row[1],"hot"],["밤 12시까지","hot"]]} : null;
@@ -2022,6 +2023,8 @@ var DANGU1230_DEALS = {
   "shine-red-1221":[17800,"특가",18800],
   "cafe-grapefruit-case-1211":[39800,"특가",45000]
 };
+// 낮에 팔던 값보다 싸지 않은 상품은 줄 그은 값을 보여 주지 않는다. 파는 값과 자정 뒤 값은 그대로다 (12/30 사장님 결정).
+var DANGU1230_NO_WAS = ["strawberry-event-34-fresh-1227","strawberry-event-35-fresh-1227","shine-red-1221"];
 (function(){
   // 이전 장바구니의 혼합 규격을 2번이나 3번 단품으로 바꾸지 않는다.
   ["strawberry-schi-23-1228","strawberry-shushu-34-1217","strawberry-hongcheon-35-1227",
