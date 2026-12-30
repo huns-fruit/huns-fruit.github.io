@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="css/base.css?v=20261221-fruit-groups">
 <link rel="stylesheet" href="css/admin.css?v=20261228-sns2">
+<link rel="stylesheet" href="css/stock-admin.css?v=20261230-stock1">
 <link rel="stylesheet" href="css/business.css?v=20261208-business-invite">
 <link rel="stylesheet" href="css/inquiries.css?v=20261208-inquiry-v1">
 <link rel="stylesheet" href="css/purchase-wait.css?v=20261214-wait">
@@ -68,6 +69,7 @@
     <button data-tab="claims">📷 사진 접수 <span class="num" id="tabClaimNum">0</span></button>
     <button type="button" id="hq-admin" aria-haspopup="dialog" hidden>고객 문의</button>
     <button data-tab="products">🍎 상품·품절</button>
+    <button type="button" data-tab="stock" id="stockTabBtn" hidden>재고</button>
     <button type="button" data-tab="sns" id="snsTabBtn" hidden>SNS 결제</button>
     <button data-tab="wait" id="waitTabBtn" hidden>구매 대기 관리</button>
     <button data-tab="security" id="secTabBtn">🛡️ 주문 보안 로그 <span class="num" id="tabSecNum" hidden>0</span></button>
@@ -129,6 +131,15 @@
   <div class="olist" id="orderList"></div>
   <div id="blockedBox" hidden></div>
   <p class="donefoot">주문은 손님 화면(huns-fruit.github.io)에서 결제하면 이 목록에 바로 들어옵니다.<br><b>접수하기 → 배달 출발 → 배달 완료</b>(포장은 <b>접수하기 → 포장 준비 완료 → 픽업 완료</b>)<br>버튼을 누를 때마다 손님 화면의 진행 상태도 새로고침 없이 바뀝니다.<br>배달기사님은 폰으로 이 화면을 열고 <b>배달 완료</b>만 누르면 돼요.<br>진행 중인 주문은 <b>✕ 주문 취소</b>로 취소할 수 있고(사유를 고르면 손님 화면에 바로 보임), 잘못 눌렀으면 취소된 카드의 <b>↺ 주문 되돌리기</b>를 누르세요.</p>
+</main>
+
+<main id="tabStock" hidden>
+  <div class="stk-head"><h2>매장 재고</h2><button type="button" id="stockRefresh">새로고침</button></div>
+  <p id="stockStatus" role="status"></p>
+  <div id="stockList"></div>
+  <div id="stockNew"></div>
+  <button type="button" id="stockAdd" hidden>재고 상품 추가</button>
+  <details id="stockLogBox" hidden><summary>휴대폰에서 적은 기록</summary><ul id="stockLog"></ul></details>
 </main>
 
 <main id="tabSns" hidden>
@@ -334,7 +345,8 @@
 <script src="js/member-admin.js?v=20261226-member1"></script>
 <script src="js/order-source.js?v=20261228-sns-notice"></script>
 <script src="js/sns-report.js?v=20261228-sns2"></script>
-<script src="js/admin.js?v=20261228-sns2"></script>
+<script src="js/stock-admin.js?v=20261230-stock1"></script>
+<script src="js/admin.js?v=20261230-stock1"></script>
 <script src="js/inquiries.js?v=20261208-inquiry-v1" defer></script>
 </body>
 </html>

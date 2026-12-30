@@ -1,0 +1,19 @@
+/* 휴대폰 재고 적기 */
+#tabStock{padding:14px 12px 30px}
+.stk-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.stk-head h2{font-size:20px}
+#stockStatus{margin:6px 0 12px;font-size:14px;color:var(--ink2);word-break:keep-all}#stockStatus.warn{color:#963800;font-weight:700}
+#tabStock button{min-height:46px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:15px;font-weight:700;color:var(--ink)}
+#tabStock button:disabled{opacity:.5}#tabStock .stk-save,#tabStock #stockAdd{background:#0f6f69;border-color:#0f6f69;color:#fff}
+#stockAdd{width:100%;margin-top:4px}
+.stk-item{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.stk-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:17px;word-break:keep-all}.stk-top strong{font-size:24px;white-space:nowrap}
+.stk-item p{font-size:14px;color:var(--ink2);margin:3px 0}.stk-ok{color:#14703f;font-weight:700}.stk-low{color:var(--amber);font-weight:700}.stk-none,.stk-check,#tabStock .bad,.stk-item .stk-err{color:#c2261d;font-weight:700}
+.stk-item .stk-wait{color:#0b6f6a;font-weight:700}.stk-btns{display:flex;gap:6px;margin-top:10px}.stk-btns button{flex:1}
+.stk-empty{padding:12px 2px;font-size:14.5px;color:var(--ink2);word-break:keep-all}
+.stk-form>label,.stk-price>label{display:block;margin-top:12px;font-size:14px;font-weight:700}
+.stk-form input:not([type=checkbox]),.stk-form select{display:block;width:100%;height:48px;margin-top:5px;padding:0 12px;border:1px solid #b9c0c4;border-radius:10px;font-size:17px;background:#fff;color:var(--ink)}
+.stk-seen{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.stk-seen small{width:100%;font-size:13px;color:var(--ink2)}
+.stk-form fieldset{margin-top:14px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;min-width:0}.stk-form legend{font-size:14px;font-weight:700}
+.stk-shop{max-height:240px;overflow-y:auto;margin-top:6px}.stk-shop label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}.stk-shop label[hidden]{display:none}.stk-shop input{width:22px;height:22px;flex:none}.stk-shop small{color:var(--ink2)}
+#stockLogBox{margin-top:16px;font-size:14px}#stockLogBox summary{min-height:44px;line-height:44px;font-weight:700}#stockLogBox li{padding:7px 0;border-top:1px solid var(--line);list-style:none}
+body:has(#tabStock:not([hidden])) .top{position:static}      /* 휴대폰 자판이 올라와도 적는 칸이 메뉴에 가리지 않게 */

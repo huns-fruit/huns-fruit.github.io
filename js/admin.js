@@ -2571,12 +2571,15 @@ function openPush(){
 function setTab(t){
   if (t === "sns" && (ROLE !== "admin" || !window.SnsReport)) t = "orders";
   if (state.tab === "sns" && t !== "sns" && window.SnsReport) window.SnsReport.close();
+  if (t === "stock" && (ROLE !== "admin" || !window.StockAdmin)) t = "orders";
+  if (state.tab === "stock" && t !== "stock" && window.StockAdmin) window.StockAdmin.close();
   if (isStaff() && (t === "claims" || t === "security" || t === "push" || t === "members" || t === "wait")) t = "orders";
   if (t !== "claims" && state.tab === "claims") $("#claimList").textContent = "";
   state.tab = t;
   $$("#tabs button").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-tab") === t); });
   $("#tabOrders").hidden = t !== "orders";
   $("#tabSns").hidden = t !== "sns";
+  $("#tabStock").hidden = t !== "stock";
   $("#tabClaims").hidden = t !== "claims";
   $("#tabProducts").hidden = t !== "products";
   $("#tabSecurity").hidden = t !== "security";
@@ -2585,6 +2588,7 @@ function setTab(t){
   $("#tabWait").hidden = t !== "wait";
   if (t === "orders") renderOrders();
   else if (t === "sns") window.SnsReport.open();
+  else if (t === "stock") window.StockAdmin.open();
   else if (t === "claims"){ renderClaims(); pullClaims(true); }
   else if (t === "security") openSecurity();
   else if (t === "push") openPush();
@@ -2993,6 +2997,7 @@ function applyRole(){
   if (an) an.hidden = isStaff();
   var st = $("#secTabBtn"); if (st) st.hidden = isStaff();     /* 보안 로그는 사장님 계정만 */
   var src = $("#snsTabBtn"); if (src) src.hidden = ROLE !== "admin" || !window.SnsReport;
+  var stk = $("#stockTabBtn"); if (stk) stk.hidden = ROLE !== "admin" || !window.StockAdmin;
   if (ROLE === "admin") sbRpc("purchase_wait_status",{}).then(function(r){
     $("#waitTabBtn").hidden = ROLE !== "admin" || !r.enabled;
   }).catch(function(){});
