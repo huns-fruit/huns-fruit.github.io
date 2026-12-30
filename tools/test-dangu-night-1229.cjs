@@ -68,10 +68,10 @@ for(const items of catalogs) for(const mode of ["delivery","pickup"]){
     assert.equal((sec.innerHTML.match(/<article /g)||[]).length,night?22:0);
     assert.equal((sec.innerHTML.match(/class="dcard nrow nline"/g)||[]).length,night?7:0);
     for(const [id,base,deal] of plan){
-      const p=c.byId(id), want=(night && deal)||base;
+      const p=c.byId(id), shine=stamp>="30T10:10"&&id==="shine-normal-2kg-3-1206", want=shine?7900:(night && deal)||base;   /* 12/30 샤인머스켓 하루 행사 */
       assert.ok(c.matches(p),id);assert.ok(!c.isPickupOnly(p,0),id);
       assert.equal(c.priceOf(p,0),want,id+" "+mode+" "+stamp);
-      assert.equal(c.timedSaleOf(p)?.price,night?deal:undefined,id);
+      assert.equal(c.timedSaleOf(p)?.price,shine?7900:night?deal:undefined,id);
       assert.ok(c.crateHtml(p).includes("<strong>"+c.money(want)+"<i>원"),id);
       const inNight=night&&!!deal;
       assert.equal(sec.innerHTML.includes('data-id="'+id+'"'),inNight,id);
@@ -94,7 +94,7 @@ for(const items of catalogs) for(const mode of ["delivery","pickup"]){
       assert.ok(!c.danguNightDeal(id),id);
     }
     c.state.cart=plan.map(([pid])=>({pid,qty:1,oi:0}));
-    assert.equal(c.subtotal(),plan.reduce((s,[,base,deal])=>s+((night&&deal)||base),0));
+    assert.equal(c.subtotal(),plan.reduce((s,[,base,deal])=>s+((night&&deal)||base),0)-(stamp>="30T10:10"?4900:0));
     assert.ok(!c.pickupOnlyIssue());
     if(stamp.startsWith("29T20")) assert.match(c.blockReason(),/오후 9시/);
     if(night) assert.equal(c.blockReason(),"");

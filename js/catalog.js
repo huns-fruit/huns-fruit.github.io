@@ -1998,3 +1998,5 @@ var DANGU1229_DEALS = {
     setBase(id,DANGU1229_DEALS[id][2]);
   });
 })();
+// 12/30 하루만 (사장님 요청). 서버 가격표의 clearance 와 같은 시간·가격이고, 자정에 12,800원으로 돌아간다.
+CLEARANCE["shine-normal-2kg-3-1206"] = {from:"2026-12-30 10:10", to:"2026-12-31 00:00", price:7900, was:12800, deal:true, flag:"오늘만", badges:[["오늘만","hot"]]};
