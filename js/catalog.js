@@ -2046,7 +2046,7 @@ var DANGU1230_DEALS = {
   }
   pack("yuntaek-35","윤택한 딸기","3×5");
   pack("yuntaek-34","윤택한 딸기","3×4");
-  pack("trendy","트랜스포머 딸기");
+  pack("trendy","트렌디 파머 딸기");
   pack("kings","킹스베리");
   pack("isak-35","이삭 딸기","3×5");
   insert("tangerine-event-b-l-1221","tangerine-changyong-l-1230","행사용 감귤 창용",

@@ -65,6 +65,7 @@ BEGIN
       IF x.deal IS NULL OR x.base IS NULL OR x.deal<=0 OR x.deal>=x.base THEN RAISE EXCEPTION 'Invalid price %',pid; END IF;
       item:=item||jsonb_build_object('price',x.base,'clearance',
         jsonb_build_object('from',st,'to',en,'price',x.deal,'pickupOnly',false));
+      IF pid='shine-red-1221' THEN ov:=ov||jsonb_build_object('soldout',false,'stockRevision',rev); END IF;
       IF x.base IS DISTINCT FROM x.prev THEN
         ov:=ov||jsonb_build_object('price',x.base,'priceExplicit',true,'priceRevision',rev);
       END IF;
@@ -86,6 +87,7 @@ BEGIN
         expected:=CASE WHEN t<t2 THEN x.deal ELSE x.base END;
         IF retail_private.line_price(x.id,0,mode,ov,t) IS DISTINCT FROM expected
           OR (x.retire AND ov->>'soldout' IS DISTINCT FROM 'true')
+          OR (x.id='shine-red-1221' AND ov->>'soldout' IS DISTINCT FROM 'false')
           OR (x.prev IS NULL AND retail_private.line_price(x.id,0,mode,ov,t1-interval '1 second') IS NOT NULL)
           THEN RAISE EXCEPTION 'Price mismatch % % %',x.id,mode,t; END IF;
       END LOOP;
