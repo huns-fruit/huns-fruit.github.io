@@ -1318,6 +1318,7 @@ var DANGU1222_DEALS = {
 };
 function danguNightDeals(){
   var t = koreanStamp();
+  if (typeof DANGU1231_FROM !== "undefined" && t >= DANGU1231_FROM && t < DANGU1231_TO) return DANGU1231_DEALS;
   if (typeof DANGU1230_FROM !== "undefined" && t >= DANGU1230_FROM && t < DANGU1230_TO) return DANGU1230_DEALS;
   if (typeof DANGU1229_FROM !== "undefined" && t >= DANGU1229_FROM && t < DANGU1229_TO) return DANGU1229_DEALS;
   if (typeof DANGU1228_FROM !== "undefined" && t >= DANGU1228_FROM && t < DANGU1228_TO) return DANGU1228_DEALS;
@@ -1341,7 +1342,8 @@ function danguNightDeal(id){
       || (typeof DANGU1227_DEALS !== "undefined" && deals === DANGU1227_DEALS)
       || (typeof DANGU1228_DEALS !== "undefined" && deals === DANGU1228_DEALS)
       || (typeof DANGU1229_DEALS !== "undefined" && deals === DANGU1229_DEALS)
-      || (typeof DANGU1230_DEALS !== "undefined" && deals === DANGU1230_DEALS))) {
+      || (typeof DANGU1230_DEALS !== "undefined" && deals === DANGU1230_DEALS)
+      || (typeof DANGU1231_DEALS !== "undefined" && deals === DANGU1231_DEALS))) {
     var badge = row[1];
     if (row[3]) return {price:row[0],was:row[2],deal:true,pickupOnly:false,flag:badge,badges:[[badge,"hot"]]};
     var noWas = typeof DANGU1230_DEALS !== "undefined" && deals === DANGU1230_DEALS && DANGU1230_NO_WAS.indexOf(id) >= 0;
@@ -2064,4 +2066,46 @@ var DANGU1230_NO_WAS = ["strawberry-event-34-fresh-1227","strawberry-event-35-fr
       return previous.get ? previous.get.call(p) : previous.value;
     }});
   });
+})();
+
+// 단구점 12/31 저녁 (사장님 가격표). 21시~자정 특가 11개, 자정부터는 줄 그은 값으로 판다.
+var DANGU1231_FROM = "2026-12-31 21:00", DANGU1231_TO = "2027-01-01 00:00";
+var DANGU1231_DEALS = {
+  "strawberry-schi-23-1231":[20000,"특가",22800],
+  "hallabong-3kg-8-1209":[17800,"특가",22800],
+  "cheonhyehyang-3kg-10-1209":[22000,"특가",29800],
+  "tangerine-high-brix-m-1207":[20000,"특가",22800],
+  "tangerine-seogwipo-s":[15000,"특가",16800],
+  "tangerine-seogwipo-m-1231":[12000,"특가",13800],
+  "apple-home-15-1231":[8900,"특가",9900],
+  "gotgam-b-400g-1231":[7900,"특가",8500],
+  "gotgam-a-big-8-1231":[8900,"특가",9900],
+  "gotgam-a-small-20-1231":[8900,"특가",9900],
+  "bangeonsi-a-big-1231":[8500,"특가",9900]
+};
+(function(){
+  // 규격이 바뀐 상품은 새 번호로 판다. 이전 장바구니의 2번·3번·사과 10개를 다른 규격으로 바꾸지 않는다.
+  ["strawberry-schi-2-1230","strawberry-schi-3-1230","apple-home-15-1228"].forEach(function(id){
+    Object.assign(byId(id),{availTo:DANGU1231_FROM,hideInAdminAfterExpiry:true});
+  });
+  function insert(anchor, item){
+    item.retailAvailableFrom = DANGU1231_FROM;
+    item.origin = item.origin || "국내산";
+    if (DANGU1231_DEALS[item.id]) item.price = DANGU1231_DEALS[item.id][2];
+    PRODUCTS.splice(PRODUCTS.indexOf(byId(anchor)),0,P(item));
+  }
+  insert("strawberry-schi-45-1223",{id:"strawberry-schi-23-1231",name:"스치딸기 2~3번",unit:"1kg",stockUnit:"박스",
+    img:"schiExample1226",cats:["fruit"],tags:["딸기","스치","2번","3번"],badges:[["사진 예시",""]]});
+  insert("tangerine-seogwipo-m",{id:"tangerine-seogwipo-m-1231",name:"서귀포 감귤 B급",unit:"5kg · M",stockUnit:"박스",
+    origin:"제주 서귀포",img:"tangerine",cats:["fruit"],tags:["감귤","귤","B급"]});
+  insert("apple-home-15-1228",{id:"apple-home-15-1231",name:"경산사과 [가정용]",unit:"15개",stockUnit:"봉",
+    origin:"국내산(경북 경산)",img:"gyeongsanFuji",cats:["fruit"],tags:["경산","부사","사과","가정용"]});
+  // 곶감·반건시는 매장 사진을 받기 전이라 사진 없이 올린다.
+  [["gotgam-b-400g-1231","곶감 [B급]","400g"],["gotgam-a-big-8-1231","곶감 A급 [알큰]","8알"],
+   ["gotgam-a-small-20-1231","곶감 A급 [작은 알]","20알"],["bangeonsi-a-big-1231","반건시 A급 [알큰]","1팩"]].forEach(function(x){
+    insert("apple-home-15-1228",{id:x[0],name:x[1],unit:x[2],stockUnit:"팩",cats:["fruit"],tags:["곶감","반건시","감"]});
+  });
+  insert("hobak-goguma-10kg-1229",{id:"hobak-goguma-10kg-1231",name:"호박고구마",unit:"10kg",stockUnit:"박스",price:28800,
+    img:"hobakGoguma1229",cats:["veg"],tags:["호박고구마","고구마"],badges:[["사진 예시",""]]});
+  byId("tomato-lee-5kg-1204").price = 20000;
 })();

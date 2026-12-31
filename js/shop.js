@@ -1293,7 +1293,7 @@ var CORNERS = [
   {key:"box", label:"대용량 박스", rows:true, last:true, test:function(p){ return p.cats.indexOf("cafe-box") > -1; }},
   {key:"egg", label:"계란", rows:true, late:true, test:function(p){ return isEggProduct(p); }},
   {key:"citrus", label:"귤·한라봉", test:function(p){ return isFruit(p) && /귤|한라봉|천혜향|레드향|황금향/.test(p.name); }},
-  {key:"apple", label:"사과·배", test:function(p){ return isFruit(p) && /사과|시나노골드|배$|감$/.test(p.name); }},
+  {key:"apple", label:"사과·배", test:function(p){ return isFruit(p) && /사과|시나노골드|배$|감$|곶감|반건시/.test(p.name); }},
   {key:"grape", label:"포도·베리", test:function(p){ return isFruit(p) && /샤인|포도|캠벨|블루베리|체리/.test(p.name); }},
   {key:"world", label:"키위·수입과일", test:function(p){ return isFruit(p); }},
   {key:"tofu", label:"두부·콩나물", rows:true, test:function(p){ return /두부|콩나물|숙주|곱슬이|묵$/.test(p.name); }},
@@ -1532,13 +1532,15 @@ function nightEventProducts(){
       || typeof DANGU1227_DEALS !== "undefined" && deals === DANGU1227_DEALS
       || typeof DANGU1228_DEALS !== "undefined" && deals === DANGU1228_DEALS
       || typeof DANGU1229_DEALS !== "undefined" && deals === DANGU1229_DEALS
-      || typeof DANGU1230_DEALS !== "undefined" && deals === DANGU1230_DEALS)) return [];
+      || typeof DANGU1230_DEALS !== "undefined" && deals === DANGU1230_DEALS
+      || typeof DANGU1231_DEALS !== "undefined" && deals === DANGU1231_DEALS)) return [];
   return dealProducts().filter(function(p){ return deals[p.id]; });
 }
 var NIGHT_HERO = "strawberry-schi-3-1223";   /* 매장에서 찍은 실제 사진이 있는 상품을 크게 */
 function nightPhoto(p){
   if (IMG[p.img]) return thumb(p);
   if (p.id === "cheonhyehyang-3kg-10-1209") return '<span aria-hidden="true" style="display:grid;place-items:center;height:100%;background:#fff5dc;font-size:3rem">🍊</span>';
+  if (/곶감|반건시/.test(p.name)) return '<span aria-hidden="true" style="display:grid;place-items:center;height:100%;background:#fff5dc;color:#8a4b12;font-weight:700">' + (/반건시/.test(p.name) ? "반건시" : "곶감") + '</span>';
   var key = isStrawberryProduct(p) ? "strawberry" : /감귤|귤/.test(p.name) ? "tangerine" : "";
   return key ? '<img src="' + IMG[key] + '" alt="" loading="lazy" decoding="async">' : "";
 }
@@ -1562,9 +1564,10 @@ function renderNight(){
   var deals = danguNightDeals();
   var examplePhotos = typeof DANGU1228_DEALS !== "undefined" && deals === DANGU1228_DEALS
     || typeof DANGU1229_DEALS !== "undefined" && deals === DANGU1229_DEALS
-    || typeof DANGU1230_DEALS !== "undefined" && deals === DANGU1230_DEALS;
+    || typeof DANGU1230_DEALS !== "undefined" && deals === DANGU1230_DEALS
+    || typeof DANGU1231_DEALS !== "undefined" && deals === DANGU1231_DEALS;
   var tonight = examplePhotos || typeof DANGU1227_DEALS !== "undefined" && deals === DANGU1227_DEALS;
-  var hero = list.filter(function(p){ return p.id === (tonight ? "strawberry-schi-45-1223" : NIGHT_HERO); });
+  var hero = list.filter(function(p){ return p.id === (typeof DANGU1231_DEALS !== "undefined" && deals === DANGU1231_DEALS ? "strawberry-schi-23-1231" : tonight ? "strawberry-schi-45-1223" : NIGHT_HERO); });
   var citrus = list.filter(nightIsCitrus);
   var rest = list.filter(function(p){ return hero.indexOf(p) < 0 && citrus.indexOf(p) < 0; });
   function rows(items, kind){ return items.map(function(p){ return nightRowHtml(p, kind); }).join(""); }

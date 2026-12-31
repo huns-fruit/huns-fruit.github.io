@@ -61,7 +61,7 @@ if(process.argv[2])catalogs.push(JSON.parse(fs.readFileSync(process.argv[2],"utf
 for (const items of catalogs) for(const mode of ["delivery","pickup"]){
   c.state.mode=mode;c.state.catalog=items;
   for(const [stamp,night] of [["30T21:00:00",true],["30T23:59:59",true],["31T00:00:00",false],
-    ["31T10:00:00",false],["31T21:00:00",false]]){
+    ["31T10:00:00",false]]){
     time=Date.parse("2026-12-"+stamp+"+09:00");c.state.cart=[];
     assert.ok(!c.orderPaused());c.renderNight();
     assert.equal(sec.hidden,!night,stamp);
