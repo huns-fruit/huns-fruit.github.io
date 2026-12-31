@@ -2119,3 +2119,13 @@ var DANGU1231_DEALS = {
     img:"hobakGoguma1229",cats:["veg"],tags:["호박고구마","고구마"],badges:[["사진 예시",""]]});
   byId("tomato-lee-5kg-1204").price = 20000;
 })();
+
+// 단구점 곶감 A급 작은 알: 지난 주문·이전 장바구니의 20알을 15알로 바꾸지 않는다.
+(function(){
+  var before = byId("gotgam-a-small-20-1231"), start = "2027-01-01 07:45";
+  var after = P(Object.assign({}, before, {
+    id:"gotgam-a-small-15-0101", unit:"15알", price:7900, retailAvailableFrom:start
+  }));
+  Object.assign(before, {availTo:start, hideInAdminAfterExpiry:true});
+  PRODUCTS.splice(PRODUCTS.indexOf(before),0,after);
+})();

@@ -27,7 +27,7 @@ for(const r of rows)items[r.id]={...items[r.id],...(r.base?{price:r.base,priceEx
 c.state.filter="all";c.state.q="";c.state.catalog=items;
 assert.ok(c.orderPaused());assert.equal(c.danguNightDeals(),null);
 for(const r of rows)if(!r.prev)assert.ok(!c.matches(c.byId(r.id)),r.id+" 21시 전 숨김");
-for(const mode of ["delivery","pickup"])for(const [stamp,night] of [["2026-12-31T21:00:00",1],["2026-12-31T23:59:59",1],["2027-01-01T00:00:00",0],["2027-01-01T10:00:00",0]]){
+for(const mode of ["delivery","pickup"])for(const [stamp,night] of [["2026-12-31T21:00:00",1],["2026-12-31T23:59:59",1],["2027-01-01T00:00:00",0],["2027-01-01T07:44:59",0],["2027-01-01T10:00:00",0]]){
   time=Date.parse(stamp+"+09:00");c.state.mode=mode;c.state.cart=[];assert.ok(!c.orderPaused());c.renderNight();
   assert.equal(sec.hidden,!night,stamp);
   assert.equal((sec.innerHTML.match(/<article /g)||[]).length,night?11:0,stamp);
@@ -35,6 +35,10 @@ for(const mode of ["delivery","pickup"])for(const [stamp,night] of [["2026-12-31
   for(const r of sale){
     const p=c.byId(r.id),want=night&&r.deal?r.deal:r.base,line={pid:r.id,qty:1,oi:0};
     assert.deepEqual([p.name,p.unit,p.origin],shown[r.id]);
+    // 1월 1일 규격 전환 뒤에는 이전 20알 제품이 다시 나타나면 안 된다.
+    if (r.id==="gotgam-a-small-20-1231" && stamp>="2027-01-01T07:45:00") {
+      assert.ok(!c.matches(p)&&!corners[r.id]);c.state.cart=[line];assert.ok(c.cartStockIssue());continue;
+    }
     assert.equal(c.priceOf(p,0),want,r.id+stamp+mode);assert.ok(c.matches(p)&&corners[r.id],r.id);
     if(/gotgam|bangeonsi/.test(r.id))assert.equal(corners[r.id],"apple");
     assert.ok(c.crateHtml(p).includes("<strong>"+c.money(want)+"<i>원"),r.id);
