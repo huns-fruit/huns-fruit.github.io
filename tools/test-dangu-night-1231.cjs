@@ -35,8 +35,8 @@ for(const mode of ["delivery","pickup"])for(const [stamp,night] of [["2026-12-31
   for(const r of sale){
     const p=c.byId(r.id),want=night&&r.deal?r.deal:r.base,line={pid:r.id,qty:1,oi:0};
     assert.deepEqual([p.name,p.unit,p.origin],shown[r.id]);
-    // 1월 1일 규격 전환 뒤에는 이전 20알 제품이 다시 나타나면 안 된다.
-    if (r.id==="gotgam-a-small-20-1231" && stamp>="2027-01-01T07:45:00") {
+    // 1월 1일 규격 전환 뒤에는 이전 20알·8알 제품이 다시 나타나면 안 된다.
+    if ((r.id==="gotgam-a-small-20-1231" && stamp>="2027-01-01T07:45:00") || (r.id==="gotgam-a-big-8-1231" && stamp>="2027-01-01T07:50:00")) {
       assert.ok(!c.matches(p)&&!corners[r.id]);c.state.cart=[line];assert.ok(c.cartStockIssue());continue;
     }
     assert.equal(c.priceOf(p,0),want,r.id+stamp+mode);assert.ok(c.matches(p)&&corners[r.id],r.id);

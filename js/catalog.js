@@ -2120,12 +2120,14 @@ var DANGU1231_DEALS = {
   byId("tomato-lee-5kg-1204").price = 20000;
 })();
 
-// 단구점 곶감 A급 작은 알: 지난 주문·이전 장바구니의 20알을 15알로 바꾸지 않는다.
+// 단구점 A급 곶감: 접수된 주문과 옛 장바구니의 구성·가격을 새 규격으로 바꾸지 않는다.
 (function(){
-  var before = byId("gotgam-a-small-20-1231"), start = "2027-01-01 07:45";
-  var after = P(Object.assign({}, before, {
-    id:"gotgam-a-small-15-0101", unit:"15알", price:7900, retailAvailableFrom:start
-  }));
-  Object.assign(before, {availTo:start, hideInAdminAfterExpiry:true});
-  PRODUCTS.splice(PRODUCTS.indexOf(before),0,after);
+  function replacePack(oldId, id, unit, price, start){
+    var before = byId(oldId);
+    var after = P(Object.assign({}, before, {id:id, unit:unit, price:price, retailAvailableFrom:start}));
+    Object.assign(before, {availTo:start, hideInAdminAfterExpiry:true});
+    PRODUCTS.splice(PRODUCTS.indexOf(before),0,after);
+  }
+  replacePack("gotgam-a-small-20-1231","gotgam-a-small-15-0101","15알",7900,"2027-01-01 07:45");
+  replacePack("gotgam-a-big-8-1231","gotgam-a-big-11-0101","11알",12800,"2027-01-01 07:50");
 })();
