@@ -1293,7 +1293,7 @@ var CORNERS = [
   {key:"box", label:"대용량 박스", rows:true, last:true, test:function(p){ return p.cats.indexOf("cafe-box") > -1; }},
   {key:"egg", label:"계란", rows:true, late:true, test:function(p){ return isEggProduct(p); }},
   {key:"citrus", label:"귤·한라봉", test:function(p){ return isFruit(p) && /귤|한라봉|천혜향|레드향|황금향/.test(p.name); }},
-  {key:"apple", label:"사과·배", test:function(p){ return isFruit(p) && /사과|시나노골드|배$|감$|곶감|반건시/.test(p.name); }},
+  {key:"apple", label:"사과·배", test:function(p){ return isFruit(p) && /사과|시나노골드|배$|감$|곶감|반건시|건대추/.test(p.name); }},
   {key:"grape", label:"포도·베리", test:function(p){ return isFruit(p) && /샤인|포도|캠벨|블루베리|체리/.test(p.name); }},
   {key:"world", label:"키위·수입과일", test:function(p){ return isFruit(p); }},
   {key:"tofu", label:"두부·콩나물", rows:true, test:function(p){ return /두부|콩나물|숙주|곱슬이|묵$/.test(p.name); }},

@@ -2100,11 +2100,21 @@ var DANGU1231_DEALS = {
     origin:"제주 서귀포",img:"tangerine",cats:["fruit"],tags:["감귤","귤","B급"]});
   insert("apple-home-15-1228",{id:"apple-home-15-1231",name:"경산사과 [가정용]",unit:"15개",stockUnit:"봉",
     origin:"국내산(경북 경산)",img:"gyeongsanFuji",cats:["fruit"],tags:["경산","부사","사과","가정용"]});
-  // 곶감·반건시는 매장 사진을 받기 전이라 사진 없이 올린다.
+  // 곶감은 규격별 실사진. 반건시는 별도 상품이라 사진을 함께 쓰지 않는다.
+  IMG.gotgamB1231 = "assets/img/gotgam-b-400-1231.jpg";
+  IMG.gotgamBig1231 = "assets/img/gotgam-big-8-1231.jpg";
+  IMG.gotgamSmall1231 = "assets/img/gotgam-small-20-1231.jpg";
+  var photos = {"gotgam-b-400g-1231":"gotgamB1231","gotgam-a-big-8-1231":"gotgamBig1231","gotgam-a-small-20-1231":"gotgamSmall1231"};
   [["gotgam-b-400g-1231","곶감 [B급]","400g"],["gotgam-a-big-8-1231","곶감 A급 [알큰]","8알"],
    ["gotgam-a-small-20-1231","곶감 A급 [작은 알]","20알"],["bangeonsi-a-big-1231","반건시 A급 [알큰]","1팩"]].forEach(function(x){
-    insert("apple-home-15-1228",{id:x[0],name:x[1],unit:x[2],stockUnit:"팩",cats:["fruit"],tags:["곶감","반건시","감"]});
+    insert("apple-home-15-1228",{id:x[0],name:x[1],unit:x[2],img:photos[x[0]],stockUnit:"팩",cats:["fruit"],tags:["곶감","반건시","감"]});
   });
+  IMG.jujubeB1231 = "assets/img/jujube-b-1kg-1231.jpg";
+  IMG.jujubeA1231 = "assets/img/jujube-a-1kg-1231.jpg";
+  insert("apple-home-15-1228",{id:"jujube-b-1kg-1231",name:"건대추 B급",unit:"1kg",stockUnit:"봉",price:3500,img:"jujubeB1231",
+    cats:["fruit"],tags:["건대추","대추","말린대추","B급"]});
+  insert("apple-home-15-1228",{id:"jujube-a-1kg-1231",name:"건대추 A급",unit:"1kg",stockUnit:"봉",price:7900,img:"jujubeA1231",
+    cats:["fruit"],tags:["건대추","대추","말린대추","A급"]});
   insert("hobak-goguma-10kg-1229",{id:"hobak-goguma-10kg-1231",name:"호박고구마",unit:"10kg",stockUnit:"박스",price:28800,
     img:"hobakGoguma1229",cats:["veg"],tags:["호박고구마","고구마"],badges:[["사진 예시",""]]});
   byId("tomato-lee-5kg-1204").price = 20000;
