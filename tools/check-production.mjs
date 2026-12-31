@@ -36,11 +36,19 @@ function hash(buf, file){
   return crypto.createHash("sha256").update(buf).digest("hex");
 }
 
+/* _headers 는 내용 대신, 적어 둔 보안 헤더가 실제로 나오는지 본다 */
+async function checkHeaders(bad){
+  const [home, admin] = await Promise.all(["/", "/admin"].map(u => fetch(ORIGIN + u, { cache: "no-store" })));
+  if (!/frame-ancestors/.test(home.headers.get("content-security-policy") || "")) bad.push("_headers: 첫 화면에 보안 헤더가 없음");
+  if (admin.headers.get("x-frame-options") !== "DENY") bad.push("_headers: 사장님 화면에 보안 헤더가 없음");
+}
+
 async function main(){
   const files = deployFiles();
   const home = Buffer.from(await (await fetch(ORIGIN + "/", { cache: "no-store" })).arrayBuffer()).toString("utf8").replace(/\r/g, "");
   const bad = [];
   await Promise.all(files.map(async f => {
+    if (f === "_headers") return checkHeaders(bad);          /* 설정 파일이라 주소로 열리지 않는다 */
     const url = ORIGIN + (f === "index.html" ? "/" : "/" + f.replace(/\.html$/, ""));
     const r = await fetch(url, { cache: "no-store" });
     const buf = Buffer.from(await r.arrayBuffer());

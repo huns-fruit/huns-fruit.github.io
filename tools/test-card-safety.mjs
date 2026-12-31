@@ -13,13 +13,13 @@ async function server({ confirm = [200, { method: '카드' }], cancel = [200, {}
   const r = await handler({ method: 'POST', json: async () => ({ paymentKey: 'pk', orderId: NO, amount: 30000, order }) });
   return { ...await r.json(), log };
 }
-const shop = fs.readFileSync('js/shop.js', 'utf8').replace(/\r\n/g, '\n'), i = shop.indexOf('async function tossReturn(){'), fn = shop.slice(i, shop.indexOf('\n}\n', i) + 2);
-async function screen(reply, statusRows = []) {
+const shop = fs.readFileSync('js/shop.js', 'utf8').replace(/\r\n/g, '\n'), i = shop.indexOf('async function tossReturn(){'), helpers = shop.slice(shop.indexOf('var TOSS_CHECK_KEY'), shop.indexOf('function tossInitWidgets(){')), fn = helpers + shop.slice(i, shop.indexOf('\n}\n', i) + 2);
+async function screen(reply, statusRows = [], { search = `?payment=success&amount=30000&orderId=${NO}&paymentKey=pk`, session = {} } = {}) {
   let text = '', done = false, polls = 0;
-  const box = { URLSearchParams, Number, Date, JSON, location: { search: `?payment=success&amount=30000&orderId=${NO}&paymentKey=pk`, pathname: '/', hash: '' }, history: { replaceState() {} }, state: { orders: [] },
+  const box = { sessionStorage: { getItem: k => session[k] ?? null, setItem: (k, v) => { session[k] = v; }, removeItem: k => { delete session[k]; } }, URLSearchParams, Number, Date, JSON, location: { search, pathname: '/', hash: '' }, history: { replaceState() {} }, state: { orders: [] },
     tossPendingTake: () => ({ ...order }), tossPendingDrop() {}, tossDoneHead: (a, b, c, d) => { text = [b, c, d].join(' ').replace(/<[^>]*>/g, ' ') + (/data-tossgo="cart"/.test(d + '') ? '[장바구니]' : ''); }, esc: String, money: String, TOSS_GO_BTNS: '<button data-tossgo="cart">', TOSS_CONFIRM_URL: 'x',
     setTimeout: f => setTimeout(f, 0), sbRpc: async () => { polls++; if (statusRows === 'err') throw new Error('net'); return statusRows; }, fetch: async () => { if (!reply) throw new Error('net'); return { json: async () => reply }; }, rememberMyOrder() {}, saveOrders() {}, saveRecent() {}, decStock() {}, showDone: () => { done = true; } };
-  vm.createContext(box); await vm.runInContext(fn + ';tossReturn()', box); return { text, done, polls };
+  vm.createContext(box); await vm.runInContext(fn + ';tossReturn()', box); return { text, done, polls, session, orders: box.state.orders };
 }
 const warn = r => { assert.match(r.text, /다시 결제하지 마세요/); assert.doesNotMatch(r.text, /청구는 없|장바구니/); };
 order.member = true; let r = await server({}); assert.deepEqual([r.ok, r.log.fn], [true, 'place_member_card_order']); delete order.member;
@@ -32,4 +32,11 @@ r = await server({ place: { error: { message: 'x' } }, saved: 'pk' }); assert.de
 r = await server({ place: { error: { message: 'x' } }, saved: 'other' }); assert.deepEqual([r.ok, r.log.cancel], [false, 1]);
 warn(await screen(null)); warn(await screen(null, 'err')); warn(await screen({ message: 'gateway' }));
 r = await screen(null, [{ id: NO }]); assert.deepEqual([r.done, r.polls], [true, 1]);
+/* 승인 확인 중 새로고침 — 승인을 다시 부르지 않고 읽기만 해서 이어 간다 */
+const checking = age => ({ search: '', session: { hoonie_toss_checking_v1: JSON.stringify({ ord: order, amount: 30000, at: Date.now() - age }) } });
+r = await screen({ ok: false }, [{ id: NO }], checking(5000)); assert.deepEqual([r.done, r.polls, r.orders.length, Object.keys(r.session).length], [true, 1, 1, 0]);
+r = await screen({ ok: true }, [], checking(5000)); warn(r); assert.deepEqual([r.done, r.polls, Object.keys(r.session).length], [false, 10, 0]);
+r = await screen(null, [{ id: NO }], checking(11 * 60000)); assert.deepEqual([r.done, r.polls, r.text], [false, 0, '']);
+r = await screen({ ok: true }, [], { search: '' }); assert.deepEqual([r.done, r.polls, r.text], [false, 0, '']);
+r = await screen({ ok: true }); assert.deepEqual([r.done, Object.keys(r.session).length], [true, 0]);
 console.log('카드 결제 안전 시험 통과');

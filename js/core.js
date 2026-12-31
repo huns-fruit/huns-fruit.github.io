@@ -190,7 +190,7 @@ var toastTimer = null;
 function $(sel, root){ return (root || document).querySelector(sel); }
 function $$(sel, root){ return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
 function money(n){ return Number(n).toLocaleString("ko-KR"); }
-function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
 function byId(id){ for (var i=0;i<PRODUCTS.length;i++){ if (PRODUCTS[i].id===id) return PRODUCTS[i]; } return null; }
 function thumb(p){
   if (!IMG[p.img]) return "";
@@ -237,6 +237,10 @@ function normStatus(st, mode){
   return st || "received";
 }
 function oStatus(o){ return normStatus(o && o.status, o && o.mode); }
+/* 끝난 주문(완료·취소)의 공동현관 비밀번호는 이 기기에도 남기지 않는다 (서버는 12/24부터 지운다) */
+function dropFinishedGates(list){
+  (list || []).forEach(function(o){ if (o && o.gate && !isLiveStatus(oStatus(o))){ delete o.gate; o.gateCleared = true; } });
+}
 function isLiveStatus(st){ return LIVE_STATUS.indexOf(st) > -1; }
 function coreStatusLabel(o, forAdmin){
   var st = oStatus(o), pick = o.mode === "pickup";

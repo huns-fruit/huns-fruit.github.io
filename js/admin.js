@@ -1019,6 +1019,7 @@ function readOrders(){
 }
 function writeOrders(list){
   (list || []).forEach(function(o){ if (o) o.status = oStatus(o); });
+  dropFinishedGates(list);
   try { localStorage.setItem(ORDERS_KEY, JSON.stringify(list)); } catch(e){}
   state.orders = list;
 }
@@ -1181,6 +1182,14 @@ function regularBadgeHtml(o){
 }
 /* 없앤 도매몰 권하기 기능이 이 기기에 남긴 기록(손님 전화번호)을 지운다 (2026-12-25) */
 try { localStorage.removeItem("hoonie_b2b_invite_sent_v1"); } catch(e){}
+/* 내용이 이상한 주문 하나 때문에 주문 목록 전체가 멈추지 않게 한다 */
+function safeOrderCardHtml(o){
+  try { return orderCardHtml(o); }
+  catch(e){
+    return '<article class="ocard" data-no="' + esc(o && o.no) + '"><div class="ohead"><b class="ono">' + esc(o && o.no) + '</b></div>'
+      + '<div class="orows"><div class="orow"><span>⚠️ 확인 필요</span><b>이 주문은 내용을 읽지 못했어요. 처리하지 말고 확인해 주세요. 다른 주문은 그대로 처리하시면 돼요.</b></div></div></article>';
+  }
+}
 function orderCardHtml(o){
   var st = oStatus(o);
   var h = '<article class="ocard st-' + st + (alarm.pending[o.no] ? ' isnew' : '') + '" data-no="' + esc(o.no) + '" data-order-id="' + esc(o.no) + '">';
@@ -1200,9 +1209,9 @@ function orderCardHtml(o){
   h += '<div class="oitems">';
   (o.items || []).forEach(function(it){
     var unit = esc(it.unit || '');
-    var optTxt = it.opt ? (it.unit && it.opt.indexOf(it.unit) > -1 ? ' · ' + esc(it.opt) : ' ' + unit + ' · ' + esc(it.opt)) : (unit ? ' ' + unit : '');
+    var optTxt = it.opt ? (it.unit && String(it.opt).indexOf(it.unit) > -1 ? ' · ' + esc(it.opt) : ' ' + unit + ' · ' + esc(it.opt)) : (unit ? ' ' + unit : '');
     h += '<div class="oit"><span class="n"><b>' + esc(it.name) + '</b>'
-      + optTxt + ' × ' + it.qty
+      + optTxt + ' × ' + esc(it.qty)
       + (it.pickupDeal ? ' <em class="pkt">🏪 포장가' + (it.deliveryPrice ? ' (배달 ' + money(it.deliveryPrice) + '원)' : '') + '</em>' : '') + '</span>'
       + '<span class="p">' + money(it.sum) + '원</span></div>';
   });
@@ -1214,7 +1223,7 @@ function orderCardHtml(o){
       + (o.pg.approvedAt ? ' · ' + esc(String(o.pg.approvedAt).slice(0, 16).replace('T', ' ')) : '')
       + (Number(o.pg.installment) > 0 ? ' · 할부 ' + money(o.pg.installment) + '개월' : '')
       + '</span>'
-      + (o.pg.receiptUrl ? '<a class="pgrcpt" href="' + esc(o.pg.receiptUrl) + '" target="_blank" rel="noopener">영수증</a>' : '')
+      + (/^https:\/\//i.test(o.pg.receiptUrl || '') ? '<a class="pgrcpt" href="' + esc(o.pg.receiptUrl) + '" target="_blank" rel="noopener">영수증</a>' : '')
       + '</div>';
   }
   if (ROLE === "admin" && window.SnsReport) h += '<div class="sns-entry">유입 · ' + esc(window.SnsReport.label(o.snsSource)) + '</div>';
@@ -1396,7 +1405,7 @@ function renderOrders(){
       + '</div>';
     return;
   }
-  box.innerHTML = list.map(orderCardHtml).join("");
+  box.innerHTML = list.map(safeOrderCardHtml).join("");
 }
 
 /* ── 영수증 인쇄 ───────────────────────────────────────────
@@ -2293,8 +2302,8 @@ function renderSecSettings(){
     + num("ssIMax", s.ip_max, 1, 1000, ["같은 IP 최대 주문", "회"])
     + num("ssIWin", s.ip_window_min, 1, 1440, ["… 기준 시간", "분"])
     + '<label class="secset"><span>같은 IP 초과 시</span><select id="ssIMode">'
-    +   '<option value="log"' + (s.ip_mode === "log" ? ' selected' : '') + '>기록·의심 표시만 (추천)</option>'
-    +   '<option value="block"' + (s.ip_mode === "block" ? ' selected' : '') + '>차단</option>'
+    +   '<option value="log"' + (s.ip_mode === "log" ? ' selected' : '') + '>기록·의심 표시만</option>'
+    +   '<option value="block"' + (s.ip_mode === "block" ? ' selected' : '') + '>차단 (추천 · 30회 이상)</option>'
     +   '<option value="off"' + (s.ip_mode === "off" ? ' selected' : '') + '>보지 않음</option></select></label>'
     + num("ssDup", s.dup_window_min, 0, 1440, ["같은 내용 주문 중복 막기", "분 (0=끔)"])
     + '<label class="secset"><span>금액·가격·재고 이상</span><select id="ssPMode">'
@@ -2458,7 +2467,7 @@ function pushConfirm(opts){
     + '<div class="pcsum"><div><span>받는 사람</span><b>' + esc(who) + '</b></div>'
     + '<div><span>보내는 시간</span><b>' + esc(opts.when ? opts.whenText : "지금 바로") + '</b></div>'
     + '<div><span>누르면 열 화면</span><b>' + esc(opts.url) + '</b></div></div>'
-    + '<div class="ppreview"><img src="assets/icons/icon-192.png?v=20261202-icon1" alt=""><div><b>' + esc(opts.titleView) + '</b><span>' + esc(opts.body) + '</span><em>huns-fruit.github.io</em></div></div>'
+    + '<div class="ppreview"><img src="assets/icons/icon-192.png?v=20261228-icon2" alt=""><div><b>' + esc(opts.titleView) + '</b><span>' + esc(opts.body) + '</span><em>wonjuhunine.com</em></div></div>'
     + (opts.target === "all" && !opts.when ? '<p class="cxp">보낸 알림은 <b>되돌릴 수 없어요.</b> 내용을 한 번 더 확인해 주세요.</p>' : '')
     + '<div class="pcbtns"><button type="button" class="cxno" id="pcNo">그만두기</button><button type="button" class="go" id="pcYes">' + (opts.when ? "예약하기" : "보내기") + '</button></div></div>';
   box.hidden = false;

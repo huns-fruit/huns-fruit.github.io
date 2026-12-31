@@ -598,7 +598,7 @@ body.pausing{overflow:hidden}
 .hd-name{margin:0;flex:1 1 auto;min-width:0;white-space:nowrap;font:400 clamp(21px,6.5vw,27px)/1.1 "Do Hyeon","Pretendard Variable",Pretendard,sans-serif}
 .hd-name span{display:block;margin-top:4px;font:600 14px/1.2 "Pretendard Variable",Pretendard,sans-serif;letter-spacing:-.3px}
 #viewShop .hq-entry,#viewShop .hd-call{background:var(--hd-btn);color:var(--hd-btn-on);border:0;font-size:14px;padding:0 11px}
-#viewShop .hd-search input{background:var(--field)}
+#viewShop .hd-search input{background:var(--field);color:#1B1F1D}
 #viewShop .hd-search input:focus{box-shadow:0 0 0 3px var(--main-d) inset}
 #viewShop .mode-tabs{border:0;padding:0 16px;gap:6px;background:var(--hd)}
 #viewShop .mode-tabs button{height:auto;display:block;padding:10px 14px;border-radius:var(--tab-r);text-align:left;background:var(--tab);color:var(--tab-on);font-size:18px;line-height:1.3}

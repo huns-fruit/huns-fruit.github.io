@@ -1,0 +1,25 @@
+# Cloudflare Pages 응답 헤더. 결제창(토스)이 깨질 수 있어 스크립트·연결 주소는 제한하지 않는다.
+/*
+  Content-Security-Policy: frame-ancestors 'self' https://*.tosspayments.com https://*.toss.im; object-src 'none'; base-uri 'self'
+  Strict-Transport-Security: max-age=15552000
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+/admin
+  X-Frame-Options: DENY
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+
+/parcel-admin
+  X-Frame-Options: DENY
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+
+/shop-admin
+  X-Robots-Tag: noindex, nofollow
+
+/claim-account
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+
+https://wonjuhunine-maintenance.pages.dev/*
+  X-Robots-Tag: noindex

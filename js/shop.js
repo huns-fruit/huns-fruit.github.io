@@ -143,8 +143,16 @@ async function pullClaimStatus(){
   } finally { claimStatusBusy=false; }
 }
 
+/* 구경하는 화면은 15초, 장바구니·주문서·주문 확인 화면은 5초마다 맞춘다 (서버 전송량 절약).
+   주문 직전에는 이 주기와 상관없이 가격·재고를 다시 확인한다. */
+var SHOP_VIEW_POLL_MS = 14000, syncPulledAt = 0;
+function syncTick(){
+  if (state.view === "shop" && Date.now() - syncPulledAt < SHOP_VIEW_POLL_MS) return;
+  syncPullAll();
+}
 function syncPullAll(){
   if (!sbOn() || document.hidden) return;
+  syncPulledAt = Date.now();
   pullCatalog();
   pullOrderStatus();
   pullClaimStatus();
@@ -153,7 +161,7 @@ function syncStart(){
   if (!sbOn()) return;
   syncPullAll();
   clearInterval(sbTimer);
-  sbTimer = setInterval(syncPullAll, SB_POLL_MS);
+  sbTimer = setInterval(syncTick, SB_POLL_MS);
   document.addEventListener("visibilitychange", syncPullAll);
   window.addEventListener("online", syncPullAll);
 }
@@ -725,6 +733,7 @@ function saveOrders(){
     var mine = {};
     state.orders.forEach(function(o){ if (o && o.no) mine[o.no] = 1; });
     var others = all.filter(function(o){ return o && o.no && !mine[o.no]; });
+    dropFinishedGates(state.orders);
     localStorage.setItem(ORDERS_KEY, JSON.stringify(state.orders.concat(others)));
   } catch(e){}
 }
@@ -799,6 +808,58 @@ function tossPendingTake(orderId){
 function tossPendingDrop(){
   try { localStorage.removeItem(TOSS_PENDING_KEY); } catch(e){}
 }
+/* 카드 승인을 확인하는 동안 새로고침해도 안내가 사라지지 않게 이 탭에만 잠깐 적어 둔다.
+   다시 열리면 승인을 또 부르지 않고 주문이 접수됐는지 읽기만 한다. */
+var TOSS_CHECK_KEY = "hoonie_toss_checking_v1", TOSS_CHECK_MAX_AGE = 10 * 60 * 1000;
+function tossCheckSave(ord, amount){
+  try { sessionStorage.setItem(TOSS_CHECK_KEY, JSON.stringify({ ord: ord, amount: amount, at: Date.now() })); } catch(e){}
+}
+function tossCheckDrop(){
+  try { sessionStorage.removeItem(TOSS_CHECK_KEY); } catch(e){}
+}
+async function tossResume(){
+  var d = null;
+  try { d = JSON.parse(sessionStorage.getItem(TOSS_CHECK_KEY) || "null"); } catch(e){}
+  if (!d || !d.ord || !d.ord.no) return false;
+  if (!(Date.now() - Number(d.at) < TOSS_CHECK_MAX_AGE)){ tossCheckDrop(); return false; }
+  tossDoneHead("⏳", "결제를 확인하고 있어요", "잠시만 기다려 주세요 · 창을 닫지 마세요");
+  if (await tossOrderSaved(d.ord.no, 10)){ tossCheckDrop(); tossAccepted(d.ord, null); return true; }
+  tossCheckDrop();
+  tossUnsure(d.ord.no, d.amount, false);
+  return true;
+}
+/* 주문이 가게 기록에 들어왔는지 2초마다 확인한다 (읽기만) */
+async function tossOrderSaved(orderId, tries){
+  for (var t = 0; t < tries; t++){
+    await new Promise(function(ok){ setTimeout(ok, 2000); });
+    var rows = null;
+    try { rows = await sbRpc("get_customer_order_statuses", { order_ids: [orderId] }); } catch(e){}
+    if (rows && rows.some(function(x){ return x.id === orderId; })) return true;
+  }
+  return false;
+}
+function tossAccepted(ord, pay){
+  ord.pg = pay || ord.pg || {};
+  ord.pay = ord.pg.payLabel || "카드(토스페이먼츠)";
+  ord.status = "received"; ord.statusAt = Date.now();
+  state.order = ord;
+  state.orders = state.orders.filter(function(o){ return o && o.no !== ord.no; });
+  state.orders.unshift(ord);
+  rememberMyOrder(ord.no);
+  saveOrders();
+  /* 새 주문 알림은 서버(place_order)가 보냈으므로 여기서 또 보내지 않는다 */
+  saveRecent();
+  decStock(false);        /* 서버가 이미 재고를 줄였다 — 이 기기 화면만 맞춘다 */
+  showDone(ord);
+}
+/* 카드값이 나갔는지 확실하지 않을 때 — '청구 없음'이라고 하지 않는다 */
+function tossUnsure(orderId, amount, approved){
+  tossDoneHead("!", approved ? "결제는 됐는데 주문이 접수되지 않았어요" : "결제가 됐는지 확인하고 있어요",
+    "<b>다시 결제하지 마세요.</b> 카드값이 이미 나갔을 수 있어요.<br>아래 번호로 전화 주시면 바로 확인해 드립니다.",
+    '<div class="dcard"><div class="drow no"><span>주문번호</span><b>' + esc(orderId) + '</b></div>'
+    + '<div class="drow big"><span>결제 금액</span><b>' + money(amount) + '원</b></div></div>'
+    + '<button class="ghost" data-tossgo="shop">쇼핑 화면으로</button>');
+}
 function tossInitWidgets(){
   var SDK = tossSdk();
   if (!SDK) return null;
@@ -872,7 +933,8 @@ var TOSS_GO_BTNS = '<button class="cta" data-tossgo="cart">장바구니로 돌�
 async function tossReturn(){
   var q, res;
   try { q = new URLSearchParams(location.search); res = q.get("payment"); } catch(e){ return false; }
-  if (res !== "success" && res !== "fail") return false;
+  if (res !== "success" && res !== "fail") return tossResume();
+  tossCheckDrop();
   var amount = Number(q.get("amount") || 0);
   var orderId = q.get("orderId") || "";
   var paymentKey = q.get("paymentKey") || "";
@@ -908,6 +970,7 @@ async function tossReturn(){
     return true;
   }
 
+  tossCheckSave(ord, amount);
   var r = null;
   try {
     var resp = await fetch(TOSS_CONFIRM_URL, {
@@ -920,37 +983,19 @@ async function tossReturn(){
 
   /* 응답이 끊겼으면 주문이 접수됐는지 가게 기록을 몇 번 확인한다 (읽기만 — 승인을 다시 부르지 않는다) */
   if (!r || typeof r.ok !== "boolean" || r.uncertain){
-    for (var t = 0; t < 4; t++){
-      await new Promise(function(ok){ setTimeout(ok, 2000); });
-      var rows = null;
-      try { rows = await sbRpc("get_customer_order_statuses", { order_ids: [orderId] }); } catch(e){}
-      if (rows && rows.some(function(x){ return x.id === orderId; })){ r = { ok: true }; break; }
-    }
+    if (await tossOrderSaved(orderId, 4)) r = { ok: true };
   }
+  tossCheckDrop();
 
   if (r && r.ok){
-    ord.pg = r.pay || { paymentKey: paymentKey };
-    ord.pay = (ord.pg && ord.pg.payLabel) || "카드(토스페이먼츠)";
-    ord.status = "received"; ord.statusAt = Date.now();
-    state.order = ord;
-    state.orders.unshift(ord);
-    rememberMyOrder(ord.no);
-    saveOrders();
-    /* 새 주문 알림은 서버(place_order)가 보냈으므로 여기서 또 보내지 않는다 */
-    saveRecent();
-    decStock(false);        /* 서버가 이미 재고를 줄였다 — 이 기기 화면만 맞춘다 */
-    showDone(ord);
+    tossAccepted(ord, r.pay || { paymentKey: paymentKey });
     return true;
   }
 
   var refunded = !!(r && r.refunded);
   /* 카드값이 나갔는지 확실하지 않으면 '청구 없음'이라고 하지 않는다 */
   if (!refunded && (!r || r.ok !== false || r.uncertain || r.approved)){
-    tossDoneHead("!", r && r.approved ? "결제는 됐는데 주문이 접수되지 않았어요" : "결제가 됐는지 확인하고 있어요",
-      "<b>다시 결제하지 마세요.</b> 카드값이 이미 나갔을 수 있어요.<br>아래 번호로 전화 주시면 바로 확인해 드립니다.",
-      '<div class="dcard"><div class="drow no"><span>주문번호</span><b>' + esc(orderId) + '</b></div>'
-      + '<div class="drow big"><span>결제 금액</span><b>' + money(amount) + '원</b></div></div>'
-      + '<button class="ghost" data-tossgo="shop">쇼핑 화면으로</button>');
+    tossUnsure(orderId, amount, !!(r && r.approved));
     return true;
   }
   tossDoneHead("✕", refunded ? "결제를 취소했어요" : "결제를 마치지 못했어요",
@@ -2921,7 +2966,7 @@ function showDone(ord){
       + '<span class="' + (st === "done" ? 'on' : '') + '">완료</span></div>';
   }
   h += '<div class="dcard">'
-    + '<div class="drow no"><span>주문번호</span><b>' + o.no + '</b></div>'
+    + '<div class="drow no"><span>주문번호</span><b>' + esc(o.no) + '</b></div>'
     + '<div class="drow"><span>받는 방법</span><b>' + z.icon + ' ' + z.name + '</b></div>';
   if (o.mode === "pickup"){
     h += '<div class="drow"><span>수령 장소</span><b>' + STORE.addr + '</b></div>';
@@ -2941,9 +2986,9 @@ function showDone(ord){
   for (var i=0;i<o.items.length;i++){
     var it = o.items[i];
     var lineNm = esc(it.name);
-    if (it.opt && it.unit && it.opt.indexOf(it.unit) > -1) lineNm += ' · ' + esc(it.opt);
+    if (it.opt && it.unit && String(it.opt).indexOf(it.unit) > -1) lineNm += ' · ' + esc(it.opt);
     else lineNm += (it.unit ? ' ' + esc(it.unit) : '') + (it.opt ? ' · ' + esc(it.opt) : '');
-    h += '<div class="it"><span>' + lineNm + ' × ' + it.qty + '</span>'
+    h += '<div class="it"><span>' + lineNm + ' × ' + esc(it.qty) + '</span>'
       + '<span>' + money(it.sum) + '원</span></div>';
   }
   h += '</div></div>';
