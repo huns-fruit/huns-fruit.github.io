@@ -34,7 +34,7 @@ BEGIN
   IF (SELECT products FROM retail_private.price_catalog WHERE singleton) IS DISTINCT FROM newproducts OR
      (SELECT value FROM public.app_state WHERE key='retail_catalog') IS DISTINCT FROM newdoc OR
      (newproducts - before_id - after_id) IS DISTINCT FROM (products0 - before_id) OR
-     (newdoc->'items' - before_id - after_id) IS DISTINCT FROM (doc->'items' - before_id) THEN
+     ((newdoc->'items') - before_id - after_id) IS DISTINCT FROM ((doc->'items') - before_id) THEN
     RAISE EXCEPTION 'Catalog integrity check failed';
   END IF;
   FOREACH m IN ARRAY ARRAY['delivery','pickup'] LOOP
