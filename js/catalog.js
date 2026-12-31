@@ -2131,3 +2131,14 @@ var DANGU1231_DEALS = {
   replacePack("gotgam-a-small-20-1231","gotgam-a-small-15-0101","15알",7900,"2027-01-01 07:45");
   replacePack("gotgam-a-big-8-1231","gotgam-a-big-11-0101","11알",12800,"2027-01-01 07:50");
 })();
+
+// 단구점 B급 곶감: 400g 과거 주문은 보존하고, 새 규격만 매장 픽업으로 판매.
+(function(){
+  var prev=byId("gotgam-b-400g-1231"), start="2027-01-01 08:50";
+  var next=P(Object.assign({},prev,{
+    id:"gotgam-b-600g-0101",unit:"600g 이상",price:8500,retailAvailableFrom:start,
+    pickupOnly:true,regularPickupOnly:true
+  }));
+  Object.assign(prev,{availTo:start,hideInAdminAfterExpiry:true});
+  PRODUCTS.splice(PRODUCTS.indexOf(prev),0,next);
+})();

@@ -1966,6 +1966,7 @@ function prodRowHtml(p){
   h += '<div class="th">' + thumb(p) + (sold ? '<span class="so">품절</span>' : '') + '</div>';
   h += '<div class="pbody"><div class="pname"><b>' + esc(p.name) + '</b><small>' + esc(p.unit) + '</small>'
     + (sold ? '<span class="low soldtag">' + (timedDecember13Hold(p) ? "12월 13일까지 품절" : "품절") + '</span>' : '') + low + gradeChipHtml(p) + '</div>';
+  if (p.regularPickupOnly) h += '<small>픽업 전용 · 배달 불가</small>';
   h += saleNoteHtml(p);
   h += '<div class="pctl">';
   var staff = isStaff();   /* 직원: 가격·등급·코멘트는 보기만 */

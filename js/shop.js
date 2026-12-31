@@ -241,7 +241,7 @@ function kstStamp(){ var d = kstDate(); return d.getFullYear() + "-" + pad2(d.ge
 function clearanceOf(id){
   var p = byId(id);
   if (id === SUNDAY_HADONG_BUNDLE && sundayPickupSaleOn()) return {price:singlePrice(p, ov(id)), pickupOnly:true, flag:"특가"};
-  if (p && (ov(id).pickupOnly === true || (id === "chestnut-1kg-1201" && p.pickupOnly === true))) return {price:singlePrice(p, ov(p.id)), pickupOnly:true};
+  if (p && (p.regularPickupOnly === true || ov(id).pickupOnly === true || (id === "chestnut-1kg-1201" && p.pickupOnly === true))) return {price:singlePrice(p, ov(p.id)), pickupOnly:true};
   var promo = danguNightDeal(id);
   if (promo) return promo;
   var c = CLEARANCE[id];
@@ -370,6 +370,7 @@ function isPickupOnly(p, oi){
 }
 /* 포장 전용인 까닭 — C급 떨이 / 웹 주문 픽업 특가 */
 function pickupOnlyWhy(p, oi){
+  if (p && p.regularPickupOnly) return "픽업 전용 · 배달 불가";
   var cl = p && clearanceOf(p.id);
   return (cl && cl.pickupOnly) ? "픽업 전용 특가 · 배달 불가" : "C급 · 매장 포장만 (배달 불가)";
 }
@@ -391,7 +392,7 @@ function pickupOnlyCardHtml(){
   var n = pickupOnlyNames();
   if (!n.length) return "";
   return '<div class="mincard"><b>🏪 배달이 안 되는 상품이 있어요 · ' + esc(n.join("·")) + '</b>'
-    + '<p>C급 떨이·픽업 전용 특가 상품이라 매장에서 받아 가실 수 있어요. 온라인 포장은 20,000원부터 가능해요. 그 미만은 매장에 오셔서 구매하실 수 있어요.<br>'
+    + '<p>' + (state.cart.some(function(l){ var p=byId(l.pid); return p && p.regularPickupOnly; }) ? '픽업 전용 상품은 매장에서 받아 가실 수 있어요. ' : 'C급 떨이·픽업 전용 특가 상품이라 매장에서 받아 가실 수 있어요. ') + '온라인 포장은 20,000원부터 가능해요. 그 미만은 매장에 오셔서 구매하실 수 있어요.<br>'
     + '배달로 받으시려면 장바구니에서 빼 주세요.</p>'
     + '<button data-mode="pickup">🏪 포장으로 변경하기</button></div>';
 }
@@ -1693,7 +1694,7 @@ function add(pid, oi, qty){
   renderAll();
   var nm = p.name + (p.opts ? " · " + p.opts[oi].label : "");
   toast(isPickupOnly(p, oi) && state.mode === "delivery"
-    ? nm + (clearanceOf(p.id) && clearanceOf(p.id).pickupOnly ? " · 픽업 전용 특가라 배달이 안 돼요 (매장 포장만)" : " · C급이라 배달이 안 돼요 (매장 포장만)")
+    ? nm + (p.regularPickupOnly ? " · 픽업 전용이라 배달이 안 돼요" : clearanceOf(p.id) && clearanceOf(p.id).pickupOnly ? " · 픽업 전용 특가라 배달이 안 돼요 (매장 포장만)" : " · C급이라 배달이 안 돼요 (매장 포장만)")
     : nm + " 담았어요");
 }
 function setQty(key, delta){
