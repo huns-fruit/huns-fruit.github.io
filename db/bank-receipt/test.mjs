@@ -81,6 +81,20 @@ await a.exec("create schema net; create function net.http_post(url text,headers 
 await a.exec('begin;'+read('supabase/migrations/20270101105455_retail_bank_receipt.sql')+'commit;');
 await a.exec('begin;'+read('supabase/migrations/20270101113611_retail_receipt_singleton_guard.sql')+'commit;');
 await a.exec("select public.bank_receipt_health('OK')");
+// Exercise the activation predicate in a throwaway cluster without wall-clock dependence.
+await a.exec("create schema cron; create table cron.planned(job text,schedule text,command text); create function cron.schedule(text,text,text) returns void language sql as 'insert into cron.planned values ($1,$2,$3)'");
+const arm=read('supabase/migrations/20270101114426_retail_bank_receipt_activation.sql').replace("'2027-01-09 00:00:00+09'","now()+interval '8 days'");
+await a.exec("select public.bank_receipt_health('GET_FORBIDDEN_REQUEST')");
+await assert.rejects(a.exec(arm),/Check receipt gateway/);
+assert.equal((await a.one("select enabled from bank_receipt.control")).enabled,false);
+await a.exec("select public.bank_receipt_health('OK')");
+await assert.rejects(a.exec(arm.replace("8 days","1 day")),/notice period/);
+await a.exec('begin');await a.exec(arm);
+assert.equal((await a.one("select command from cron.planned")).command,'select bank_receipt.tick()');
+await a.order('EARLY');await a.change('EARLY');
+assert.equal((await a.one("select count(*)::int n from bank_receipt.jobs")).n,0);
+await a.exec('rollback');
+console.log('PASS disabled on refused API / activation gate / no early backfill');
 
 const state=async id=>(await a.one("select state from bank_receipt.jobs where oid=$1 and event=''",id))?.state;
 const take=async (x=a)=>(await x.one('select public.bank_receipt_take() j')).j;
