@@ -79,6 +79,8 @@ const a=session(await open('receipt_mock')),b=session(await open('receipt_mock')
 
 await a.exec("create schema net; create function net.http_post(url text,headers jsonb,body jsonb,timeout_milliseconds int) returns bigint language sql as 'select 1::bigint'");
 await a.exec('begin;'+read('supabase/migrations/20270101105455_retail_bank_receipt.sql')+'commit;');
+await a.exec('begin;'+read('supabase/migrations/20270101113611_retail_receipt_singleton_guard.sql')+'commit;');
+await a.exec("select public.bank_receipt_health('OK')");
 
 const state=async id=>(await a.one("select state from bank_receipt.jobs where oid=$1 and event=''",id))?.state;
 const take=async (x=a)=>(await x.one('select public.bank_receipt_take() j')).j;
