@@ -2998,8 +2998,46 @@ function detectRole(){
   return "none";
 }
 function isStaff(){ return ROLE === "staff"; }
+/* 조회 전용. 관리자 주문 목록이나 입금 확인에서 발급 API를 호출하지 않는다. */
+function receiptReportAccess(){
+  var box = $("#bankReceiptBox"), rows = $("#bankReceiptRows");
+  if (!box || !rows) return;
+  box.hidden = ROLE !== "admin";
+  box.open = false;
+  rows.textContent = "";
+  var stamp = 0;
+  function reload(){
+    if (ROLE !== "admin" || !box.open || box.hidden) return;
+    var call = ++stamp;
+    rows.textContent = "내역을 확인하고 있어요.";
+    sbRpc("bank_receipt_report", {}, 8000).then(function(report){
+      if (call !== stamp || ROLE !== "admin" || box.hidden) return;
+      var cut = report.starts && new Date(report.starts);
+      var lines = [!report.enabled ? "자동 발급 꺼짐 · 기존 발급 방식 유지" :
+        (cut.toLocaleString("ko-KR", {timeZone:"Asia/Seoul", hour12:false}) + " (한국시간) 이후 접수한 주문부터 적용")];
+      if (report.enabled && !report.ready) lines.push("토스 연결 확인 필요 · 대기 건을 중복 발급하지 마세요.");
+      if (report.enabled && cut && Date.now() >= cut.getTime()) lines.push("총액이 실제로 입금된 경우에만 입금 확인을 눌러 주세요. 자동 처리 건은 포스에서 또 발급하지 마세요.");
+      lines.push("신청 건만 자동 처리합니다. 입금 해제만으로 취소되지 않아요. 환불은 실제 송금 완료 기록을 확인하세요.");
+      var label = {READY:"대기", SENDING:"처리 중", IN_PROGRESS:"토스 접수", DONE:"완료", UNKNOWN:"결과 조회 중", REVIEW:"확인 필요"};
+      var why = {IDENTITY:"신청 번호 확인", NO_REQUEST:"미신청 · 별도 검토", MISSING:"접수 누락 확인", SOURCE:"입금 확인 경로", CHANGED:"주문 변경", ORDER_CHECK:"주문 상태", REFUND_CHECK:"환불 확인", TIMEOUT_REVIEW:"토스 결과 대조"};
+      lines.push("최근 내역 (최대 100건)");
+      (report.rows || []).forEach(function(r){
+        lines.push([r.oid, r.refund ? "취소" : "발급", r.amount ? money(r.amount) : "",
+          label[r.state] || "확인 필요", why[r.reason] || r.reason || ""].filter(Boolean).join(" · "));
+        if (r.ref && r.state !== "DONE") lines.push("토스 주문번호 " + r.ref);
+      });
+      if (!report.rows || !report.rows.length) lines.push("내역 없음");
+      rows.textContent = lines.join("\n");
+    }).catch(function(){
+      if (call === stamp && ROLE === "admin" && !box.hidden) rows.textContent = "조회 실패 · 재발급 전에 토스 내역을 확인해 주세요.";
+    });
+  }
+  box.ontoggle = reload;
+  $("#bankReceiptRefresh").onclick = reload;
+}
 function applyRole(){
   ROLE = detectRole();
+  receiptReportAccess();
   document.body.classList.toggle("staff", isStaff());
   var b = $("#staffBadge"); if (b) b.hidden = !isStaff();
   var sn = $(".staffnote"), an = $(".adminnote");
@@ -3027,6 +3065,8 @@ function setLoginMsg(msg){
   el.hidden = !msg;
 }
 function lockLogin(msg){
+  var receipts = $("#bankReceiptBox");
+  if (receipts) { receipts.hidden = true; receipts.open = false; $("#bankReceiptRows").textContent = ""; }
   document.body.classList.add("locked");
   var g = $("#loginGate");
   if (g) g.hidden = false;

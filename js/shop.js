@@ -664,13 +664,14 @@ function rcptHtml(){
   var f = state.form, t = f.receiptType || "none";
   function c(k, label){ return '<button data-rcpt="' + k + '"' + (t === k ? ' class="on"' : '') + ' aria-pressed="' + (t === k) + '">' + label + '</button>'; }
   var h = '<div class="rcpt" id="rcptBox"><div class="rcpt-h"><b>🧾 현금영수증 신청 (선택)</b>'
-    + '<small>현금·계좌이체로 보내실 때 발급해 드려요 · 카드 결제는 자동 발급</small></div><div class="chips">'
+    + '<small>무통장입금은 입금 확인 후 발급해 드려요. 카드 결제는 카드 매출전표가 발급돼요.</small></div><div class="chips">'
     + c("none", "안 함") + c("income", "소득공제 · 휴대폰번호") + c("expense", "지출증빙 · 사업자번호")
     + '</div>';
   if (t !== "none"){
     h += '<div class="field"><label for="ckRcptNo">' + (t === "expense" ? "사업자번호" : "휴대폰번호") + '</label>'
       + '<input id="ckRcptNo" inputmode="numeric" value="' + esc(f.receiptNo) + '" placeholder="' + (t === "expense" ? "123-45-67890" : "010-0000-0000") + '">'
-      + '<span class="fhint">현금영수증을 발급할 번호예요</span></div>';
+      + (t === "expense" ? '<span id="rcptExpenseHint" class="fhint" aria-live="polite">사업자등록번호 10자리를 입력해 주세요.</span>' : "")
+      + '<span class="fhint">2027년 1월 9일부터 토스페이먼츠에 발급·조회·취소를 맡깁니다.</span></div>';
   }
   return h + '</div>';
 }
@@ -2118,6 +2119,7 @@ var POLICIES = {
   privacy: {
     title: "개인정보처리방침",
     body: snsTerms.heading + '<p class="polmeta">시행일 2026년 12월 31일 (2026년 12월 24일 공지 · 바뀐 곳: 1~5항 공동현관 비밀번호·입금자명·현금영수증 번호·사업자 가입 정보·택배 주문·네이버 방문 통계·해외로 보내는 정보) · 이전 시행일 2026년 12월 9일 · 훈이네과일야채 단구점</p>'
+      + '<h4>개인정보처리방침 변경 안내 · 2027년 1월 1일 공지</h4><p>2027년 1월 9일부터 제5항에 다음 내용을 추가합니다. 무통장입금 주문에서 현금영수증을 신청하시면 발급·조회·취소 업무를 토스페이먼츠 주식회사에 맡깁니다. 발급에 필요한 신청 번호(휴대폰번호 또는 사업자등록번호), 증빙 종류, 발급용 주문번호, 상품명, 거래·면세 금액을 전달합니다. 발급 내역은 국세청에 전송됩니다.</p>'
       + '<p>훈이네과일야채 단구점(이하 “가게”)은 주문·배달과 사진 접수 응대에 꼭 필요한 정보만 받고 아래와 같이 처리합니다.</p>'
       + '<h4>1. 받는 정보</h4><ul><li><b>주문 시(필수)</b> 이름, 휴대폰번호, 배달 주문인 경우 배달 주소, 주문 상품·수량·금액, 받는 방법·시간, 요청사항</li><li><b>주문 시(선택)</b> 배달 주문의 공동현관 비밀번호, 무통장입금의 입금자명(주문자와 다를 때), 현금영수증을 신청할 때 휴대폰번호 또는 사업자번호</li>' + snsTerms.fields + '<li><b>택배 주문 시(필수)</b> 받는 분 이름, 연락처, 우편번호, 주소, 주문 상품·수량·금액. 교환·환불을 요청하실 때는 요청 종류, 사유, 상품 사진 1장</li><li><b>택배 화면 방문 기록(자동)</b> 들어온 경로, 접속 시각, 대기 순서와 주문을 잇는 임의의 번호</li><li><b>사업자 가입 시(선택)</b> 이메일, 비밀번호, 상호, 사업자등록번호</li><li><b>온라인 사진 접수 시</b> 상품 사진(최대 3장), 품목, 사유, 이름·연락처, 주문번호(선택). 확인된 계좌이체 주문의 환불에 필요한 경우에만 별도 입력 화면에서 은행·계좌번호·예금주를 받습니다.</li><li><b>특가 알림 신청 시(선택)</b> 이 기기의 알림 구독 정보(브라우저가 만든 알림 주소·암호 키), 기기 종류(아이폰·안드로이드 등), 접속 IP·브라우저 정보, 광고 수신 동의·해지 일시 — 이름·전화번호는 받지 않습니다</li><li><b>주문 보안 기록(자동)</b> 주문을 시도할 때의 접속 IP, 기기·브라우저 정보, 시각, 접수·차단 결과 — 허위·반복 주문을 막기 위해 씁니다</li><li><b>방문 통계(자동)</b> 네이버 애널리틱스를 통해 본 화면 주소, 들어온 경로, 접속 시각, 접속 IP, 기기·브라우저 정보를 모으며 쿠키와 브라우저 저장소를 쓸 수 있습니다. 브라우저 설정에서 쿠키를 막을 수 있고, 막아도 상품을 볼 수 있습니다.</li><li>위치정보는 받지 않습니다. 로그인 없이 주문할 수 있습니다.</li></ul>'
       + '<h4>2. 쓰는 목적</h4><ul>' + snsTerms.purpose + '<li>주문 접수·준비·배달·픽업 안내</li><li>공동현관 비밀번호는 배달할 때 문을 여는 데, 입금자명은 입금 확인에, 현금영수증 번호는 현금영수증 발급에만 사용합니다.</li><li>택배 주문 정보는 주문 확인, 택배 발송과 배송 조회, 교환·환불 처리에 사용합니다. 택배 화면 방문 기록은 접수 순서 안내와 방문·주문 집계에 사용합니다.</li><li>사업자 가입 정보는 로그인, 사업자 확인과 승인, 사업자 가격 적용에 사용합니다.</li><li>방문 통계는 방문 수와 들어온 경로를 파악해 홈페이지를 고치는 데 사용합니다.</li><li>주문 상태 안내와 문의 응대</li><li>사진 접수 확인과 교환·환불 처리. 환불 계좌는 입금 환불에만 사용합니다.</li><li>거래 기록 보관과 정산 확인(법령이 요구하는 범위)</li><li>허위·반복 주문 차단 등 주문 보안</li><li>특가 알림을 신청한 분께 특가·행사 소식(광고) 보내기 — 아침 8시~밤 9시 사이에만</li></ul><p>주문할 때 받은 정보(이름·전화번호·주소 등)는 광고 발송에 쓰지 않습니다. 특가 알림은 직접 신청한 기기에만 보내고, 언제든 소매몰 위쪽 🔔 버튼에서 끌 수 있습니다.</p>'
@@ -2617,7 +2619,7 @@ function bindCheckout(){
     if (!el) return;
     el.addEventListener("input", function(){
       f[key] = el.value;
-      var w = $("#" + wrapId);
+      var w = wrapId && $("#" + wrapId);
       if (w) w.classList.remove("bad");
     });
   }
@@ -2649,6 +2651,17 @@ function bindCheckout(){
   });
   bindInput("ckDepositor", "depositor", "");
   bindInput("ckRcptNo", "receiptNo", "");
+  var receiptInput = $("#ckRcptNo"), expenseHint = $("#rcptExpenseHint");
+  if (receiptInput && expenseHint){
+    var showReceiptHint = function(){
+      var value = receiptInput.value.replace(/[ -]/g, "");
+      expenseHint.textContent = !value ? "사업자등록번호 10자리를 입력해 주세요." :
+        (/^[0-9]{10}$/.test(value) && value !== "0000000000" ? "사업자등록번호 10자리를 입력하셨어요." :
+          "사업자등록번호 10자리를 확인해 주세요. 번호가 다르면 자동 발급이 보류돼요.");
+    };
+    receiptInput.addEventListener("input", showReceiptHint);
+    showReceiptHint();
+  }
 
   var ab = $("#agreeBox");
   if (ab) ab.addEventListener("click", function(e){
