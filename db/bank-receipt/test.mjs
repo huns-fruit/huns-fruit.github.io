@@ -99,6 +99,48 @@ console.log('PASS disabled on refused API / activation gate / no early backfill'
 const state=async id=>(await a.one("select state from bank_receipt.jobs where oid=$1 and event=''",id))?.state;
 const take=async (x=a)=>(await x.one('select public.bank_receipt_take() j')).j;
 const result=async (j,state='DONE',key='test-key')=>(await a.one('select public.bank_receipt_finish($1,$2,$3,$4,null) ok',j.ref,j.lease,state,key)).ok;
+// Exercise the real cutover in an isolated transaction. Freeze the scheduled
+// date relative to this transaction so this test also runs after Jan 9.
+const instant=read('supabase/migrations/20270101120940_retail_bank_receipt_new_only.sql').replaceAll("'2027-01-09 00:00:00+09'","(now()+interval '8 days')");
+await a.exec("create table cron.job(active boolean,jobname text,schedule text,command text)");
+await a.exec('begin');
+await a.exec(instant);
+assert.equal((await a.one('select starts_at from bank_receipt.control')).starts_at,null);
+await a.exec(arm);
+await a.exec('savepoint offline');
+await assert.rejects(a.exec(instant),/scheduler before cutover/);
+await a.exec('rollback to offline');
+await a.exec("insert into cron.job select true,* from cron.planned");
+await a.exec("update bank_receipt.control set checked_at=now()-interval '2 hours'");
+await a.exec('savepoint stale');
+await assert.rejects(a.exec(instant),/gateway/);
+await a.exec('rollback to stale');
+await a.exec("select public.bank_receipt_health('OK')");
+const requested={receiptRoute:'toss_optin_v1'};
+await a.order('PREVIOUS',requested,true);
+await a.order('PREVIOUS2',{},true);
+await a.exec(instant);
+assert.equal((await a.one("select starts_at between now() and clock_timestamp() as ok from bank_receipt.control")).ok,true);
+const firstCut=(await a.one("select starts_at::text as cut from bank_receipt.control")).cut;
+await a.exec(instant);
+assert.equal((await a.one("select starts_at::text as cut from bank_receipt.control")).cut,firstCut);
+// now() is fixed at transaction start. Simulate subsequent new checkouts.
+await a.exec("update bank_receipt.control set starts_at=now()-interval '1 minute'");
+for(const id of ['PREVIOUS','PREVIOUS2']){
+ await a.change(id);assert.equal(await state(id),undefined);
+}
+for(const [id,opts,wanted] of [
+ ['FRESH',{...requested},'READY'],['PICK',{...requested,mode:'pickup',receiptType:'expense',receiptNo:'1234567890'},'READY'],
+ ['STALE',{},'REVIEW'],['OLDSERVER',{...requested,serverAt:'2000-01-01T00:00:00Z'},'REVIEW'],
+ ['NO',{receiptType:'none'}],['PLASTIC',{...requested,pay:'카드(토스페이먼츠)'}],['PACK',{...requested,mode:'parcel'}]
+]){
+ await a.order(id,opts);assert.equal(await state(id),undefined);
+ await a.change(id);assert.equal(await state(id),wanted,id);
+}
+assert.equal((await a.one("select reason from bank_receipt.jobs where oid='STALE'")).reason,'MANUAL');
+assert.equal((await a.one("select count(*)::int n from bank_receipt.jobs where state='READY'")).n,2);
+await a.exec('rollback');
+console.log('PASS instant activation, stale client manual, earlier orders excluded, new opt-ins only');
 await a.order('OFF');await a.change('OFF');assert.equal(await state('OFF'),undefined);
 await a.exec("update bank_receipt.control set starts_at=now()-interval '1 minute', enabled=true, health='OK',checked_at=now()");
 await a.order('OLD',{},true);await a.change('OLD');assert.equal(await state('OLD'),undefined);

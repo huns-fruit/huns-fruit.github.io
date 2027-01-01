@@ -8,14 +8,17 @@ const block = (file,from,to) => {
   assert.ok(a>=0&&b>a);
   return s.slice(a,b);
 };
-test('receipt screen has notice only on request and business checkouts retain invoice flow',()=>{
+test('opt-in is disclosed before selection, business checkouts retain invoice flow',()=>{
   const c={state:{form:{}},businessCheckout:()=>false,esc:()=>''};
   vm.runInNewContext(block('shop','function rcptHtml(){','function curSlot('),c);
   assert.doesNotMatch(c.rcptHtml(),/ckRcptNo/);
+  assert.match(c.rcptHtml(),/토스페이먼츠.*자동 발급.*data-rcpt="none" class="on"/);
   for (const type of ['income','expense']){
     c.state.form.receiptType=type;
     assert.match(c.rcptHtml(),/토스페이먼츠/);
     assert.match(c.rcptHtml(),/ckRcptNo/);
+    assert.match(c.rcptHtml(),/발급·조회·취소.*신청 번호/);
+    assert.doesNotMatch(c.rcptHtml(),/1월 9일/);
   }
   c.businessCheckout=()=>true;
   assert.match(c.rcptHtml(),/계산서 발행 요청/);

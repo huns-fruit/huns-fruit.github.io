@@ -3018,8 +3018,9 @@ function receiptReportAccess(){
       if (report.enabled && !report.ready) lines.push("토스 연결 확인 필요 · 대기 건을 중복 발급하지 마세요.");
       if (report.enabled && cut && Date.now() >= cut.getTime()) lines.push("총액이 실제로 입금된 경우에만 입금 확인을 눌러 주세요. 자동 처리 건은 포스에서 또 발급하지 마세요.");
       lines.push("신청 건만 자동 처리합니다. 입금 해제만으로 취소되지 않아요. 환불은 실제 송금 완료 기록을 확인하세요.");
+      if (report.enabled) lines.push("전환 전 주문은 입금 확인이 늦어도 기존 방식으로 처리하세요. 1월 9일 전 구버전 주문서 신청 건은 별도 확인이 필요합니다.");
       var label = {READY:"대기", SENDING:"처리 중", IN_PROGRESS:"토스 접수", DONE:"완료", UNKNOWN:"결과 조회 중", REVIEW:"확인 필요"};
-      var why = {IDENTITY:"신청 번호 확인", NO_REQUEST:"미신청 · 별도 검토", MISSING:"접수 누락 확인", SOURCE:"입금 확인 경로", CHANGED:"주문 변경", ORDER_CHECK:"주문 상태", REFUND_CHECK:"환불 확인", TIMEOUT_REVIEW:"토스 결과 대조"};
+      var why = {MANUAL:"구버전 신청 · 매장 발급 확인", IDENTITY:"신청 번호 확인", NO_REQUEST:"미신청 · 별도 검토", MISSING:"접수 누락 확인", SOURCE:"입금 확인 경로", CHANGED:"주문 변경", ORDER_CHECK:"주문 상태", REFUND_CHECK:"환불 확인", TIMEOUT_REVIEW:"토스 결과 대조"};
       lines.push("최근 내역 (최대 100건)");
       (report.rows || []).forEach(function(r){
         lines.push([r.oid, r.refund ? "취소" : "발급", r.amount ? money(r.amount) : "",
