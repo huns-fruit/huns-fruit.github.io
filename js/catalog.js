@@ -2153,3 +2153,28 @@ var DANGU1231_DEALS = {
 // 2027-01-02 제주산 흙당근 1kg은 사장님 매장 사진을 쓴다.
 IMG.heukCarrot0102 = "assets/photos/heuk-carrot-1kg-0102.webp";
 byId("carrot-1kg-1202").img = "heukCarrot0102";
+
+// 단구점 1월 3일(일) 딸기 털이 행사 (사장님 가격·수량). 토요일 밤 9시 주문부터 일요일 20시까지, 수량이 다 나가면 품절.
+// 팔던 딸기 5개는 내리고 새 번호로 판다. 이전 주문과 장바구니를 다른 규격·가격으로 바꾸지 않는다.
+var STRAW0103_FROM = "2027-01-02 21:00", STRAW0103_TO = "2027-01-03 20:00";
+CLEARANCE["strawberry-schi-12-0103"] = {from:STRAW0103_FROM, to:STRAW0103_TO, price:20000, was:22800, deal:true,
+  flag:"일요일 털이", badges:[["일요일 털이","hot"],["사진 예시",""]]};
+(function(){
+  var at = PRODUCTS.indexOf(byId("strawberry-schi-23-1231"));
+  ["strawberry-schi-23-1231","strawberry-schi-45-1223","strawberry-event-34-fresh-1227",
+   "strawberry-event-35-fresh-1227","strawberry-trendy-1230"].forEach(function(id){
+    Object.assign(byId(id),{availTo:STRAW0103_FROM,hideInAdminAfterExpiry:true});
+  });
+  var example = ["사진 예시",""];
+  [["strawberry-schi-12-0103","스치딸기 1~2번","1kg","박스",22800,8,"schiExample1226",["스치","1번","2번"]],
+   ["strawberry-schi-3-0103","스치딸기 3번","1kg","박스",15000,85,"schiExample1226",["스치","3번"]],
+   ["strawberry-schi-45-0103","스치딸기 4~5번","1kg","박스",7900,90,"strawberry-schi-45-1223",["스치","4번","5번"]],
+   ["strawberry-event-34-0103","행사 딸기 3×4","500g · 1팩","팩",11800,40,"strawberry",["행사","3x4"]],
+   ["strawberry-event-35-0103","행사 딸기 3×5","500g · 1팩","팩",8900,60,"strawberry",["행사","3x5"]]
+  ].reverse().forEach(function(x){
+    PRODUCTS.splice(at,0,P({id:x[0],name:x[1],unit:x[2],stockUnit:x[3],price:x[4],stock:x[5],img:x[6],
+      origin:"국내산",cats:["fruit","deal"],tags:["딸기"].concat(x[7]),
+      badges:x[6] === "strawberry-schi-45-1223" ? [["일요일 털이","hot"]] : [["일요일 털이","hot"],example],
+      retailAvailableFrom:STRAW0103_FROM,availTo:STRAW0103_TO,hideInAdminAfterExpiry:true}));
+  });
+})();
