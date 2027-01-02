@@ -413,7 +413,11 @@ function kstDate(){
 }
 function cleaningDeliveryDay(){ return todayStr() === "2026-12-15"; }
 function deliveryCutoffLabel(){ return cleaningDeliveryDay() ? "오전 7시" : "낮 12시"; }
-function deliveryClosed(){ return kstDate().getHours() >= (cleaningDeliveryDay() ? 7 : 12); }
+function jan2EarlyClose(){ return todayStr() === "2027-01-02" && kstDate().getHours() < 12; }
+function deliveryClosed(){ return jan2EarlyClose() || kstDate().getHours() >= (cleaningDeliveryDay() ? 7 : 12); }
+function jan2CloseBanner(){
+  return '<div class="banner closed"><b>배달 주문이 많아 오늘 배달 접수를 조기 마감했어요.</b><small>매장 픽업은 가능해요. 월요일 배달 예약은 일요일 밤 9시부터 받아요.</small><div class="chips"><button data-mode="pickup">🏪 포장으로 바꾸기</button></div></div>';
+}
 /* 오후 8시~9시(한국 시간)는 사장님이 내일 팔 상품 가격을 고치는 시간 — 배달·포장 모두 주문을 받지 않는다 (2026-11-27 사장님 지시).
    9시가 되면 바뀐 가격으로 다시 주문을 받는다.
    하루만 9시 30분까지 늘려야 하면 PAUSE_EXTEND_DAY 에 그날 날짜("2026-11-27" 꼴)를 넣는다 (지난 11/27 연장은 비움). */
@@ -505,6 +509,7 @@ function deliveryClosedBannerHtml(){
     + '<div class="chips"><button data-mode="pickup">🏪 포장으로 바꾸기</button></div></div>';
 }
 function deliveryClosedNote(pad){
+  if (jan2EarlyClose()) return jan2CloseBanner();
   return '<div class="banner closed" style="margin:' + (pad ? '12px 0 0' : '10px 16px 0') + '">'
     + '<b><span class="bn-ico">⏰</span>' + deliveryCutoffLabel() + ' 마감 · ' + nextDeliveryMorningWord() + ' 순차 배달로 접수돼요</b>'
     + '<small>' + closedMsg() + '</small>'
@@ -1267,14 +1272,18 @@ function load(){
 function renderMode(){
   var cutoffLabel = deliveryCutoffLabel();
   var f = $("#heroDeliveryCutoff"), detail = $("#footerDeliveryCutoff");
-  if (f) f.textContent = cutoffLabel + " 마감";
-  if (detail) detail.textContent = "배달 " + cutoffLabel;
+  if (f) f.textContent = jan2EarlyClose() ? "오늘 배달 마감" : cutoffLabel + " 마감";
+  if (detail) detail.textContent = jan2EarlyClose() ? "오늘 배달 마감" : "배달 " + cutoffLabel;
   $$("#modeTabs button").forEach(function(b){
     var on = b.getAttribute("data-mode") === state.mode;
     b.classList.toggle("on", on);
     b.setAttribute("aria-selected", on ? "true" : "false");
   });
   var el = $("#modeBanner");
+  if (state.mode === "delivery" && jan2EarlyClose()){
+    el.innerHTML = jan2CloseBanner();
+    return;
+  }
   if (PurchaseWait.waiting()){
     var maintenance = $("#maintenanceNotice");
     if (maintenance.open) maintenance.close();
