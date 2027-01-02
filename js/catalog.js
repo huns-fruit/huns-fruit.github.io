@@ -2142,3 +2142,10 @@ var DANGU1231_DEALS = {
   Object.assign(prev,{availTo:start,hideInAdminAfterExpiry:true});
   PRODUCTS.splice(PRODUCTS.indexOf(prev),0,next);
 })();
+
+// 2027-01-02 사장님 매장 사진. 미국산 B급 만다린 2kg 한 봉.
+(function(){
+  IMG.mandarinUs0102 = "assets/photos/mandarin-us-2kg-0102.webp";
+  PRODUCTS.splice(PRODUCTS.indexOf(byId("tangerine-seogwipo-m-1231")),0,P({id:"mandarin-us-b-2kg-0102",name:"만다린 B급",unit:"2kg",stockUnit:"봉",
+    price:7900,origin:"미국산",img:"mandarinUs0102",cats:["fruit"],tags:["만다린","귤","감귤","B급"]}));
+})();
