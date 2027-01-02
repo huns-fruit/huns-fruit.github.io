@@ -396,7 +396,7 @@ var PRODUCTS = [
      badges:[], desc:"달콤한 복숭아향 스테비아 3팩", price:9900, tags:["스테비아","토마토","방울토마토","복숭아향"]}),
 
   /* ── 신선 채소 ── */
-  P({id:"carrot-1kg-1202", name:"흙당근", unit:"1kg", cats:["veg"], img:"carrot", origin:"국내산", price:2000, tags:["당근"]}),
+  P({id:"carrot-1kg-1202", name:"흙당근", unit:"1kg", cats:["veg"], img:"carrot", origin:"제주산", price:2000, tags:["당근"]}),
   P({id:"sangchu-2kg-1202", name:"상추", unit:"2kg", cats:["veg"], img:"sangchu", price:15000, tags:["상추"]}),
   P({id:"ssukgat-4kg-1202", name:"쑥갓", unit:"4kg", cats:["veg"], price:15000, tags:["쑥갓"]}),
   P({"id":"eggplant","name":"가지","unit":"1봉","cats":["veg"],"price":2000,"tags":["가지"]}),
