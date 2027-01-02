@@ -10,7 +10,8 @@ function page(name){
   return {c,nodes};
 }
 const {c}=page("shop"),p=c.byId(pid);
-assert.deepEqual([p.name,p.unit,p.origin,p.price,p.img],["흙당근","1kg","제주산",2000,"carrot"]);
+assert.deepEqual([p.name,p.unit,p.origin,p.price,p.img],["흙당근","1kg","제주산",2000,"heukCarrot0102"]);
+assert.ok(fs.statSync(c.IMG[p.img]).size>20000);assert.equal(c.byId("carrot").img,"carrot");
 assert.equal(c.PRODUCTS.filter(x=>x.id===pid).length,1);
 assert.equal(c.PRODUCTS.filter(x=>x.origin==="제주산"&&/당근/.test(x.name)).length,1);
 const item=sold=>({[pid]:{price:2000,soldout:sold,priceExplicit:true,priceRevision:c.PRICE_REVISION,stockRevision:c.PRICE_REVISION}});
@@ -22,7 +23,7 @@ for(const time of ["2027-01-02T11:00:00","2027-01-02T21:00:00","2027-01-03T00:00
     Object.assign(c.state,{catalog:item(false)});
     assert.ok(c.matches(p)&&!c.isSold(p)&&!c.isPickupOnly(p,0),time+mode);
     const card=c.crateHtml(p);
-    for(const s of ["흙당근","1kg","제주산","2,000",c.IMG.carrot])assert.ok(card.includes(s),s);
+    for(const s of ["흙당근","1kg","제주산","2,000",c.IMG.heukCarrot0102])assert.ok(card.includes(s),s);
     c.state.cart=[{pid,qty:10,oi:0}];assert.equal(c.subtotal(),20000);assert.ok(!c.cartStockIssue());
   }
 }

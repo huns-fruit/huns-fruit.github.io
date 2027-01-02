@@ -2149,3 +2149,7 @@ var DANGU1231_DEALS = {
   PRODUCTS.splice(PRODUCTS.indexOf(byId("tangerine-seogwipo-m-1231")),0,P({id:"mandarin-us-b-2kg-0102",name:"만다린 B급",unit:"2kg",stockUnit:"봉",
     price:7900,origin:"미국산",img:"mandarinUs0102",cats:["fruit"],tags:["만다린","귤","감귤","B급"]}));
 })();
+
+// 2027-01-02 제주산 흙당근 1kg은 사장님 매장 사진을 쓴다.
+IMG.heukCarrot0102 = "assets/photos/heuk-carrot-1kg-0102.webp";
+byId("carrot-1kg-1202").img = "heukCarrot0102";
